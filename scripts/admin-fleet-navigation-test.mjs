@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+const result = await build({ entryPoints: ['src/domain/admin-fleet-navigation.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
+const { matchesFleetSearch, vehicleCamera } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+assert.equal(matchesFleetSearch(' 3 44641 ', '3-44641', 'HT-2026-DFCB7B'), true);
+assert.equal(matchesFleetSearch('ht2026dfc', '3-44641', 'HT-2026-DFCB7B'), true);
+assert.equal(matchesFleetSearch('DFCB7B', null, 'HT-2026-DFCB7B'), true);
+assert.equal(matchesFleetSearch('wrong', '3-44641', null), false);
+assert.equal(matchesFleetSearch('----', '3-44641', null), false);
+assert.equal(matchesFleetSearch('44641', undefined, undefined), false);
+assert.deepEqual(vehicleCamera({ lng: 39, lat: 9 }, 8, 'focus'), { center: [39, 9], zoom: 14, duration: 450 });
+assert.equal(vehicleCamera({ lng: 40, lat: 10 }, 17, 'follow').zoom, 17);
+assert.equal(vehicleCamera({ lng: 40, lat: 10 }, 8, 'follow').zoom, 8);
+assert.equal(vehicleCamera({ lng: 40, lat: 10 }, 18, 'focus').zoom, 18);
+assert.equal(vehicleCamera(null, 12, 'focus'), null);
+console.log('PASS fleet navigation: plate/trip normalization, missing identifiers, focus and follow zoom');

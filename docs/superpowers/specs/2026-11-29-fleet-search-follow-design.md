@@ -1,0 +1,7 @@
+# Admin fleet search and follow
+
+The owner requests search above the live fleet map by tracking number or plate, dependable following of a selected moving vehicle, and a way to recover its position after manual zoom/pan. Extend PR #553 using existing React and MapLibre. Search existing authorized fleet/active trip data locally; normalize case, whitespace and hyphens. Do not load or mutate new backend data.
+
+Approaches: automatic fleet-wide reframing loses operator zoom; free browsing alone loses moving vehicles. Use explicit selection, Follow, Recenter and Show all controls. Selecting a search result centers its current location and starts following. Follow recenters on each new fix while preserving zoom; Recenter restores at least street-level zoom once without enabling Follow. User map gestures pause Follow, programmatic movement does not. Show all clears selection and fits all visible vehicles. Selecting markers/cards selects the vehicle. Results without usable GPS remain searchable with an explicit unavailable message and no fabricated location.
+
+Show selected plate/trip, freshness, speed and last update. Missing/offline selected vehicles retain selection and display unavailable instead of switching to another truck. Freshness ages on a clock independently of network success. Keep responsive controls usable at 320px, accessible labels, stable markers/popups, authorization and hardware freshness rules. No Driver V4, database, secrets or production deployment changes.
