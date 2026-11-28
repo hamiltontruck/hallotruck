@@ -91,7 +91,8 @@ function telemetryText(telemetry: TripTelemetry | null) {
 export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositions = [] }: { drivers: Driver[]; trucks: Truck[]; orders: AdminOrder[]; hardwarePositions?: HardwareGpsPosition[] }) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markers = useRef<maplibregl.Marker[]>([]);
+  const markers = useRef<Map<string, maplibregl.Marker>>(new Map());
+  const framedDrivers = useRef("");
   const [presence, setPresence] = useState<PresenceRow[]>([]);
   const [driverTrucks, setDriverTrucks] = useState<DriverTruckRow[]>([]);
   const [telemetryByDriver, setTelemetryByDriver] = useState<Record<string, TripTelemetry>>({});
@@ -163,14 +164,17 @@ export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositio
     const map = new maplibregl.Map({ container: container.current, style: mapStyle, center: [39.6, 8.8], zoom: 6 });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     mapRef.current = map;
-    return () => { markers.current.forEach((marker) => marker.remove()); markers.current = []; map.remove(); mapRef.current = null; };
+    return () => { markers.current.forEach((marker) => marker.remove()); markers.current.clear(); framedDrivers.current = ""; map.remove(); mapRef.current = null; };
   }, []);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    markers.current.forEach((marker) => marker.remove());
-    markers.current = visible.map((point) => {
+    const visibleIds = new Set(visible.map((point) => point.driver_id));
+    markers.current.forEach((marker, driverId) => {
+      if (!visibleIds.has(driverId)) { marker.remove(); markers.current.delete(driverId); }
+    });
+    visible.forEach((point) => {
       const driver = drivers.find((item) => item.id === point.driver_id);
       const truck = assignedTruck(point.driver_id, orders, trucks, driverTrucks);
       const activeOrder = activeOrderForDriver(point.driver_id, orders);
@@ -178,14 +182,25 @@ export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositio
       const content = document.createElement('div');
       content.style.whiteSpace = 'pre-line';
       content.textContent = [driver?.full_name ?? 'Driver', driver?.phone ?? 'Phone unavailable', truck?.plate_number ?? truck?.vehicle_type ?? 'Truck unavailable', `${point.source ?? 'Driver app'} · ${point.freshness} · ${ageLabel(updateAt)}`, telemetryText(point.telemetry), activeOrder ? `Trip ${activeOrder.tracking_id}` : 'No active trip', point.is_available ? 'Available for dispatch' : 'Not available'].join('\n');
-      const popup = new maplibregl.Popup({ offset: 18 }).setDOMContent(content);
-      return new maplibregl.Marker({ element: markerElement(point.freshness), anchor: "center" }).setLngLat([point.lng, point.lat]).setPopup(popup).addTo(map);
+      const existing = markers.current.get(point.driver_id);
+      if (existing) {
+        existing.setLngLat([point.lng, point.lat]);
+        existing.getElement().dataset.trackingFreshness = point.freshness;
+        existing.getPopup()?.setDOMContent(content);
+      } else {
+        const popup = new maplibregl.Popup({ offset: 18 }).setDOMContent(content);
+        const marker = new maplibregl.Marker({ element: markerElement(point.freshness), anchor: "center" }).setLngLat([point.lng, point.lat]).setPopup(popup).addTo(map);
+        markers.current.set(point.driver_id, marker);
+      }
     });
-    if (visible.length) {
+    // Frame a changed fleet once; preserve the operator's pan/zoom on telemetry updates.
+    const fleetKey = [...visibleIds].sort().join(",");
+    if (visible.length && fleetKey !== framedDrivers.current) {
       const bounds = new maplibregl.LngLatBounds([visible[0].lng, visible[0].lat], [visible[0].lng, visible[0].lat]);
       visible.slice(1).forEach((point) => bounds.extend([point.lng, point.lat]));
       map.fitBounds(bounds, { padding: 55, maxZoom: 12 });
     }
+    framedDrivers.current = fleetKey;
   }, [visible, drivers, trucks, orders, driverTrucks]);
 
   return <section className="mb-5 overflow-hidden rounded-2xl border border-asphalt/10 bg-white" aria-label="Online drivers live fleet">
