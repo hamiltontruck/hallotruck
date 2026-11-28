@@ -39,7 +39,7 @@ try{
     for(const action of ['orders','payments','saved']){const index=['orders','payments','saved'].indexOf(action)+1;await page.locator('.customer-final-quick-grid button').nth(index).click();assert.equal((await page.evaluate(()=>window.actions)).at(-1),action);}
     await page.locator('.customer-home-support').click();assert.equal((await page.evaluate(()=>window.actions)).at(-1),'support');
     await page.locator('.customer-home-current footer button').first().click();assert.equal((await page.evaluate(()=>window.actions)).at(-1),'order:active-trip');
-    await page.locator('.customer-final-home').evaluate(el=>el.scrollIntoView());
+    await page.evaluate(()=>{document.querySelector('.customer-final-stage').scrollTop=0;window.scrollTo(0,0)});
   }
   if(width===390)await page.screenshot({path:`verification/customer-home/${language}-390.png`,fullPage:true});
   await page.close();
