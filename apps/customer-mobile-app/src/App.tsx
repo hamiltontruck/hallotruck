@@ -137,7 +137,7 @@ export default function App({ identity }: { identity: CustomerIdentity }) {
 
   let content: ReactNode;
   if (page === "home") {
-    content = <CustomerHomePage userId={identity.userId} fullName={identity.fullName} onBook={() => setBookingOpen(true)} onOrders={() => navigate("orders")} onTrack={() => openTracking()} onPayments={() => navigate("payments")} onSaved={() => navigate("saved")} onSupport={() => navigate("help")} onOrder={openOrder}/>;
+    content = <CustomerHomePage userId={identity.userId} fullName={identity.fullName} onBook={() => setBookingOpen(true)} onOrders={() => navigate("orders")} onTrack={(orderId) => openTracking(orderId)} onPayments={() => navigate("payments")} onSaved={() => navigate("saved")} onSupport={() => navigate("help")} onOrder={openOrder}/>;
   } else if (page === "orders") {
     content = <CustomerOrdersPage userId={identity.userId} onHome={() => navigate("home")} onNewOrder={() => setBookingOpen(true)} onTrackOrder={(orderId) => openTracking(orderId)} onOpenOrder={openOrder}/>;
   } else if (page === "order" && selectedOrderId) {
