@@ -27,6 +27,7 @@ try{
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   try { await page.locator('.customer-home-current').waitFor({timeout:5000}); } catch(e) { console.error({language,width,errors,body:(await page.locator('body').innerText()).slice(0,1500)}); throw e; }
   assert.match(await page.locator('.customer-home-current').textContent(),/HT-ACTIVE/,'Active trip must survive newer delivered orders');
+  if(width===390)await page.screenshot({path:`verification/customer-home/${language}-390.png`,fullPage:true});
   await page.locator('.customer-home-track').click();
   assert.equal((await page.evaluate(()=>window.actions)).at(-1),'track:active-trip','Track opens this exact order');
   await page.locator('.customer-final-book-hero').click();
@@ -41,7 +42,6 @@ try{
     await page.locator('.customer-home-current footer button').first().click();assert.equal((await page.evaluate(()=>window.actions)).at(-1),'order:active-trip');
     await page.evaluate(()=>{document.querySelector('.customer-final-stage').scrollTop=0;window.scrollTo(0,0)});
   }
-  if(width===390)await page.screenshot({path:`verification/customer-home/${language}-390.png`,fullPage:true});
   await page.close();
  }
  const page=await browser.newPage({viewport:{width:390,height:844}});
