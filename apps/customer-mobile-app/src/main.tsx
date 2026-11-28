@@ -40,3 +40,5 @@ createRoot(document.getElementById("root")!).render(
     </Sentry.ErrorBoundary>
   </StrictMode>,
 );
+
+import "./customer-home-refresh.css";
