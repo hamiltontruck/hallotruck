@@ -93,10 +93,21 @@ jobs:
           path: verification/customer-release/*.png
           if-no-files-found: ignore
 
+      - name: Simple booking responsive and selection smoke
+        run: node scripts/customer-simple-booking-browser-test.mjs
+
       - name: Customer Home fixture screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: customer-home-fixture-screenshots
           path: verification/customer-home/*.png
+          if-no-files-found: ignore
+
+      - name: Simple booking fixture screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simple-booking-fixture-screenshots
+          path: verification/simple-booking/*.png
           if-no-files-found: ignore

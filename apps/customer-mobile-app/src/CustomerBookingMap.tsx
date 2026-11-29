@@ -488,7 +488,7 @@ export function CustomerBookingMap({
       )}
       {mapMessage && <div className="booking-map-message" role="status">{mapMessage}</div>}
 
-      <div className={`start-sheet real-start-sheet ${routeError ? "has-error" : ""}`}>
+      <div className={`start-sheet real-start-sheet ${routeError ? "has-error" : ""} ${routeReady ? "is-ready" : ""}`}>
         <span className="sheet-handle" />
         <div>
           <strong>{statusTitle}</strong>
