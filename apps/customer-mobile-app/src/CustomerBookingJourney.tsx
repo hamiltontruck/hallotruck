@@ -294,9 +294,9 @@ export function CustomerBookingJourney({
       <header className="customer-final-booking-header">
         <button type="button" className="customer-final-back" onClick={step === "route" ? onClose : goBack} aria-label={c.back}>‹</button>
         <h1>{step === "cargo" ? c.cargoTitle : step === "truck" ? c.chooseTruck : step === "quote" ? c.yourQuote : step === "review" ? c.reviewBooking : c.routeTitle}</h1>
-        <span aria-hidden="true" />
+        <span className="customer-booking-step-count" aria-hidden="true">{Math.min(activeIndex + 1, STEPS.length)}/{STEPS.length}</span>
       </header>
-      <div className="customer-final-stepper" aria-label={c.bookingProgress}>
+      <div className="customer-final-stepper" role="progressbar" aria-label={c.bookingProgress} aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={Math.min(activeIndex + 1, STEPS.length)} aria-valuetext={c[step === "success" ? "review" : step]}>
         {STEPS.map((item, index) => <div key={item} className={index === activeIndex ? "active" : index < activeIndex ? "done" : ""}><span>{index < activeIndex ? "✓" : index + 1}</span><small>{c[item]}</small></div>)}
       </div>
 
@@ -358,7 +358,7 @@ export function CustomerBookingJourney({
             {CUSTOMER_TRUCKS.map((option) => {
               const fits = cargoTons <= 0 || cargoTons <= option.capacityTons;
               const displayLabel = customerTruckDisplayLabel(option, language);
-              return <button type="button" key={option.key} className={`customer-final-truck-row ${selectedTruck === option.key ? "selected" : ""}`} onClick={() => onTruckChange(option.key)}>
+              return <button type="button" key={option.key} className={`customer-final-truck-row ${selectedTruck === option.key ? "selected" : ""}`} aria-pressed={selectedTruck === option.key} onClick={() => onTruckChange(option.key)}>
                 <TruckImage truck={option} alt={displayLabel} />
                 <span><strong>{displayLabel}</strong><small>{c.maxLoad} {option.capacityTons} {c.ton}</small></span>
                 <b aria-hidden="true">{selectedTruck === option.key ? "✓" : "○"}</b>
