@@ -11,6 +11,8 @@ import {
 } from "./customer-quote.service";
 import { customerBookingMapCopy, useCustomerLanguage, type CustomerLanguage } from "./customer-language";
 
+import { describeCustomerPlace, uniqueCustomerPlaces, customerSmartCopy } from "./customer-place-presentation";
+
 type ActiveField = "pickup" | "dropoff";
 
 type CustomerBookingMapProps = {
@@ -119,6 +121,8 @@ function PlaceSearch({
   const [results, setResults] = useState<CustomerPlaceOption[]>([]);
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState("");
+  const smart = customerSmartCopy[language];
+  const selectedPresentation = selected && selected.label === value ? describeCustomerPlace(selected) : null;
 
   useEffect(() => {
     if (!focused || selected?.label === value || value.trim().length < 2) {
@@ -135,7 +139,7 @@ function PlaceSearch({
     const timer = window.setTimeout(async () => {
       setMessage("");
       try {
-        const places = await searchCustomerPlaces(value, language, controller.signal);
+        const places = uniqueCustomerPlaces(await searchCustomerPlaces(value, language, controller.signal));
         if (controller.signal.aborted) return;
         setResults(places);
         if (!places.length) setMessage(copy.noPlaces);
@@ -180,8 +184,11 @@ function PlaceSearch({
         <span><i className={`route-dot ${field === "pickup" ? "route-dot-green" : "route-dot-gold"}`} /> {label}</span>
         <input
           ref={inputRef}
-          value={value}
-          onFocus={() => { setFocused(true); onActivate(field); }}
+          value={!focused && selectedPresentation ? selectedPresentation.title : value}
+          onFocus={() => {
+            setFocused(true); onActivate(field);
+            if (selectedPresentation) requestAnimationFrame(() => inputRef.current?.select());
+          }}
           onChange={(event) => onChange(event.target.value)}
           placeholder={placeholder}
           autoComplete="off"
@@ -198,12 +205,18 @@ function PlaceSearch({
           }}
         />
       </label>
+      {value && <button type="button" className="customer-place-clear" aria-label={`${smart.clear} ${label}`} onPointerDown={event => event.preventDefault()} onClick={() => {
+        onChange(""); setResults([]); setMessage("");
+        requestAnimationFrame(() => inputRef.current?.focus());
+      }}>×</button>}
+      {!focused && selectedPresentation && <small className="customer-place-selected-detail">{[selectedPresentation.detail, selectedPresentation.coordinates].filter(Boolean).join(" · ")}</small>}
       {searching && <small className="booking-place-message">{copy.findingPlaces}</small>}
       {!searching && message && <small className="booking-place-message booking-place-error">{message}</small>}
       {focused && results.length > 0 && (
         <div className="booking-place-results" role="listbox" aria-label={`${label} ${copy.results}`}>
-          {results.map((place) => (
-            <button
+          {results.map((place) => {
+            const presentation = describeCustomerPlace(place);
+            return <button
               type="button"
               role="option"
               aria-selected="false"
@@ -218,9 +231,9 @@ function PlaceSearch({
               }}
             >
               <span className={`place-result-pin ${field}`}>{field === "pickup" ? "P" : "D"}</span>
-              <span>{place.label}</span>
-            </button>
-          ))}
+              <span className="customer-place-result-copy"><strong>{presentation.title}{place.kind && <em>{place.kind === "locality" ? smart.locality : smart.area}</em>}</strong>{presentation.detail && <small>{presentation.detail}</small>}</span>
+            </button>;
+          })}
         </div>
       )}
     </div>
@@ -479,6 +492,10 @@ export function CustomerBookingMap({
           ? mapCopy.distanceWillCalculate
           : ui.startBookingHelp;
 
+  const smart = customerSmartCopy[language];
+  const driveMinutes = routePreview ? Math.max(0, Math.round(routePreview.duration_minutes)) : 0;
+  const driveTime = `${Math.floor(driveMinutes / 60) ? `${Math.floor(driveMinutes / 60)}${mapCopy.hourShort} ` : ""}${driveMinutes % 60}${mapCopy.minuteShort}`;
+
   return (
     <section className="map-surface real-booking-map" aria-label={mapCopy.mapLabel}>
       <div ref={containerRef} className="booking-map-canvas" />
@@ -520,11 +537,10 @@ export function CustomerBookingMap({
         <button type="button" onClick={onReset} disabled={!pickup && !dropoff}>{ui.reset}</button>
       </div>
 
-      {routePreview && !routeLoading && (
+      {routePreview && routeSelected && !routeLoading && (
         <div className="real-route-summary" aria-label={mapCopy.routeSummary}>
-          <small>{ui.distanceAuto}</small>
-          <strong>{routePreview.distance_km.toFixed(1)} km</strong>
-          <span>{Math.round(routePreview.duration_minutes)} {mapCopy.minuteShort} · {vehicleDisplayName}</span>
+          <div><small>{smart.distance}</small><strong>{routePreview.distance_km.toLocaleString(undefined, { maximumFractionDigits: 1 })} km</strong></div>
+          <div><small>{smart.driveTime}</small><strong>{driveTime}</strong></div>
         </div>
       )}
       {mapMessage && <div className="booking-map-message" role="status">{mapMessage}</div>}

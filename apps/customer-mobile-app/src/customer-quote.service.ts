@@ -5,9 +5,15 @@ import { selectGeocodeCandidates as selectProviderIdentityCandidates } from "./c
 import type { GeocodeFeature } from "./customer-geocoder-selection";
 import { isCoordinate, isRouteCoordinates } from "../../../shared/geocoder-routing.js";
 
+import { uniqueCustomerPlaces } from "./customer-place-presentation";
+
 export type CustomerPlaceOption = {
   label: string;
   coordinates: [number, number];
+  name?: string;
+  context?: string;
+  kind?: "locality" | "place";
+  providerId?: string;
 };
 
 export type CustomerRoutePreview = {
@@ -135,7 +141,13 @@ function featureToPlace(feature: GeocodeFeature): CustomerPlaceOption | null {
   if (!isHalloOperatingCoordinate(coordinates)) return null;
   if (feature.place_type?.some((type) => NON_ROUTABLE_PLACE_TYPES.has(type))) return null;
   const label = (feature.place_name ?? feature.text ?? "").trim();
-  return label ? { label, coordinates } : null;
+  return label ? {
+    label, coordinates,
+    name: feature.text?.trim() || label.split(",")[0].trim(),
+    context: label.split(",").slice(1).map(part => part.trim()).filter(Boolean).join(", "),
+    kind: feature.place_type?.some(type => type === "place" || type === "municipality") ? "locality" : "place",
+    providerId: feature.id,
+  } : null;
 }
 
 async function fetchLocalityGeocodeFeatures(query: string, autocomplete: boolean, language: CustomerLanguage = "en", signal?: AbortSignal) {
@@ -216,7 +228,7 @@ export async function searchCustomerPlaces(query: string, language: CustomerLang
       const place = featureToPlace(localized.get(feature.id) ?? feature);
       if (place && !unique.has(place.label)) unique.set(place.label, place);
     }
-    return [...unique.values()];
+    return uniqueCustomerPlaces([...unique.values()]);
   }
   const features = selectGeocodeCandidates(clean, localityFeatures, generalFeatures);
   const unique = new Map<string, CustomerPlaceOption>();
@@ -224,7 +236,7 @@ export async function searchCustomerPlaces(query: string, language: CustomerLang
     const place = featureToPlace(feature);
     if (place && placeMatchesSearchQuery(clean, place.label) && !unique.has(place.label)) unique.set(place.label, place);
   }
-  return [...unique.values()];
+  return uniqueCustomerPlaces([...unique.values()]);
 }
 
 export async function reverseCustomerPlace(coordinates: [number, number], language: CustomerLanguage = "en", signal?: AbortSignal): Promise<CustomerPlaceOption> {
