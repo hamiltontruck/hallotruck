@@ -111,3 +111,14 @@ jobs:
           name: simple-booking-fixture-screenshots
           path: verification/simple-booking/*.png
           if-no-files-found: ignore
+
+      - name: Booking search with Android keyboard viewport
+        run: node scripts/customer-booking-keyboard-browser-test.mjs
+
+      - name: Booking keyboard fixture screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: booking-keyboard-fixture-screenshots
+          path: verification/booking-keyboard/*.png
+          if-no-files-found: ignore
