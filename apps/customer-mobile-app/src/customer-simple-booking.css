@@ -47,3 +47,12 @@
 .customer-final-booking-shell .real-start-sheet.is-ready:not(.has-error)>div{display:none}
 
 .customer-final-booking-shell .real-booking-map .maplibregl-ctrl-top-right{top:12px;right:12px}
+/* While searching, reserve the visible area for the field and its results.
+   Keep the map mounted so keyboard resize does not discard route/marker state. */
+.customer-final-booking-shell .customer-final-route-step .real-booking-map:has(.booking-place-field:focus-within){height:auto;min-height:0;grid-template-rows:72px auto auto auto;align-content:start;padding-bottom:12px}
+.customer-final-booking-shell .customer-final-route-step .real-booking-map:has(.booking-place-field:focus-within) .booking-map-canvas{height:72px;min-height:72px}
+.customer-final-booking-shell .customer-final-route-step .real-booking-map:has(.booking-place-field:focus-within) .real-route-card{margin-top:0}
+.customer-final-booking-shell .customer-final-route-step .booking-place-results{position:relative;inset:auto;margin-top:6px;max-height:min(180px,max(64px,calc(var(--customer-app-height) - 250px)));width:100%;box-shadow:0 4px 12px #1421400b}
+.customer-final-booking-shell .customer-final-route-step .booking-place-results button{min-height:48px;font-size:13px}
+.customer-final-booking-shell .customer-final-route-step .booking-place-results button>span:last-child{font-size:13px;white-space:normal;overflow-wrap:anywhere}
+.customer-final-booking-shell .customer-final-route-step .real-booking-map:has(.booking-place-field:focus-within) .real-route-summary{display:none}

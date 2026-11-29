@@ -69,7 +69,7 @@ function bookingMapPoints(
       .filter((point): point is [number, number] => point !== null);
 }
 
-function fitBookingMapToPoints(map: maplibregl.Map, points: [number, number][], duration = 500) {
+export function fitBookingMapToPoints(map: maplibregl.Map, points: [number, number][], duration = 500) {
   if (points.length < 2) return;
   map.resize();
   const bounds = points.slice(1).reduce(
@@ -79,9 +79,11 @@ function fitBookingMapToPoints(map: maplibregl.Map, points: [number, number][], 
   const container = map.getContainer();
   const height = Math.max(container.clientHeight, 1);
   const width = Math.max(container.clientWidth, 1);
-  const horizontal = Math.max(24, Math.min(48, Math.round(width * 0.08)));
-  const top = Math.max(150, Math.min(220, Math.round(height * 0.3)));
-  const bottom = Math.max(112, Math.min(165, Math.round(height * 0.23)));
+  if (width < 32 || height < 32) return;
+  // Route fields are below the map; bound padding to its actual visible size.
+  const horizontal = Math.max(8, Math.min(32, Math.floor(width * 0.08)));
+  const top = Math.max(8, Math.min(32, Math.floor(height * 0.12)));
+  const bottom = top;
   map.fitBounds(bounds, {
     padding: { top, right: horizontal, bottom, left: horizontal },
     maxZoom: 13,
@@ -111,12 +113,15 @@ function PlaceSearch({
   onChange: (value: string) => void;
   onSelect: (place: CustomerPlaceOption) => void;
 }) {
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [focused, setFocused] = useState(false);
   const [results, setResults] = useState<CustomerPlaceOption[]>([]);
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    if (selected?.label === value || value.trim().length < 2) {
+    if (!focused || selected?.label === value || value.trim().length < 2) {
       setResults([]);
       setMessage("");
       setSearching(false);
@@ -124,15 +129,18 @@ function PlaceSearch({
     }
 
     const controller = new AbortController();
+    setResults([]);
+    setMessage("");
+    setSearching(true);
     const timer = window.setTimeout(async () => {
-      setSearching(true);
       setMessage("");
       try {
         const places = await searchCustomerPlaces(value, language, controller.signal);
+        if (controller.signal.aborted) return;
         setResults(places);
         if (!places.length) setMessage(copy.noPlaces);
       } catch (error) {
-        if ((error as Error).name !== "AbortError") {
+        if (!controller.signal.aborted && (error as Error).name !== "AbortError") {
           setResults([]);
           setMessage(copy.searchUnavailable);
         }
@@ -145,24 +153,54 @@ function PlaceSearch({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [copy.noPlaces, copy.searchUnavailable, language, selected?.label, value]);
+  }, [copy.noPlaces, copy.searchUnavailable, focused, language, selected?.label, value]);
+
+  useEffect(() => {
+    if (!focused) return;
+    let frame = 0;
+    const reveal = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => fieldRef.current?.scrollIntoView({ block: "start", behavior: "auto" }));
+    };
+    reveal();
+    window.visualViewport?.addEventListener("resize", reveal, { passive: true });
+    window.addEventListener("resize", reveal, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.visualViewport?.removeEventListener("resize", reveal);
+      window.removeEventListener("resize", reveal);
+    };
+  }, [focused, results.length]);
 
   return (
-    <div className="booking-place-field">
+    <div className="booking-place-field" ref={fieldRef} onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+    }}>
       <label>
         <span><i className={`route-dot ${field === "pickup" ? "route-dot-green" : "route-dot-gold"}`} /> {label}</span>
         <input
+          ref={inputRef}
           value={value}
-          onFocus={() => onActivate(field)}
+          onFocus={() => { setFocused(true); onActivate(field); }}
           onChange={(event) => onChange(event.target.value)}
           placeholder={placeholder}
           autoComplete="off"
           aria-autocomplete="list"
+          aria-expanded={focused && results.length > 0}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" && results.length) {
+              event.preventDefault();
+              fieldRef.current?.querySelector<HTMLButtonElement>("[role=option]")?.focus();
+            } else if (event.key === "Escape") {
+              setResults([]);
+              inputRef.current?.blur();
+            }
+          }}
         />
       </label>
       {searching && <small className="booking-place-message">{copy.findingPlaces}</small>}
       {!searching && message && <small className="booking-place-message booking-place-error">{message}</small>}
-      {results.length > 0 && (
+      {focused && results.length > 0 && (
         <div className="booking-place-results" role="listbox" aria-label={`${label} ${copy.results}`}>
           {results.map((place) => (
             <button
@@ -170,10 +208,13 @@ function PlaceSearch({
               role="option"
               aria-selected="false"
               key={`${place.label}-${place.coordinates.join(",")}`}
+              onPointerDown={(event) => event.preventDefault()}
               onClick={() => {
                 onSelect(place);
                 setResults([]);
                 setMessage("");
+                setFocused(false);
+                inputRef.current?.blur();
               }}
             >
               <span className={`place-result-pin ${field}`}>{field === "pickup" ? "P" : "D"}</span>
