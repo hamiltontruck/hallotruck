@@ -44,3 +44,5 @@ createRoot(document.getElementById("root")!).render(
 import "./customer-home-refresh.css";
 
 import "./customer-simple-booking.css";
+
+import "./customer-smart-places.css";

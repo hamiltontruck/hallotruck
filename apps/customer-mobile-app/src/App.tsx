@@ -14,33 +14,34 @@ import type { CreatedCustomerOrder } from "./customer-order.service-v2";
 import { customerTruckByKey } from "./customer-vehicle-catalog";
 import { captureAnalyticsEvent, captureAnalyticsVirtualPageview } from "./services/analytics";
 import "./customer-v4-parity.css";
+import { customerSmartCopy } from "./customer-place-presentation";
 
 type Page = "home" | "orders" | "order" | "track" | "payments" | "profile" | "saved" | "help" | "settings";
-type NavPage = "home" | "orders" | "payments" | "profile";
+type NavPage = "home" | "orders" | "profile";
 
 function NavIcon({ name }: { name: NavPage | "book" }) {
   const icons: Record<NavPage | "book", ReactNode> = {
     home: <><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M9 20v-6h6v6"/></>,
     orders: <><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 4V2h6v2M8 9h8M8 13h8M8 17h5"/></>,
-    payments: <><path d="M4 7h16v12H4z"/><path d="M4 10h16M15 14h3"/></>,
     profile: <><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></>,
-    book: <><g className="customer-final-nav-truck"><path d="M2.5 8.5h11v7h-11z"/><path d="M13.5 11h4l2.5 2.5v2h-6.5z"/><circle cx="6" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/></g><path className="customer-final-nav-arrow" d="M8 5h7m-2.5-2.5L15 5l-2.5 2.5"/></>,
+    book: <><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></>,
   };
   return <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{icons[name]}</svg>;
 }
 
-function BottomNav({ page, setPage, onBook }: { page: Page; setPage: (page: NavPage) => void; onBook: () => void }) {
-  const { ui } = useCustomerLanguage();
-  const items: Array<{ page: NavPage; label: string }> = [
+function BottomNav({ page, bookingOpen, setPage, onBook }: { page: Page; bookingOpen: boolean; setPage: (page: NavPage) => void; onBook: () => void }) {
+  const { ui, language } = useCustomerLanguage();
+  const items: Array<{ page: NavPage | "book"; label: string }> = [
     { page: "home", label: ui.home },
+    { page: "book", label: customerSmartCopy[language].book },
     { page: "orders", label: ui.orders },
-    { page: "payments", label: ui.payments },
     { page: "profile", label: ui.profile },
   ];
-  return <nav className="customer-final-bottom-nav" aria-label="Customer navigation">
-    {items.slice(0,2).map((item) => <button type="button" key={item.page} className={page === item.page ? "active" : ""} onClick={() => setPage(item.page)}><NavIcon name={item.page}/><small>{item.label}</small></button>)}
-    <button type="button" className="customer-final-nav-book" onClick={onBook} aria-label="Book a Truck"><NavIcon name="book"/></button>
-    {items.slice(2).map((item) => <button type="button" key={item.page} className={page === item.page ? "active" : ""} onClick={() => setPage(item.page)}><NavIcon name={item.page}/><small>{item.label}</small></button>)}
+  return <nav className="customer-final-bottom-nav customer-four-nav" aria-label="Customer navigation">
+    {items.map(item => {
+      const active = item.page === "book" ? bookingOpen : !bookingOpen && page === item.page;
+      return <button type="button" key={item.page} className={active ? "active" : ""} aria-current={active ? "page" : undefined} onClick={() => item.page === "book" ? onBook() : setPage(item.page)}><NavIcon name={item.page}/><small>{item.label}</small></button>;
+    })}
   </nav>;
 }
 
@@ -50,6 +51,9 @@ export default function App({ identity }: { identity: CustomerIdentity }) {
   const [trackingOrderId, setTrackingOrderId] = useState<string | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [bookingStarted, setBookingStarted] = useState(false);
+  const [bookingCompleted, setBookingCompleted] = useState(false);
+  const [bookingVersion, setBookingVersion] = useState(0);
   const [pickup, setPickup] = useState("");
   const [dropoff, setDropoff] = useState("");
   const [pickupPlace, setPickupPlace] = useState<CustomerPlaceOption | null>(null);
@@ -116,6 +120,7 @@ export default function App({ identity }: { identity: CustomerIdentity }) {
     setPickup(""); setDropoff(""); setPickupPlace(null); setDropoffPlace(null); setRoutePreview(null); setRouteError("");
   }
   function navigate(next: Page) {
+    setBookingOpen(false);
     setPreviousPage(page);
     if (next !== "track") setTrackingOrderId(null);
     setPage(next);
@@ -130,16 +135,25 @@ export default function App({ identity }: { identity: CustomerIdentity }) {
     setPreviousPage(page);
     setPage("track");
   }
+  function openBooking() {
+    if (bookingCompleted) {
+      setBookingVersion(version => version + 1);
+      setBookingCompleted(false);
+      resetRoute();
+      setSelectedTruck("dry-cargo");
+    }
+    setBookingStarted(true);
+    setBookingOpen(true);
+  }
   function handleOrderCreated(_order: CreatedCustomerOrder) {
-    // The booking journey owns the confirmation screen. Orders refresh from the
-    // production source when the user opens Orders or Order Details.
+    setBookingCompleted(true);
   }
 
   let content: ReactNode;
   if (page === "home") {
-    content = <CustomerHomePage userId={identity.userId} fullName={identity.fullName} onBook={() => setBookingOpen(true)} onOrders={() => navigate("orders")} onTrack={(orderId) => openTracking(orderId)} onPayments={() => navigate("payments")} onSaved={() => navigate("saved")} onSupport={() => navigate("help")} onOrder={openOrder}/>;
+    content = <CustomerHomePage userId={identity.userId} fullName={identity.fullName} onBook={openBooking} onOrders={() => navigate("orders")} onTrack={(orderId) => openTracking(orderId)} onPayments={() => navigate("payments")} onSaved={() => navigate("saved")} onSupport={() => navigate("help")} onOrder={openOrder}/>;
   } else if (page === "orders") {
-    content = <CustomerOrdersPage userId={identity.userId} onHome={() => navigate("home")} onNewOrder={() => setBookingOpen(true)} onTrackOrder={(orderId) => openTracking(orderId)} onOpenOrder={openOrder}/>;
+    content = <CustomerOrdersPage userId={identity.userId} onHome={() => navigate("home")} onNewOrder={openBooking} onTrackOrder={(orderId) => openTracking(orderId)} onOpenOrder={openOrder}/>;
   } else if (page === "order" && selectedOrderId) {
     content = <CustomerOrderDetailsPage userId={identity.userId} orderId={selectedOrderId} onBack={() => setPage(previousPage === "order" ? "orders" : previousPage)} onTrack={() => openTracking(selectedOrderId)}/>;
   } else if (page === "track") {
@@ -157,9 +171,10 @@ export default function App({ identity }: { identity: CustomerIdentity }) {
   }
 
   return <div className="customer-app-shell customer-final-shell"><div className="phone-stage customer-final-stage">
-    {content}
-    {!bookingOpen && page !== "track" && <BottomNav page={page} setPage={(next) => navigate(next)} onBook={() => setBookingOpen(true)}/>}
-    {bookingOpen && <CustomerBookingJourney
+    {!bookingOpen && content}
+    <BottomNav page={page} bookingOpen={bookingOpen} setPage={navigate} onBook={openBooking}/>
+    {bookingStarted && <div className="customer-booking-layer" hidden={!bookingOpen} inert={!bookingOpen} aria-hidden={!bookingOpen}><CustomerBookingJourney
+      key={bookingVersion}
       userId={identity.userId}
       pickup={pickup}
       dropoff={dropoff}
@@ -179,6 +194,6 @@ export default function App({ identity }: { identity: CustomerIdentity }) {
       onClose={() => setBookingOpen(false)}
       onCreated={handleOrderCreated}
       onViewOrder={(orderId) => { setBookingOpen(false); openOrder(orderId); }}
-    />}
+    /></div>}
   </div></div>;
 }

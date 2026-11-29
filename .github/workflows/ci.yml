@@ -122,3 +122,6 @@ jobs:
           name: booking-keyboard-fixture-screenshots
           path: verification/booking-keyboard/*.png
           if-no-files-found: ignore
+
+      - name: Four-tab Customer navigation and retained draft smoke
+        run: node scripts/customer-four-nav-browser-test.mjs
