@@ -26,3 +26,4 @@
 .customer-final-booking-shell .customer-final-route-step .booking-place-field:focus-within .booking-place-results{max-height:min(220px,max(88px,calc(var(--customer-app-height) - 230px)))}
 .customer-booking-layer .customer-final-route-step .real-booking-map{min-height:0;grid-template-rows:minmax(80px,1fr) auto auto auto}
 .customer-booking-layer .customer-final-route-step .booking-map-canvas{min-height:80px}
+.customer-final-booking-shell .customer-final-route-step .real-start-sheet button:disabled{background:#a4a1c5;color:#fff;box-shadow:none;cursor:not-allowed}

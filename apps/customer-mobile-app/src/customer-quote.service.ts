@@ -145,7 +145,7 @@ function featureToPlace(feature: GeocodeFeature): CustomerPlaceOption | null {
     label, coordinates,
     name: feature.text?.trim() || label.split(",")[0].trim(),
     context: label.split(",").slice(1).map(part => part.trim()).filter(Boolean).join(", "),
-    kind: feature.place_type?.some(type => type === "place" || type === "municipality") ? "locality" : "place",
+    kind: (feature.place_type?.some(type => type === "place" || type === "municipality" || type === "locality") || feature.id === "region.606" || feature.id === "region.1713") ? "locality" : "place",
     providerId: feature.id,
   } : null;
 }
