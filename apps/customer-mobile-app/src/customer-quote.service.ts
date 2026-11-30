@@ -5,6 +5,7 @@ import { selectGeocodeCandidates as selectProviderIdentityCandidates } from "./c
 import type { GeocodeFeature } from "./customer-geocoder-selection";
 import { isCoordinate, isRouteCoordinates } from "../../../shared/geocoder-routing.js";
 
+import { isCanonicalCustomerCityId } from "./customer-place-confirmation";
 import { uniqueCustomerPlaces } from "./customer-place-presentation";
 
 export type CustomerPlaceOption = {
@@ -145,7 +146,7 @@ function featureToPlace(feature: GeocodeFeature): CustomerPlaceOption | null {
     label, coordinates,
     name: feature.text?.trim() || label.split(",")[0].trim(),
     context: label.split(",").slice(1).map(part => part.trim()).filter(Boolean).join(", "),
-    kind: (feature.place_type?.some(type => type === "place" || type === "municipality" || type === "locality") || feature.id === "region.606" || feature.id === "region.1713") ? "locality" : "place",
+    kind: (feature.place_type?.some(type => type === "place" || type === "municipality" || type === "locality") || isCanonicalCustomerCityId(feature.id)) ? "locality" : "place",
     providerId: feature.id,
   } : null;
 }
