@@ -128,3 +128,6 @@ jobs:
 
       - name: Typed-city route confirmation and Continue guard smoke
         run: node scripts/customer-route-continue-browser-test.mjs
+
+      - name: Driver thirty-minute inactivity sign-out smoke
+        run: node scripts/driver-idle-session-browser-test.mjs

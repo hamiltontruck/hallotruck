@@ -83,3 +83,5 @@ nested GitHub Pages route and Capacitor's local WebView. The build checks that
 all bundled local scripts, styles, and the icon exist before syncing to Android.
 
 The production web route is `/hallotruck/driver-mobile/`.
+
+Driver sessions sign out locally after 30 minutes without trusted pointer, keyboard, wheel or touch activity. Token/GPS refreshes do not extend this deadline. Activity is shared across tabs for the same auth session and survives reloads; focus, visibility and page restore check elapsed time after background suspension. A fresh login receives a new deadline. This browser policy does not replace server token expiry.
