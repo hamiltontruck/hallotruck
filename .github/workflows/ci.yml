@@ -125,3 +125,6 @@ jobs:
 
       - name: Four-tab Customer navigation and retained draft smoke
         run: node scripts/customer-four-nav-browser-test.mjs
+
+      - name: Typed-city route confirmation and Continue guard smoke
+        run: node scripts/customer-route-continue-browser-test.mjs

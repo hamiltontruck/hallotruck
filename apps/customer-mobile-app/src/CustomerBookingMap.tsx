@@ -13,6 +13,8 @@ import { customerBookingMapCopy, useCustomerLanguage, type CustomerLanguage } fr
 
 import { describeCustomerPlace, uniqueCustomerPlaces, customerSmartCopy } from "./customer-place-presentation";
 
+import { exactCustomerPlace } from "./customer-place-confirmation";
+
 type ActiveField = "pickup" | "dropoff";
 
 type CustomerBookingMapProps = {
@@ -268,6 +270,15 @@ export function CustomerBookingMap({
   const mapCopyRef = useRef(mapCopy);
   const pickupSelectRef = useRef(onPickupSelect);
   const dropoffSelectRef = useRef(onDropoffSelect);
+  const placeFieldsRef = useRef<HTMLDivElement>(null);
+  const continueRequest = useRef<AbortController | null>(null);
+  const [confirmingPlaces, setConfirmingPlaces] = useState(false);
+  const [continueMessage, setContinueMessage] = useState("");
+  useEffect(() => {
+    continueRequest.current?.abort(); continueRequest.current = null;
+    setConfirmingPlaces(false); setContinueMessage("");
+  }, [pickup, dropoff]);
+  useEffect(() => () => continueRequest.current?.abort(), []);
   const [mapReady, setMapReady] = useState(false);
   const [locating, setLocating] = useState(false);
   const [mapMessage, setMapMessage] = useState("");
@@ -468,12 +479,40 @@ export function CustomerBookingMap({
     }
   }
 
+  const smart = customerSmartCopy[language];
   const routeSelected = Boolean(pickupPlace && dropoffPlace);
-  const routeReady = Boolean(routePreview && !routeLoading && !routeError);
+  const routeReady = Boolean(routeSelected && routePreview && routePreview.distance_km > 0 && !routeLoading && !routeError);
+  const canConfirmPlaces = !routeSelected && pickup.trim().length >= 2 && dropoff.trim().length >= 2;
+
+  async function continueBooking() {
+    if (continueRequest.current || routeLoading) return;
+    if (routeReady) { onBook(); return; }
+    if (!canConfirmPlaces) return;
+    const controller = new AbortController();
+    continueRequest.current = controller;
+    setConfirmingPlaces(true); setContinueMessage("");
+    try {
+      const [confirmedPickup, confirmedDropoff] = await Promise.all([
+        pickupPlace ? Promise.resolve(pickupPlace) : searchCustomerPlaces(pickup, language, controller.signal).then(places => exactCustomerPlace(pickup, places)),
+        dropoffPlace ? Promise.resolve(dropoffPlace) : searchCustomerPlaces(dropoff, language, controller.signal).then(places => exactCustomerPlace(dropoff, places)),
+      ]);
+      if (controller.signal.aborted) return;
+      if (confirmedPickup && !pickupPlace) onPickupSelect(confirmedPickup);
+      if (confirmedDropoff && !dropoffPlace) onDropoffSelect(confirmedDropoff);
+      if (!confirmedPickup || !confirmedDropoff) {
+        setContinueMessage(!confirmedPickup ? smart.choosePickup : smart.chooseDropoff);
+        requestAnimationFrame(() => placeFieldsRef.current?.querySelectorAll<HTMLInputElement>(".booking-place-field input")[confirmedPickup ? 1 : 0]?.focus());
+      }
+    } catch {
+      if (!controller.signal.aborted) setContinueMessage(smart.lookupFailed);
+    } finally {
+      if (continueRequest.current === controller) { continueRequest.current = null; setConfirmingPlaces(false); }
+    }
+  }
   const routeHours = routePreview ? Math.floor(routePreview.duration_minutes / 60) : 0;
   const routeMinutes = routePreview ? Math.round(routePreview.duration_minutes % 60) : 0;
 
-  const statusTitle = routeLoading
+  const statusTitle = confirmingPlaces ? smart.confirming : canConfirmPlaces ? smart.confirmPlaces : routeLoading
     ? ui.calculatingRoute
     : routeError
       ? ui.routeUnavailable
@@ -482,7 +521,7 @@ export function CustomerBookingMap({
         : routeSelected
           ? ui.routeSelected
           : ui.startBooking;
-  const statusText = routeLoading
+  const statusText = continueMessage || (canConfirmPlaces ? smart.choosePlaces : "") || (routeLoading
     ? mapCopy.findingRoute
     : routeError
       ? routeError
@@ -490,9 +529,8 @@ export function CustomerBookingMap({
         ? `${routePreview.distance_km.toFixed(1)} km · ${routeHours > 0 ? `${routeHours}${mapCopy.hourShort} ` : ""}${routeMinutes}${mapCopy.minuteShort} ${mapCopy.estimatedDrivingTime}`
         : routeSelected
           ? mapCopy.distanceWillCalculate
-          : ui.startBookingHelp;
+          : ui.startBookingHelp);
 
-  const smart = customerSmartCopy[language];
   const driveMinutes = routePreview ? Math.max(0, Math.round(routePreview.duration_minutes)) : 0;
   const driveTime = `${Math.floor(driveMinutes / 60) ? `${Math.floor(driveMinutes / 60)}${mapCopy.hourShort} ` : ""}${driveMinutes % 60}${mapCopy.minuteShort}`;
 
@@ -500,7 +538,7 @@ export function CustomerBookingMap({
     <section className="map-surface real-booking-map" aria-label={mapCopy.mapLabel}>
       <div ref={containerRef} className="booking-map-canvas" />
 
-      <div className="route-card real-route-card">
+      <div className="route-card real-route-card" ref={placeFieldsRef}>
         <PlaceSearch
           field="pickup"
           label={ui.pickup}
@@ -551,7 +589,7 @@ export function CustomerBookingMap({
           <strong>{statusTitle}</strong>
           <small>{statusText}</small>
         </div>
-        <button type="button" onClick={onBook} disabled={!routeReady}>{ui.continue} <span aria-hidden="true">→</span></button>
+        <button type="button" onClick={() => void continueBooking()} disabled={confirmingPlaces || routeLoading || (!routeReady && !canConfirmPlaces)}>{confirmingPlaces ? smart.confirming : routeLoading ? ui.calculatingRoute : canConfirmPlaces ? smart.findRoute : ui.continue} <span aria-hidden="true">→</span></button>
       </div>
     </section>
   );
