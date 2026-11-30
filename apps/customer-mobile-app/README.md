@@ -39,3 +39,5 @@ npm run build
 ## Scope rule
 
 Changes to this app should remain inside `apps/customer-mobile-app/` unless a separate reviewed integration explicitly requires shared infrastructure. Root Customer Portal UI and behavior must remain unchanged.
+
+Customer sessions sign out locally after 30 minutes without trusted taps, typing or scrolling. Token/profile refresh and polling do not extend inactivity. The deadline survives reloads, is shared by tabs in the same Customer auth session, and is checked on browser resume. A fresh login starts a new session deadline. This browser policy does not replace server token expiry.

@@ -1,3 +1,4 @@
+import { customerIdleSessionKey, startCustomerIdleSession } from "./customer-idle-session";
 import { Mail, LockKeyhole, Eye, EyeOff } from "lucide-react";
 import wordmark from "./assets/wordmark.webp";
 import splashImage from "./assets/splash.webp";
@@ -540,6 +541,8 @@ export function CustomerAuthBoundary({ children }: CustomerAuthBoundaryProps) {
   const [state, setState] = useState<AuthState>(() => customerSupabaseConfigured ? { kind: "booting" } : { kind: "configuration-error" });
   const [authenticating, setAuthenticating] = useState(false);
   const [showSplash, setShowSplash] = useState(() => typeof window !== "undefined" && window.sessionStorage.getItem("hallo-customer-splash-seen") !== "1");
+  const [idleKey, setIdleKey] = useState<string | null>(null);
+  const idleSigningOutRef = useRef(false);
   const requestIdRef = useRef(0);
   const loginLockRef = useRef(false);
   const text = COPY[language];
@@ -551,6 +554,8 @@ export function CustomerAuthBoundary({ children }: CustomerAuthBoundaryProps) {
   }, [language]);
 
   const resolveSession = useCallback(async (session: Session | null) => {
+    if (idleSigningOutRef.current) return;
+    setIdleKey(session ? customerIdleSessionKey(session) : null);
     const client = customerSupabase;
     const requestId = ++requestIdRef.current;
     if (!client) { setState({ kind: "configuration-error" }); return; }
@@ -583,6 +588,33 @@ export function CustomerAuthBoundary({ children }: CustomerAuthBoundaryProps) {
     const { data: listener } = client.auth.onAuthStateChange((_event, session) => { if (active) void resolveSession(session); });
     return () => { active = false; ++requestIdRef.current; listener.subscription.unsubscribe(); };
   }, [language, resolveSession]);
+
+  const idleEnabled = state.kind === "allowed";
+  useEffect(() => {
+    if (!idleEnabled || !idleKey) return;
+    return startCustomerIdleSession({
+      key: idleKey,
+      storage: { getItem: key => window.localStorage.getItem(key), setItem: (key, value) => window.localStorage.setItem(key, value) },
+      window,
+      document,
+      onExpire: () => {
+        idleSigningOutRef.current = true;
+        loginLockRef.current = true;
+        ++requestIdRef.current;
+        setIdleKey(null);
+        setShowSplash(false);
+        setAuthenticating(true);
+        setState({ kind: "booting" });
+        void customerSupabase?.auth.signOut({ scope: "local" }).catch(() => undefined).finally(() => {
+          ++requestIdRef.current;
+          idleSigningOutRef.current = false;
+          loginLockRef.current = false;
+          setAuthenticating(false);
+          setState({ kind: "signed-out", error: null, notice: null });
+        });
+      },
+    });
+  }, [idleEnabled, idleKey]);
 
   async function signIn(email: string, password: string) {
     const client = customerSupabase;
