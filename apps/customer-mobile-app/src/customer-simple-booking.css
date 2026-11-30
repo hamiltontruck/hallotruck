@@ -64,7 +64,7 @@
 .customer-final-booking-shell .customer-final-route-step .real-booking-map{overflow:clip}
 
 /* Truck picker uses the reference's single blue title bar. */
-.customer-truck-selection .customer-final-booking-header{grid-template-columns:36px minmax(0,1fr);min-height:60px;padding:8px 16px;gap:8px}
-.customer-truck-selection .customer-booking-step-count,.customer-truck-selection .customer-final-step-body--truck>.customer-final-step-help{display:none}
-.customer-truck-selection .customer-final-stepper{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.customer-final-booking-shell.customer-truck-selection .customer-final-step-body--truck{grid-template-rows:minmax(0,1fr) auto}
+[data-booking-step="truck"] .customer-final-booking-header{grid-template-columns:36px minmax(0,1fr);min-height:60px;padding:8px 16px;gap:8px}
+[data-booking-step="truck"] .customer-booking-step-count,[data-booking-step="truck"] .customer-final-step-body--truck>.customer-final-step-help{display:none}
+[data-booking-step="truck"] .customer-final-stepper{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.customer-final-booking-shell[data-booking-step="truck"] .customer-final-step-body--truck{grid-template-rows:minmax(0,1fr) auto}
