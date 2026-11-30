@@ -1,9 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {build} from 'esbuild';
-import {fileURLToPath} from 'node:url';
-const out=await build({entryPoints:[fileURLToPath(new URL('../src/driver-idle-session.ts',import.meta.url))],bundle:true,write:false,platform:'node',format:'esm'});
-const {startDriverIdleSession,driverIdleSessionKey,DRIVER_IDLE_TIMEOUT_MS:T}=await import('data:text/javascript;base64,'+Buffer.from(out.outputFiles[0].text).toString('base64'));
+import {startDriverIdleSession,driverIdleSessionKey,DRIVER_IDLE_TIMEOUT_MS as T} from '../.test-dist/idle/driver-idle-session.js';
 class Events {listeners=new Map();addEventListener(k,f){this.listeners.set(k,f)}removeEventListener(k){this.listeners.delete(k)}emit(k,trusted=true){this.listeners.get(k)?.({isTrusted:trusted})}}
 function fixture(shared=new Map()){
  let time=1000,expired=0,next=0;const timers=new Map(),win=new Events(),doc=new Events();

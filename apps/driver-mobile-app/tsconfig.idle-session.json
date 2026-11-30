@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": ".test-dist/idle",
+    "rootDir": "src",
+    "declaration": false
+  },
+  "include": ["src/driver-idle-session.ts"]
+}
