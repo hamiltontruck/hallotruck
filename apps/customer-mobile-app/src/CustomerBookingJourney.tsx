@@ -290,7 +290,7 @@ export function CustomerBookingJourney({
   }
 
   return (
-    <section className="customer-final-booking-shell" aria-label={c.routeTitle}>
+    <section className={`customer-final-booking-shell${step === "truck" ? " customer-truck-selection" : ""}`} aria-label={c.routeTitle}>
       <header className="customer-final-booking-header">
         <button type="button" className="customer-final-back" onClick={step === "route" ? onClose : goBack} aria-label={c.back}>‹</button>
         <h1>{step === "cargo" ? c.cargoTitle : step === "truck" ? c.chooseTruck : step === "quote" ? c.yourQuote : step === "review" ? c.reviewBooking : c.routeTitle}</h1>

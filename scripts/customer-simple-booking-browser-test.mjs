@@ -36,7 +36,11 @@ try{browser=await chromium.launch({executablePath:process.env.CHROME_BIN||(proce
   if(width===390)await page.screenshot({path:`verification/simple-booking/${language}-route.png`});
   await page.locator('.real-start-sheet button').click();
   const button=page.locator('.customer-final-truck-action button');assert(await button.isDisabled());
-  const first=page.locator('.customer-final-truck-row').first();await first.click();assert.equal(await first.getAttribute('aria-pressed'),'true');assert(!(await button.isDisabled()));
+  const first=page.locator('.customer-final-truck-row').first();
+  const title=await page.locator('.customer-final-booking-header').boundingBox(),firstCard=await first.boundingBox();
+  assert(title.height<=62 && firstCard.y-title.y-title.height<=24,'Truck header should be one compact blue bar directly above cards');
+  assert(!(await page.locator('.customer-final-step-body--truck>.customer-final-step-help').isVisible()),'Truck picker should omit extra help row');
+  await first.click();assert.equal(await first.getAttribute('aria-pressed'),'true');assert(!(await button.isDisabled()));
   const image=await first.locator('.customer-final-truck-image').boundingBox(),caption=await first.locator('strong').boundingBox();assert(caption.y>=image.y+image.height-2,'Truck name must be below the image');
   const last=page.locator('.customer-final-truck-row').last();await last.scrollIntoViewIfNeeded();const row=await last.boundingBox(),action=await button.boundingBox();assert(row.y+row.height<=action.y+1,'Last card must clear Continue');await first.scrollIntoViewIfNeeded();
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
