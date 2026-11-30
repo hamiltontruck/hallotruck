@@ -7,3 +7,9 @@ test('ambiguous cities and partial text require a user choice',()=>{assert.equal
 test('full provider labels can disambiguate cities',()=>assert.equal(exactCustomerPlace(adama.label,[adama,{...adama,label:'Adama, Other region'}]),adama));
 
 test('a business with a matching short name is not silently treated as a city',()=>assert.equal(exactCustomerPlace('Adama',[{...adama,kind:'place',label:'Adama, Business district, Ethiopia'}]),null));
+
+test('MapTiler canonical Adama county identity confirms the city without guessing other counties',()=>{
+ const actual={label:'Adama, Ethiopia',name:'Adama',kind:'place',providerId:'county.18973',coordinates:[39.270546063780785,8.54102616721442]};
+ assert.equal(exactCustomerPlace('Adama',[actual]),actual);
+ assert.equal(exactCustomerPlace('Adama',[{...actual,providerId:'poi.18973'}]),null);
+});
