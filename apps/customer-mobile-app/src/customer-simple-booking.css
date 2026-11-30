@@ -56,3 +56,9 @@
 .customer-final-booking-shell .customer-final-route-step .booking-place-results button{min-height:48px;font-size:13px}
 .customer-final-booking-shell .customer-final-route-step .booking-place-results button>span:last-child{font-size:13px;white-space:normal;overflow-wrap:anywhere}
 .customer-final-booking-shell .customer-final-route-step .real-booking-map:has(.booking-place-field:focus-within) .real-route-summary{display:none}
+
+/* Keep app chrome still while the route panel makes room for the keyboard. */
+.customer-final-booking-shell .customer-final-booking-header,.customer-final-booking-shell .customer-final-stepper{flex-shrink:0}
+.customer-final-booking-shell .customer-final-route-step{overscroll-behavior:contain;overflow-anchor:none}
+.customer-final-booking-shell .customer-final-route-step .real-booking-map:has(.booking-place-field:focus-within) .booking-map-canvas{position:sticky;top:0;z-index:6}
+.customer-final-booking-shell .customer-final-route-step .real-booking-map{overflow:clip}

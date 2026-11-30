@@ -166,7 +166,21 @@ function PlaceSearch({
     let frame = 0;
     const reveal = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => fieldRef.current?.scrollIntoView({ block: "start", behavior: "auto" }));
+      frame = requestAnimationFrame(() => {
+        const field = fieldRef.current;
+        const scroller = field?.closest<HTMLElement>(".customer-final-route-step");
+        if (!field || !scroller) return;
+        // Scroll only the route panel. scrollIntoView also pans hidden app ancestors
+        // on mobile, pushing the header and map above the visible keyboard viewport.
+        const viewport = scroller.getBoundingClientRect();
+        const map = scroller.querySelector<HTMLElement>(".booking-map-canvas");
+        const top = viewport.top + (map?.offsetHeight ?? 0) + 8;
+        const input = field.querySelector("input")!.getBoundingClientRect();
+        const list = field.querySelector("[role=listbox]")?.getBoundingClientRect();
+        const bottom = Math.min(list?.bottom ?? input.bottom, input.top + viewport.height - (top - viewport.top) - 8);
+        if (input.top < top) scroller.scrollTop += input.top - top;
+        else if (bottom > viewport.bottom - 8) scroller.scrollTop += bottom - viewport.bottom + 8;
+      });
     };
     reveal();
     window.visualViewport?.addEventListener("resize", reveal, { passive: true });

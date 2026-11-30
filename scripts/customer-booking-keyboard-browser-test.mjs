@@ -22,17 +22,24 @@ for(const language of ['en','om','am'])for(const width of [320,390,430]){
  const page=await browser.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(lang=>localStorage.setItem('hallo-customer-language',lang),language);await page.goto(`http://127.0.0.1:${server.address().port}`);
  assert(await page.evaluate(()=>window.testPadding()),'Route padding must fit the compact map while searching');
  const input=page.locator('.booking-place-field input').nth(1);await input.fill('mojo');
+ await page.setViewportSize({width,height:330});
  await page.evaluate(()=>{document.documentElement.style.setProperty('--customer-app-height','330px');window.visualViewport.dispatchEvent(new Event('resize'));});
  const option=page.getByRole('option',{name:/Mojo.*Oromia.*Ethiopia/});await option.waitFor();await page.waitForTimeout(100);
  assert.equal(await page.getByRole('option').count(),2,'Duplicate city suggestions must be removed');
- const list=await page.getByRole('listbox').boundingBox();assert(list.y+list.height<=330,'Search list must stay above the keyboard');
+ const header=await page.locator('.customer-final-booking-header').boundingBox();
+ const map=await page.locator('.booking-map-canvas').boundingBox();
+ assert(header.y>=0,'Focused place must not scroll the booking header out of view');
+ assert(map.y>=header.y+header.height-1 && map.height>=48,`A map strip must remain below the header while typing: ${JSON.stringify({header,map})}`);
+ assert.equal(await page.evaluate(()=>document.scrollingElement.scrollTop),0,'Place focus must not pan the document');
+ const list=await page.getByRole('listbox').boundingBox();assert(list.y+list.height<=330,`Search list must stay above the keyboard: ${JSON.stringify({list,header,map,input:await input.boundingBox()})}`);
+ const inputBounds=await input.boundingBox();assert(inputBounds.y>=map.y+map.height,'Focused input must not hide behind the map');
  const bounds=await option.boundingBox();assert(bounds.y>=0 && bounds.y+bounds.height<=330,`${language}: result outside visible app: ${JSON.stringify(bounds)}`);
  assert(await option.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}),'Result must be tappable');await page.screenshot({path:`verification/booking-keyboard/${language}-${width}-search.png`,clip:{x:0,y:0,width,height:330}});
  await option.tap();assert.equal(await input.inputValue(),'Mojo');assert.deepEqual(await page.evaluate(()=>window.selected.coordinates),[39.12,8.58]);assert.equal(await page.getByRole('listbox').count(),0);
  assert.match(await page.locator('.customer-place-selected-detail').last().textContent(),/8.5800, 39.1200/);
  await page.locator('.booking-place-field').nth(1).locator('.customer-place-clear').tap();assert.equal(await input.inputValue(),'');assert.equal(await page.evaluate(()=>window.currentPlace),null);
  await input.fill('slow');await page.waitForTimeout(330);await input.fill('mojo');await option.waitFor();await page.waitForTimeout(550);assert.equal(await page.getByText('Stale old result',{exact:true}).count(),0);
- await page.evaluate(()=>document.documentElement.style.setProperty('--customer-app-height','844px'));await page.locator('h1').tap();assert.equal(await page.getByRole('listbox').count(),0);assert.deepEqual(errors,[]);await page.close();
+ await page.setViewportSize({width,height:844});await page.evaluate(()=>document.documentElement.style.setProperty('--customer-app-height','844px'));await page.locator('h1').tap();assert.equal(await page.getByRole('listbox').count(),0);assert.deepEqual(errors,[]);await page.close();
 }
-console.log('PASS booking keyboard: 3 languages, 330px visible viewport, tappable results, coordinates, stale-response rejection and blur cleanup');
+console.log('PASS booking keyboard: stable header/map, no document pan, 3 languages, 330px visible viewport, tappable results, coordinates, stale-response rejection and blur cleanup');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
