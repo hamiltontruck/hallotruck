@@ -137,3 +137,6 @@ jobs:
 
       - name: Driver matching marketplace database and UI checks
         run: node scripts/driver-marketplace-visibility-db-test.mjs && node scripts/driver-marketplace-browser-test.mjs
+
+      - name: Driver sequential same-day assignment PostgreSQL checks
+        run: node scripts/driver-repeat-after-completion-db-test.mjs
