@@ -218,3 +218,26 @@ test("live map keeps a real reachable basemap and visible controls", () => {
   assert.match(mapSource, /keepMapControlsVisible/);
   assert.match(mapSource, /"top-left"/);
 });
+
+test("long driving routes retain the destination beyond point 5000", () => {
+  // The Addis–Jijiga response has 6,183 points. Prefix truncation ended near Harar.
+  const start = [38.796991, 9.018365];
+  const destination = [42.800371, 9.350854];
+  const coordinates = Array.from({ length: 6183 }, (_, index) => {
+    const ratio = index / 6182;
+    return [start[0] + (destination[0] - start[0]) * ratio, start[1] + (destination[1] - start[1]) * ratio];
+  });
+  const route = normalizeDriverNavigationRoute({
+    geometry: { type: "LineString", coordinates },
+    distanceKm: 611.9917,
+    durationMin: 590,
+    steps: [],
+  });
+  assert.ok(route);
+  assert.equal(route.coordinates.length, coordinates.length);
+  assert.deepEqual(route.coordinates[0], start);
+  assert.deepEqual(route.coordinates.at(-1), destination);
+  const feature = mapRuntime.buildDriverRouteFeature(route.coordinates);
+  assert.deepEqual(feature.geometry.coordinates.at(-1), destination);
+  assert.equal(calculateRouteProgressPct(route.coordinates, destination), 100);
+});

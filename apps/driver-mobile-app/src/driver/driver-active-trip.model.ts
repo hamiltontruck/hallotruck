@@ -88,7 +88,8 @@ export function normalizeDriverNavigationRoute(value: unknown): DriverNavigation
   const row = recordOf(value);
   const geometry = recordOf(row?.geometry);
   if (!row || !geometry || geometry.type !== "LineString" || !Array.isArray(geometry.coordinates)) return null;
-  const coordinates = geometry.coordinates.map(normalizeCoordinate).filter((coordinate): coordinate is [number, number] => coordinate !== null).slice(0, 5000);
+  // Keep the complete road geometry: truncating a long route moves its destination marker.
+  const coordinates = geometry.coordinates.map(normalizeCoordinate).filter((coordinate): coordinate is [number, number] => coordinate !== null);
   const distanceKm = optionalFiniteNumber(row.distanceKm);
   const durationMin = optionalFiniteNumber(row.durationMin);
   if (coordinates.length < 2 || distanceKm === null || durationMin === null) return null;
