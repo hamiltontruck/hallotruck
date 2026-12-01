@@ -85,3 +85,5 @@ all bundled local scripts, styles, and the icon exist before syncing to Android.
 The production web route is `/hallotruck/driver-mobile/`.
 
 Driver sessions sign out locally after 30 minutes without trusted pointer, keyboard, wheel or touch activity. Token/GPS refreshes do not extend this deadline. Activity is shared across tabs for the same auth session and survives reloads; focus, visibility and page restore check elapsed time after background suspension. A fresh login receives a new deadline. This browser policy does not replace server token expiry.
+
+The Jobs marketplace uses `get_available_jobs_v3`: matching placed orders are shown newest first even when a previous assignment consumes the driver's service date. The card explains that date restriction and disables acceptance. Truck compatibility, payment readiness, documents and HALLO/partner isolation still gate visibility; existing truck-selection, claim and daily-assignment guards remain authoritative.
