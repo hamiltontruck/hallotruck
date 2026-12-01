@@ -1,3 +1,4 @@
+import { fleetOrigin, withAdminFleetOwner } from "../../src/domain/admin-fleet-ownership";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -132,4 +133,22 @@ test("fleet runbook documents deployment order, role checks and non-destructive 
   assert.match(documentation, /## Rollback plan/);
   assert.match(documentation, /Do not delete `fleet_audit_events`/);
   assert.match(documentation, /Never use production fleet or financial history as disposable smoke-test data/);
+});
+
+test("fleet origin filters keep Partner ownership separate from HALLO operators", () => {
+  const partner = { ...vehicle, vehicle_id: "partner-truck", partner_id: "partner-1", ownership_type: "partner" as const };
+  const filters = { query: "", status: "all" as const, health: "all" as const, branchId: "all", origin: "partner" as const };
+  assert.deepEqual(filterFleetVehicles([vehicle, partner], filters).map(row => row.vehicle_id), ["partner-truck"]);
+  assert.deepEqual(filterFleetVehicles([vehicle, partner], { ...filters, origin: "hallo" }).map(row => row.vehicle_id), [vehicle.vehicle_id]);
+  assert.deepEqual(filterFleetVehicles([vehicle, partner], { ...filters, origin: "partner", query: "no match" }), []);
+});
+
+test("Admin fleet uses canonical partner ownership and retains organization names", () => {
+  assert.equal(fleetOrigin({ ownership_type: "owner_operator" }), "hallo");
+  const truck = withAdminFleetOwner({ partner_id: "partner-1", partner_organizations: { name: "Partner One" } });
+  assert.equal(fleetOrigin(truck), "partner");
+  assert.equal(truck.partner_name, "Partner One");
+  assert.equal(withAdminFleetOwner({ partner_id: "partner-1", partner_organizations: [{ name: "Partner One" }] }).partner_name, "Partner One");
+  assert.equal(fleetOrigin(withAdminFleetOwner({ partner_id: "partner-1", partner_organizations: null })), "partner");
+  assert.equal(withAdminFleetOwner({ partner_id: null, partner_organizations: { name: "Unrelated name" } }).partner_name, null);
 });

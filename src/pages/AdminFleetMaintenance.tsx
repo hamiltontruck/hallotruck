@@ -1,3 +1,4 @@
+import { fleetOrigin, type FleetOrigin } from "../domain/admin-fleet-ownership";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { filterFleetVehicles } from "../domain/fleet-management";
 import {
@@ -42,6 +43,7 @@ function money(value: number) { return `ETB ${Number(value || 0).toLocaleString(
 export function AdminFleetMaintenance({ fixture, executeAction = (action) => action() }: { fixture?: FleetEnterpriseData; executeAction?: (action: () => Promise<unknown>) => Promise<unknown> } = {}) {
   const [data, setData] = useState<FleetEnterpriseData>(emptyData);
   const [query, setQuery] = useState("");
+  const [origin, setOrigin] = useState<"all" | FleetOrigin>("all");
   const [status, setStatus] = useState<"all" | TruckOperationalStatus>("all");
   const [health, setHealth] = useState<"all" | FleetHealthStatus>("all");
   const [branch, setBranch] = useState("all");
@@ -76,7 +78,7 @@ export function AdminFleetMaintenance({ fixture, executeAction = (action) => act
     return result;
   }, [data.records]);
 
-  const visible = useMemo(() => filterFleetVehicles(data.vehicles, { query, status, health, branchId: branch }), [branch, data.vehicles, health, query, status]);
+  const visible = useMemo(() => filterFleetVehicles(data.vehicles, { query, status, health, branchId: branch, origin }), [branch, data.vehicles, health, query, status, origin]);
 
   async function run(actionKey: string, message: string, action: () => Promise<unknown>, success: string) {
     if (activeAction) return;
@@ -129,6 +131,7 @@ export function AdminFleetMaintenance({ fixture, executeAction = (action) => act
           <Select label="Health" value={health} onChange={setHealth} options={["all", "healthy", "attention", "critical"]} />
           <label className="text-xs font-semibold">Branch<select value={branch} onChange={(event) => setBranch(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-asphalt/15 bg-white px-4 font-normal"><option value="all">All branches</option>{data.branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         </div>
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Fleet origin">{(["all", "hallo", "partner"] as const).map((item) => <button key={item} type="button" aria-pressed={origin === item} onClick={() => setOrigin(item)} className={`min-h-11 rounded-xl border px-4 text-xs font-semibold ${origin === item ? "border-asphalt bg-asphalt text-white" : "border-asphalt/15 bg-white"}`}>{item === "all" ? "All fleets" : item === "hallo" ? "HALLO fleet" : "Partner fleet"} ({data.vehicles.filter((vehicle) => item === "all" || fleetOrigin(vehicle) === item).length})</button>)}</div>
         <p className="mt-4 text-xs text-steel">Showing {visible.length} of {data.vehicles.length} vehicles</p>
       </section>
 
@@ -201,6 +204,7 @@ function VehicleCard({ vehicle, drivers, activeAction, busyMessage, records, onP
   const guidanceId = `fleet-action-guidance-${vehicle.vehicle_id}`;
   return <article className={`min-w-0 rounded-2xl border p-4 sm:p-5 ${vehicle.health_status === "critical" ? "border-route/35 bg-route/5" : vehicle.health_status === "attention" ? "border-amber/45 bg-amber/5" : "border-asphalt/10 bg-bone/35"}`} data-testid="fleet-vehicle-card">
     <div className="flex min-w-0 items-start justify-between gap-3"><div className="min-w-0"><p className="break-all font-mono text-sm font-bold">{vehicle.plate_number}</p><p className="mt-1 break-words text-xs text-steel">{vehicle.vehicle_type} · {vehicle.capacity_tons ?? "—"} ton</p></div><div className="flex shrink-0 flex-col items-end gap-2"><Pill value={vehicle.status} /><Pill value={vehicle.health_status} /></div></div>
+    <p className="mt-3 text-xs font-semibold text-emerald-700">{fleetOrigin(vehicle) === "partner" ? "Partner fleet" : "HALLO fleet"}</p>
     <div className="mt-4 grid grid-cols-2 gap-2 text-xs"><Info name="Branch" value={vehicle.branch_name ?? "Unassigned"} /><Info name="Driver" value={vehicle.assigned_driver_name ?? "Unassigned"} /><Info name="Odometer" value={vehicle.current_odometer_km === null ? "Not recorded" : `${Number(vehicle.current_odometer_km).toLocaleString()} km`} /><Info name="Ownership" value={label(vehicle.ownership_type)} /><Info name="Insurance" value={date(vehicle.insurance_expiry)} /><Info name="Roadworthy" value={date(vehicle.roadworthiness_expiry)} /></div>
     {vehicle.active_trip_id && <p className="mt-3 rounded-xl bg-sky-50 p-3 text-xs font-semibold text-sky-800">Active trip: {vehicle.active_trip_reference ?? vehicle.active_trip_id}</p>}
     <p className="mt-3 text-xs text-steel">Last service: {date(vehicle.last_service_date)} · Next: {date(vehicle.next_service_date)}</p>

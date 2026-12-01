@@ -1,6 +1,8 @@
+import { fleetOrigin, type FleetOrigin } from "./admin-fleet-ownership";
 import type { FleetHealthStatus, FleetVehicle, TruckOperationalStatus } from "../services/fleet-maintenance.service";
 
 export interface FleetFilters {
+  origin?: "all" | FleetOrigin;
   query: string;
   status: "all" | TruckOperationalStatus;
   health: "all" | FleetHealthStatus;
@@ -31,6 +33,7 @@ export function filterFleetVehicles(vehicles: FleetVehicle[], filters: FleetFilt
       vehicle.active_trip_reference,
     ].some((value) => value?.toLocaleLowerCase().includes(needle));
     return matchesQuery
+      && (!filters.origin || filters.origin === "all" || fleetOrigin(vehicle) === filters.origin)
       && (filters.status === "all" || vehicle.status === filters.status)
       && (filters.health === "all" || vehicle.health_status === filters.health)
       && (filters.branchId === "all" || vehicle.branch_id === filters.branchId);
