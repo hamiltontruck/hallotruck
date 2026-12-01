@@ -140,3 +140,6 @@ jobs:
 
       - name: Driver sequential same-day assignment PostgreSQL checks
         run: node scripts/driver-repeat-after-completion-db-test.mjs
+
+      - name: CRM released owned truck plate regression
+        run: node scripts/crm-owned-truck-db-test.mjs
