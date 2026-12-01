@@ -143,6 +143,10 @@ const en = {
     activeTripHelp: "Complete this trip before accepting new work. GPS, route, customer contact and delivery controls are in Active Trip.",
     truckLabel: "Choose your truck",
     claimWithTruck: "Assign truck & accept job",
+    matchingOrders: "Matching orders",
+    dailyLimitTitle: "Already assigned on this date",
+    dailyLimitHelp: "You already had an assignment for this service date. This order is visible, but another assignment on the same date is not allowed.",
+    acceptUnavailable: "This order cannot currently be accepted.",
   },
   availability: {
     loadError: "Driver availability could not be loaded.",
@@ -721,6 +725,10 @@ const om = {
     activeTripHelp: "Hojii haaraa fudhachuu dura imala kana xumuri. GPS, karaa, odeeffannoo customer fi to'annoon geessuu Active Trip keessa jiru.",
     truckLabel: "Konkolaataa kee fili",
     claimWithTruck: "Konkolaataa ramadi; hojii fudhadhu",
+    matchingOrders: "Ajajoota walsiman",
+    dailyLimitTitle: "Guyyaa kana hojii fudhatteetta",
+    dailyLimitHelp: "Guyyaa hojii kanaaf ajaja duraan fudhatteetta. Ajajni kun ni mul’ata; guyyaa sanumaaf ajaja biraa fudhachuun hin danda’amu.",
+    acceptUnavailable: "Ajaja kana amma fudhachuun hin danda’amu.",
   },
   availability: {
     loadError: "Haala hojii Driver fe'uun hin danda'amne.",
@@ -1299,6 +1307,10 @@ const am = {
     activeTripHelp: "አዲስ ስራ ከመቀበልዎ በፊት ይህን ጉዞ ያጠናቅቁ። GPS፣ መንገድ፣ የደንበኛ መገናኛ እና የማድረሻ መቆጣጠሪያዎች በንቁ ጉዞ ውስጥ ይገኛሉ።",
     truckLabel: "መኪናዎን ይምረጡ",
     claimWithTruck: "መኪና መድብ እና ስራውን ተቀበል",
+    matchingOrders: "የሚዛመዱ ትዕዛዞች",
+    dailyLimitTitle: "በዚህ ቀን ስራ ተመድቧል",
+    dailyLimitHelp: "ለዚህ የስራ ቀን ትዕዛዝ አስቀድሞ ተመድቧል። ይህ ትዕዛዝ ይታያል፣ በዚያው ቀን ሌላ ስራ መቀበል አይቻልም።",
+    acceptUnavailable: "ይህን ትዕዛዝ አሁን መቀበል አይቻልም።",
   },
   availability: {
     loadError: "የአሽከርካሪ ዝግጁነት ሊጫን አልቻለም።",

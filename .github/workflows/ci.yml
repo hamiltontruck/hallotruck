@@ -134,3 +134,6 @@ jobs:
 
       - name: Customer thirty-minute inactivity sign-out smoke
         run: node scripts/customer-idle-session-browser-test.mjs
+
+      - name: Driver matching marketplace database and UI checks
+        run: node scripts/driver-marketplace-visibility-db-test.mjs && node scripts/driver-marketplace-browser-test.mjs

@@ -68,8 +68,8 @@ test("market refresh preserves truck choices for jobs that are still visible", (
   assert.deepEqual(retainDriverJobState(["job-1"], { "job-1": "truck-1", "gone": "truck-2" }), { "job-1": "truck-1" });
 });
 
-test("service uses calendar-aware canonical server authorization and authenticated-driver isolation", () => {
-  assert.match(serviceSource, /\.rpc\("get_available_jobs_v2"\)/);
+test("service separates marketplace visibility from calendar-aware acceptance and driver isolation", () => {
+  assert.match(serviceSource, /\.rpc\("get_available_jobs_v3"\)/);
   assert.match(serviceSource, /\.rpc\("driver_available_trucks_for_order_v2"/);
   assert.match(serviceSource, /\.rpc\("claim_order_with_truck_v2"/);
   assert.match(serviceSource, /\.eq\("driver_id", user\.id\)/);
@@ -109,4 +109,10 @@ test("standalone Driver app wires the production jobs board without role switchi
 
 test("standalone Driver app excludes Customer surfaces", () => {
   assert.doesNotMatch(appSource, /CustomerMapCanvas|CustomerTrackingTimeline|CustomerPaymentsView/);
+});
+
+test("matching orders retain the server acceptance restriction instead of disappearing", () => {
+ const row={id:'new-today',tracking_id:'HT-TODAY',pickup_address:'Adama',dropoff_address:'Jijiga',vehicle_type:'Truck 22 Ton',service_date:'2026-12-01',acceptance_block_reason:'daily_limit'};
+ assert.equal(normalizeDriverAvailableJobs([row])[0].acceptanceBlockReason,'daily_limit');
+ assert.equal(normalizeDriverAvailableJobs([{...row,acceptance_block_reason:'future_guard'}])[0].acceptanceBlockReason,'unavailable');
 });
