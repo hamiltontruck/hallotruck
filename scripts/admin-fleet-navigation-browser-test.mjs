@@ -12,7 +12,7 @@ const orders = [1,2,3].map(n => ({id:'order'+n,driver_id:'driver'+n,truck_id:'tr
 const trucks = [1,2,3].map(n => ({id:'truck'+n,plate_number:n===1?'3-44641':'AA-00'+n}));
 const drivers = [1,2,3].map(n => ({id:'driver'+n,full_name:'Driver '+n}));
 const root = createRoot(document.getElementById('root'));
-window.updateFleet = (longitude=39, lost=false) => root.render(<AdminOnlineDriversMap orders={orders} trucks={trucks} drivers={drivers} hardwarePositions={lost?[]:[1,2].map(n=>({truck_id:'truck'+n,plate_number:trucks[n-1].plate_number,source:'traccar',recorded_at:new Date().toISOString(),status:'LIVE',location:{longitude:longitude+n-1,latitude:9,speed_kmh:55,heading:90}}))}/>);
+window.updateFleet = (longitude=39, lost=false) => root.render(<AdminOnlineDriversMap orders={window.idle?[]:window.conflict?[...orders,{...orders[0],id:"conflict",driver_id:"other-driver"}]:orders} trucks={trucks} drivers={window.idle?[]:drivers} hardwarePositions={lost?[]:[1,2].map(n=>({truck_id:'truck'+n,plate_number:trucks[n-1].plate_number,source:'traccar',recorded_at:new Date().toISOString(),status:'LIVE',location:{longitude:longitude+n-1,latitude:9,speed_kmh:55,heading:90}}))}/>);
 window.updateFleet();
 `, resolveDir: process.cwd(), loader: 'tsx' }, loader: { '.css': 'empty' }, bundle: true, write: false, format: 'iife', jsx: 'automatic', define: { 'import.meta.env': '{"VITE_MAPTILER_KEY":"fixture"}' }, plugins: [{ name: 'fixtures', setup(b) {
   b.onResolve({filter:/supabase\.client$/},()=>({path:'supabase',namespace:'fixture'}));
@@ -83,6 +83,19 @@ try {
   await page.setViewportSize({width,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`no horizontal overflow at ${width}px`);
  }
+ await page.evaluate(()=>{window.idle=true;window.updateFleet(39.4)});
+ await page.getByText('2 LIVE',{exact:true}).waitFor();
+ assert.equal(await page.getByText('0 AVAILABLE',{exact:true}).count(),1,'Vehicle GPS does not invent driver availability');
+ await search.fill('3 44641');await page.locator('#fleet-search-results button').click();
+ await page.getByRole('status').filter({hasText:'Following'}).waitFor();
+ assert.equal(await page.evaluate(()=>window.fixtureMap.cameras.at(-1).center[0]),39.4,'Unassigned vehicle remains searchable and locatable');
+ await page.getByRole('button',{name:'Select 3-44641',exact:true}).waitFor();
+ await page.evaluate(()=>{window.idle=false;window.conflict=true;window.updateFleet(39.5)});
+ await search.fill('3 44641');await page.locator('#fleet-search-results button').click();
+ await page.getByText(/Assignment needs review/).first().waitFor();
+ assert.equal(await page.getByText('0 AVAILABLE',{exact:true}).count(),1,'Conflicting assignments never assert driver availability');
+ await page.evaluate(()=>{window.idle=true;window.conflict=false;window.updateFleet(39.6)});
+ await search.fill('3 44641');await page.locator('#fleet-search-results button').click();
  await page.clock.install();
  await page.clock.fastForward(125000);
  await page.getByRole('status').filter({hasText:'Follow paused'}).waitFor();

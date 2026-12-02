@@ -17,7 +17,7 @@ type PresenceRow = {
 };
 type DriverTruckRow = Pick<Truck, "id" | "plate_number" | "vehicle_type"> & { driver_id: string | null };
 type TripTelemetry = { recordedAt: string | null; speedKmh: number | null; heading: number | null };
-type DriverPoint = PresenceRow & { lng: number; lat: number; freshness: TrackingFreshness; telemetry: TripTelemetry | null; source?: string };
+type DriverPoint = PresenceRow & { lng: number; lat: number; freshness: TrackingFreshness; telemetry: TripTelemetry | null; source?: string; vehicle_id?: string; assignmentConflict?: boolean };
 
 const mapTilerKey = import.meta.env.VITE_MAPTILER_KEY as string | undefined;
 const mapStyle = `https://api.maptiler.com/maps/basic-v2/style.json?key=${mapTilerKey ?? ""}`;
@@ -73,6 +73,7 @@ function markerElement(freshness: TrackingFreshness) {
 }
 
 function assignedTruck(driverId: string, orders: AdminOrder[], trucks: Truck[], driverTrucks: DriverTruckRow[]) {
+  if (driverId.startsWith("vehicle:")) return trucks.find(truck => truck.id === driverId.slice(8));
   const assignment = orders.find((order) => order.driver_id === driverId && order.truck_id && ["accepted", "in_transit"].includes(order.status));
   if (assignment?.truck_id) return trucks.find((truck) => truck.id === assignment.truck_id);
   return driverTrucks.find((truck) => truck.driver_id === driverId);
@@ -155,14 +156,15 @@ export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositio
     return [{ ...row, lng: point[0], lat: point[1], freshness: classifyTrackingFreshness(freshnessAt, nowMs), telemetry }];
     });
     for (const position of hardwarePositions) {
-      const assignments = orders.filter(order => order.truck_id === position.truck_id && order.driver_id && ["accepted", "in_transit"].includes(order.status));
-      if (assignments.length !== 1) continue;
-      const driverId = assignments[0].driver_id!;
-      if (orders.filter(order => order.driver_id === driverId && ["accepted", "in_transit"].includes(order.status)).length !== 1) continue;
+      const assignments = orders.filter(order => order.truck_id === position.truck_id && ["accepted", "in_transit"].includes(order.status));
+      const assignedDriver = assignments.length === 1 ? assignments[0].driver_id : null;
+      const confirmedDriver = assignedDriver && orders.filter(order => order.driver_id === assignedDriver && ["accepted", "in_transit"].includes(order.status)).length === 1 ? assignedDriver : null;
+      // A vehicle fix stays visible without asserting an unconfirmed driver location.
+      const driverId = confirmedDriver ?? `vehicle:${position.truck_id}`;
       const index = phonePoints.findIndex(point => point.driver_id === driverId);
       const phone = phonePoints[index];
       if (!preferHardware(position, phone?.telemetry?.recordedAt ?? phone?.updated_at)) continue;
-      const row: DriverPoint = { driver_id: driverId, is_available: Boolean(phone?.is_available) && classifyTrackingFreshness(phone?.updated_at, nowMs) !== "OFFLINE", accuracy_m: null, updated_at: position.recorded_at, location: null, lng: position.location.longitude, lat: position.location.latitude, freshness: classifyTrackingFreshness(position.recorded_at, nowMs), telemetry: { recordedAt: position.recorded_at, speedKmh: position.location.speed_kmh, heading: position.location.heading }, source: 'Hardware GPS' };
+      const row: DriverPoint = { driver_id: driverId, is_available: Boolean(phone?.is_available) && classifyTrackingFreshness(phone?.updated_at, nowMs) !== "OFFLINE", accuracy_m: null, updated_at: position.recorded_at, location: null, lng: position.location.longitude, lat: position.location.latitude, freshness: classifyTrackingFreshness(position.recorded_at, nowMs), telemetry: { recordedAt: position.recorded_at, speedKmh: position.location.speed_kmh, heading: position.location.heading }, source: 'Hardware GPS', ...(!confirmedDriver ? { vehicle_id: position.truck_id, assignmentConflict: assignments.length > 0 } : {}) };
       if (index >= 0) phonePoints[index] = row; else phonePoints.push(row);
     }
     return phonePoints;
@@ -179,7 +181,7 @@ export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositio
       truck: assignedTruck(driverId, orders, trucks, driverTrucks),
       order: activeOrderForDriver(driverId, orders),
       point: points.find(point => point.driver_id === driverId),
-    }));
+    })).filter(item => item.point || !item.truck || !points.some(point => point.vehicle_id === item.truck?.id));
   }, [drivers, points, driverTrucks, orders, trucks]);
   const matches = fleet.filter(item => matchesFleetSearch(query, item.truck?.plate_number, item.order?.tracking_id));
   const selected = fleet.find(item => item.driverId === selectedDriverId);
@@ -235,7 +237,7 @@ export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositio
       const updateAt = point.telemetry?.recordedAt ?? point.updated_at;
       const content = document.createElement('div');
       content.style.whiteSpace = 'pre-line';
-      content.textContent = [driver?.full_name ?? 'Driver', driver?.phone ?? 'Phone unavailable', truck?.plate_number ?? truck?.vehicle_type ?? 'Truck unavailable', `${point.source ?? 'Driver app'} · ${point.freshness} · ${ageLabel(updateAt)}`, telemetryText(point.telemetry), activeOrder ? `Trip ${activeOrder.tracking_id}` : 'No active trip', point.is_available ? 'Available for dispatch' : 'Not available'].join('\n');
+      content.textContent = [driver?.full_name ?? (point.vehicle_id ? 'Vehicle GPS' : 'Driver'), driver?.phone ?? (point.vehicle_id ? 'Driver assignment unconfirmed' : 'Phone unavailable'), truck?.plate_number ?? truck?.vehicle_type ?? 'Truck unavailable', `${point.source ?? 'Driver app'} · ${point.freshness} · ${ageLabel(updateAt)}`, telemetryText(point.telemetry), activeOrder ? `Trip ${activeOrder.tracking_id}` : point.assignmentConflict ? 'Assignment needs review' : 'No active trip', point.is_available ? 'Available for dispatch' : 'Not available'].join('\n');
       const existing = markers.current.get(point.driver_id);
       if (existing) {
         existing.setLngLat([point.lng, point.lat]);
@@ -281,7 +283,7 @@ export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositio
 
   return <section className="mb-5 overflow-hidden rounded-2xl border border-asphalt/10 bg-white" aria-label="Online drivers live fleet">
     <div className="flex flex-col gap-3 border-b border-asphalt/10 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-      <div><p className="font-mono text-[10px] tracking-[.18em] text-emerald-700">LIVE FLEET</p><h2 className="mt-1 font-display text-lg font-semibold">Online drivers</h2><p className="mt-1 text-xs text-steel">Driver presence and assigned vehicle GPS. Hardware GPS does not make a driver available for dispatch.</p></div>
+      <div><p className="font-mono text-[10px] tracking-[.18em] text-emerald-700">LIVE FLEET</p><h2 className="mt-1 font-display text-lg font-semibold">Online drivers &amp; vehicles</h2><p className="mt-1 text-xs text-steel">Driver presence and linked vehicle GPS. Hardware GPS does not make a driver available for dispatch.</p></div>
       <div className="flex flex-wrap gap-2 text-[10px] font-semibold"><span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700">{liveCount} LIVE</span><span className="rounded-full bg-amber/15 px-3 py-1.5 text-amber-dim">{availableCount} AVAILABLE</span><span className="rounded-full bg-bone px-3 py-1.5 text-steel">{visible.length} ON MAP</span></div>
     </div>
     <div className="border-b border-asphalt/10 bg-bone/50 p-4 sm:px-6">
@@ -292,11 +294,11 @@ export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositio
       </form>
       <div id="fleet-search-results" aria-live="polite">
         {query.trim() && <><p className="mt-2 text-xs text-steel">{matches.length ? `${matches.length} matching vehicles` : "No matching plate or active trip tracking number."}</p>
-          <ul className="mt-2 max-h-52 space-y-1 overflow-y-auto">{matches.slice(0, 20).map(item => <li key={item.driverId}><button type="button" className="w-full rounded-xl border border-asphalt/10 bg-white p-3 text-left text-xs focus:ring-2 focus:ring-emerald-700" onClick={() => { focusDriver(item.driverId); setQuery(""); }}><strong>{item.truck?.plate_number ?? "Plate unavailable"}</strong><span className="ml-2 text-steel">{item.order?.tracking_id ?? "No active trip"}</span><span className="mt-1 block text-steel">{item.driver?.full_name ?? "Driver"} · {item.point?.freshness === "LIVE" ? "LIVE" : item.point?.freshness === "STALE" ? "STALE — last known position" : "GPS unavailable"}</span></button></li>)}</ul></>}
+          <ul className="mt-2 max-h-52 space-y-1 overflow-y-auto">{matches.slice(0, 20).map(item => <li key={item.driverId}><button type="button" className="w-full rounded-xl border border-asphalt/10 bg-white p-3 text-left text-xs focus:ring-2 focus:ring-emerald-700" onClick={() => { focusDriver(item.driverId); setQuery(""); }}><strong>{item.truck?.plate_number ?? "Plate unavailable"}</strong><span className="ml-2 text-steel">{item.order?.tracking_id ?? (item.point?.assignmentConflict ? "Assignment needs review" : "No active trip")}</span><span className="mt-1 block text-steel">{item.driver?.full_name ?? "Vehicle GPS"} · {item.point?.freshness === "LIVE" ? "LIVE" : item.point?.freshness === "STALE" ? "STALE — last known position" : "GPS unavailable"}</span></button></li>)}</ul></>}
       </div>
       {selectedDriverId && <div className="mt-3 rounded-xl border border-emerald-700/20 bg-white p-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{selected?.truck?.plate_number ?? selected?.driver?.full_name ?? "Selected vehicle"}</strong><span role="status" className="text-xs font-semibold text-emerald-700">{following ? "Following" : selectedPoint ? "Follow paused" : "GPS unavailable"}</span></div>
-        <p className="mt-1 break-words text-xs text-steel">{selected?.order?.tracking_id ?? "No active trip"} · {selectedPoint?.freshness ?? "OFFLINE"} · {ageLabel(selected?.point?.telemetry?.recordedAt ?? selected?.point?.updated_at ?? null)}</p>
+        <p className="mt-1 break-words text-xs text-steel">{selected?.order?.tracking_id ?? (selected?.point?.assignmentConflict ? "Assignment needs review" : "No active trip")} · {selectedPoint?.freshness ?? "OFFLINE"} · {ageLabel(selected?.point?.telemetry?.recordedAt ?? selected?.point?.updated_at ?? null)}</p>
         <p className="mt-1 text-xs text-steel">{selectedPoint ? telemetryText(selectedPoint.telemetry) : "No current GPS. Select another vehicle or wait for a new fix."}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" disabled={!mapTilerKey || selectedPoint?.freshness !== "LIVE"} aria-pressed={following} onClick={() => { if (following) setFollowing(false); else focusDriver(selectedDriverId); }} className="rounded-lg bg-asphalt px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40">{following ? "Pause follow" : "Follow"}</button>
@@ -313,7 +315,7 @@ export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositio
         const truck = assignedTruck(point.driver_id, orders, trucks, driverTrucks);
         const activeOrder = activeOrderForDriver(point.driver_id, orders);
         const updateAt = point.telemetry?.recordedAt ?? point.updated_at;
-        return <div key={point.driver_id} className="rounded-xl bg-bone p-3 text-xs"><div className="flex items-center justify-between gap-2"><strong className="truncate">{driver?.full_name ?? driver?.phone ?? "Driver"}</strong><span className={point.freshness === "LIVE" ? "text-emerald-700" : "text-amber-dim"}>{point.freshness}</span></div><p className="mt-1 truncate text-steel">{truck?.plate_number ?? truck?.vehicle_type ?? "Truck unavailable"} · {ageLabel(updateAt)}</p><p className="mt-1 text-steel">{point.source ?? "Driver app"} · {telemetryText(point.telemetry)}</p><p className="mt-1 truncate text-steel">{activeOrder ? `Trip ${activeOrder.tracking_id}` : "No active trip"} · {point.is_available ? "Available for dispatch" : "Not available"}</p><button type="button" onClick={() => focusDriver(point.driver_id)} disabled={!mapTilerKey} className="mt-2 rounded-lg border border-asphalt/20 bg-white px-3 py-2 text-xs font-semibold disabled:opacity-40">Locate &amp; follow</button></div>;
+        return <div key={point.driver_id} className="rounded-xl bg-bone p-3 text-xs"><div className="flex items-center justify-between gap-2"><strong className="truncate">{driver?.full_name ?? driver?.phone ?? truck?.plate_number ?? "Vehicle GPS"}</strong><span className={point.freshness === "LIVE" ? "text-emerald-700" : "text-amber-dim"}>{point.freshness}</span></div><p className="mt-1 truncate text-steel">{truck?.plate_number ?? truck?.vehicle_type ?? "Truck unavailable"} · {ageLabel(updateAt)}</p><p className="mt-1 text-steel">{point.source ?? "Driver app"} · {telemetryText(point.telemetry)}</p><p className="mt-1 truncate text-steel">{activeOrder ? `Trip ${activeOrder.tracking_id}` : point.assignmentConflict ? "Assignment needs review" : "No active trip"} · {point.is_available ? "Available for dispatch" : "Not available"}</p><button type="button" onClick={() => focusDriver(point.driver_id)} disabled={!mapTilerKey} className="mt-2 rounded-lg border border-asphalt/20 bg-white px-3 py-2 text-xs font-semibold disabled:opacity-40">Locate &amp; follow</button></div>;
       })}
       {!visible.length && !error && <p className="text-sm text-steel">No current or recently active driver locations.</p>}
     </div>
