@@ -90,7 +90,8 @@ function telemetryText(telemetry: TripTelemetry | null) {
   return `Speed ${speed} · Heading ${heading}`;
 }
 
-export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositions = [] }: { drivers: Driver[]; trucks: Truck[]; orders: AdminOrder[]; hardwarePositions?: HardwareGpsPosition[] }) {
+export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositions = [], driverIds, contextLabel }: { contextLabel?: string; driverIds?: string[]; drivers: Driver[]; trucks: Truck[]; orders: AdminOrder[]; hardwarePositions?: HardwareGpsPosition[] }) {
+  const scopeKey = driverIds ? [...new Set(driverIds)].sort().join(",") : null;
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markers = useRef<Map<string, maplibregl.Marker>>(new Map());
@@ -114,9 +115,13 @@ export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositio
     let cancelled = false;
     async function load() {
       const activeAssignments = orders.filter((order) => order.driver_id && ["accepted", "in_transit"].includes(order.status));
+      const scopedIds = scopeKey === null ? null : scopeKey ? scopeKey.split(",") : [];
+      let presenceQuery = supabase.from("driver_presence").select("driver_id,is_available,accuracy_m,updated_at,location");
+      let trucksQuery = supabase.from("trucks").select("id,plate_number,vehicle_type,driver_id");
+      if (scopedIds?.length) { presenceQuery = presenceQuery.in("driver_id", scopedIds); trucksQuery = trucksQuery.in("driver_id", scopedIds); }
       const [presenceResult, trucksResult, telemetryResults] = await Promise.all([
-        supabase.from("driver_presence").select("driver_id,is_available,accuracy_m,updated_at,location").order("updated_at", { ascending: false }),
-        supabase.from("trucks").select("id,plate_number,vehicle_type,driver_id").not("driver_id", "is", null),
+        scopedIds?.length === 0 ? Promise.resolve({data:[],error:null}) : presenceQuery.order("updated_at", { ascending: false }),
+        scopedIds?.length === 0 ? Promise.resolve({data:[],error:null}) : trucksQuery.not("driver_id", "is", null),
         Promise.all(activeAssignments.map(async (order) => {
           const result = await supabase.rpc("customer_get_live_trip", { p_order_id: order.id });
           return { driverId: order.driver_id!, result };
@@ -144,7 +149,7 @@ export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositio
     void load();
     const interval = window.setInterval(() => void load(), 8000);
     return () => { cancelled = true; window.clearInterval(interval); };
-  }, [orders]);
+  }, [orders, scopeKey]);
 
   const points = useMemo<DriverPoint[]>(() => {
     const nowMs = Date.now();
@@ -283,7 +288,7 @@ export function AdminOnlineDriversMap({ drivers, trucks, orders, hardwarePositio
 
   return <section className="mb-5 overflow-hidden rounded-2xl border border-asphalt/10 bg-white" aria-label="Online drivers live fleet">
     <div className="flex flex-col gap-3 border-b border-asphalt/10 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-      <div><p className="font-mono text-[10px] tracking-[.18em] text-emerald-700">LIVE FLEET</p><h2 className="mt-1 font-display text-lg font-semibold">Online drivers &amp; vehicles</h2><p className="mt-1 text-xs text-steel">Driver presence and linked vehicle GPS. Hardware GPS does not make a driver available for dispatch.</p></div>
+      <div><p className="font-mono text-[10px] tracking-[.18em] text-emerald-700">LIVE FLEET</p><h2 className="mt-1 font-display text-lg font-semibold">{contextLabel ?? "Online drivers & vehicles"}</h2><p className="mt-1 text-xs text-steel">Driver presence and linked vehicle GPS. Hardware GPS does not make a driver available for dispatch.</p></div>
       <div className="flex flex-wrap gap-2 text-[10px] font-semibold"><span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700">{liveCount} LIVE</span><span className="rounded-full bg-amber/15 px-3 py-1.5 text-amber-dim">{availableCount} AVAILABLE</span><span className="rounded-full bg-bone px-3 py-1.5 text-steel">{visible.length} ON MAP</span></div>
     </div>
     <div className="border-b border-asphalt/10 bg-bone/50 p-4 sm:px-6">

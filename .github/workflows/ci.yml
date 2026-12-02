@@ -146,3 +146,6 @@ jobs:
 
       - name: Admin fleet ownership and vehicle registration history
         run: node scripts/admin-vehicle-history-service-test.mjs && node scripts/admin-fleet-ownership-browser-test.mjs
+
+      - name: Complete active-trip search and explicit selection
+        run: node scripts/admin-live-trip-search-db-test.mjs && node scripts/admin-live-trip-search-browser-test.mjs
