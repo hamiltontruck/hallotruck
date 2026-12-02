@@ -8,6 +8,7 @@ export type FleetOwnershipType = "company" | "partner" | "leased" | "owner_opera
 export type FleetFuelType = "diesel" | "petrol" | "electric" | "hybrid" | "cng" | "other";
 
 export interface FleetVehicle {
+  created_at?: string | null;
   vehicle_id: string;
   partner_vehicle_id: string | null;
   partner_id: string | null;
@@ -108,8 +109,8 @@ export async function createFleetBranch(partnerId: string | null, name: string, 
   throwIfError(error); return data as string;
 }
 
-export async function getAdminFleetGpsLinks(): Promise<{ id: string; gps_external_id: string | null }[]> {
-  const { data, error } = await supabase.from("trucks").select("id,gps_external_id");
+export async function getAdminFleetGpsLinks(): Promise<{ id: string; gps_external_id: string | null; created_at: string }[]> {
+  const { data, error } = await supabase.from("trucks").select("id,gps_external_id,created_at");
   throwIfError(error);
   return data ?? [];
 }

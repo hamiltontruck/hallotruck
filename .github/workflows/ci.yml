@@ -144,5 +144,5 @@ jobs:
       - name: CRM released owned truck plate regression
         run: node scripts/crm-owned-truck-db-test.mjs
 
-      - name: Admin HALLO and Partner fleet ownership separation
-        run: node scripts/admin-fleet-ownership-browser-test.mjs
+      - name: Admin fleet ownership and vehicle registration history
+        run: node scripts/admin-vehicle-history-service-test.mjs && node scripts/admin-fleet-ownership-browser-test.mjs

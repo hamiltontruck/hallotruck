@@ -1,3 +1,4 @@
+import { AdminVehicleHistory } from "../components/admin/AdminVehicleHistory";
 import { fleetOrigin, type FleetOrigin } from "../domain/admin-fleet-ownership";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { filterFleetVehicles } from "../domain/fleet-management";
@@ -62,8 +63,8 @@ export function AdminFleetMaintenance({ fixture, executeAction = (action) => act
       if (fixture) setData(fixture);
       else {
         const [fleet, links] = await Promise.all([getFleetEnterpriseData(), getAdminFleetGpsLinks()]);
-        const identifiers = new Map(links.map((link) => [link.id, link.gps_external_id]));
-        setData({ ...fleet, vehicles: fleet.vehicles.map((vehicle) => ({ ...vehicle, gps_external_id: identifiers.get(vehicle.vehicle_id) ?? null, has_truck_record: identifiers.has(vehicle.vehicle_id) })) });
+        const identifiers = new Map(links.map((link) => [link.id, link]));
+        setData({ ...fleet, vehicles: fleet.vehicles.map((vehicle) => ({ ...vehicle, gps_external_id: identifiers.get(vehicle.vehicle_id)?.gps_external_id ?? null, created_at: identifiers.get(vehicle.vehicle_id)?.created_at ?? vehicle.created_at ?? null, has_truck_record: identifiers.has(vehicle.vehicle_id) })) });
       }
       setError("");
     }
@@ -205,6 +206,7 @@ function VehicleCard({ vehicle, drivers, activeAction, busyMessage, records, onP
   return <article className={`min-w-0 rounded-2xl border p-4 sm:p-5 ${vehicle.health_status === "critical" ? "border-route/35 bg-route/5" : vehicle.health_status === "attention" ? "border-amber/45 bg-amber/5" : "border-asphalt/10 bg-bone/35"}`} data-testid="fleet-vehicle-card">
     <div className="flex min-w-0 items-start justify-between gap-3"><div className="min-w-0"><p className="break-all font-mono text-sm font-bold">{vehicle.plate_number}</p><p className="mt-1 break-words text-xs text-steel">{vehicle.vehicle_type} · {vehicle.capacity_tons ?? "—"} ton</p></div><div className="flex shrink-0 flex-col items-end gap-2"><Pill value={vehicle.status} /><Pill value={vehicle.health_status} /></div></div>
     <p className="mt-3 text-xs font-semibold text-emerald-700">{fleetOrigin(vehicle) === "partner" ? "Partner fleet" : "HALLO fleet"}</p>
+    <AdminVehicleHistory target={{id: vehicle.has_truck_record === false && vehicle.partner_vehicle_id ? vehicle.partner_vehicle_id : vehicle.vehicle_id, kind: vehicle.has_truck_record === false && vehicle.partner_vehicle_id ? "partner_vehicle" : "truck"}} registeredAt={vehicle.created_at}/>
     <div className="mt-4 grid grid-cols-2 gap-2 text-xs"><Info name="Branch" value={vehicle.branch_name ?? "Unassigned"} /><Info name="Driver" value={vehicle.assigned_driver_name ?? "Unassigned"} /><Info name="Odometer" value={vehicle.current_odometer_km === null ? "Not recorded" : `${Number(vehicle.current_odometer_km).toLocaleString()} km`} /><Info name="Ownership" value={label(vehicle.ownership_type)} /><Info name="Insurance" value={date(vehicle.insurance_expiry)} /><Info name="Roadworthy" value={date(vehicle.roadworthiness_expiry)} /></div>
     {vehicle.active_trip_id && <p className="mt-3 rounded-xl bg-sky-50 p-3 text-xs font-semibold text-sky-800">Active trip: {vehicle.active_trip_reference ?? vehicle.active_trip_id}</p>}
     <p className="mt-3 text-xs text-steel">Last service: {date(vehicle.last_service_date)} · Next: {date(vehicle.next_service_date)}</p>
