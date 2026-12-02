@@ -35,6 +35,7 @@ export function AdminPaymentCollectionControl({
   const [payments, setPayments] = useState<Payment[]>([]);
   const [restorations, setRestorations] = useState<LegacyRestorationCorrection[]>([]);
   const [filter, setFilter] = useState<PaymentFilter>("action");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -110,7 +111,11 @@ export function AdminPaymentCollectionControl({
   const outstandingEtb = deliveredDueRows.reduce((sum, row) => sum + row.summary.balanceToPay, 0);
   const anomalyEtb = anomalyRows.reduce((sum, row) => sum + row.summary.ledgerAnomaly, 0);
 
+  const query = search.trim().toLowerCase();
   const visibleRows = rows.filter((row) => {
+    if (query && ![row.order.tracking_id, row.order.customer_name].some((value) => value?.toLowerCase().includes(query))) {
+      return false;
+    }
     if (filter === "all") return true;
     if (filter === "action") return row.state === "anomaly" || row.deliveredAction;
     return row.state === filter;
@@ -159,6 +164,21 @@ export function AdminPaymentCollectionControl({
 
       {error && <p className="mx-4 mb-4 border border-route/30 bg-route/5 p-3 text-xs text-route sm:mx-6">{error}</p>}
 
+      <label className="block px-4 pb-4 text-sm font-semibold sm:px-6">
+        Search orders
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (!query && value.trim()) setFilter("all");
+            setSearch(value);
+          }}
+          placeholder="Tracking number or customer name"
+          className="mt-2 block min-h-11 w-full min-w-0 rounded-xl border border-asphalt/20 bg-white px-3 text-base font-normal focus:border-asphalt"
+        />
+      </label>
+
       <div className="flex gap-2 overflow-x-auto border-y border-asphalt/10 bg-[#f8f7f2] px-4 py-3 sm:px-6">
         <FilterButton active={filter === "action"} onClick={() => setFilter("action")} label={`Needs action ${anomalyRows.length + deliveredDueRows.length}`} danger={anomalyRows.length + deliveredDueRows.length > 0} />
         <FilterButton active={filter === "anomaly"} onClick={() => setFilter("anomaly")} label={`Anomaly ${anomalyRows.length}`} danger={anomalyRows.length > 0} />
@@ -188,8 +208,8 @@ export function AdminPaymentCollectionControl({
       ) : (
         <div className="p-8 text-center">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-700">✓</div>
-          <p className="mt-4 font-display text-lg font-semibold">No orders in this payment group</p>
-          <p className="mt-1 text-xs text-steel">Choose another filter to review the complete ledger.</p>
+          <p className="mt-4 font-display text-lg font-semibold">{query ? "No matching orders" : "No orders in this payment group"}</p>
+          <p className="mt-1 text-xs text-steel">{query ? "Try another tracking number, customer name, or filter." : "Choose another filter to review the complete ledger."}</p>
         </div>
       )}
     </section>
