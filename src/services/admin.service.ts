@@ -50,6 +50,7 @@ export interface Customer {
 }
 
 export interface Truck {
+  gps_provider?: string | null;
   partner_id?: string | null;
   partner_name?: string | null;
   id: string;
@@ -136,7 +137,7 @@ export async function getDashboardData() {
     financeSummaryResult,
   ] = await Promise.all([
     ordersQuery,
-    supabase.from("trucks").select("id,plate_number,vehicle_type,capacity_tons,status,created_at,partner_id,partner_organizations!trucks_partner_id_fkey(name)").order("created_at", { ascending: false }).limit(ADMIN_DASHBOARD_REFERENCE_PREVIEW_LIMIT),
+    supabase.from("trucks").select("id,plate_number,vehicle_type,capacity_tons,status,created_at,gps_provider,partner_id,partner_organizations!trucks_partner_id_fkey(name)").order("created_at", { ascending: false }).limit(ADMIN_DASHBOARD_REFERENCE_PREVIEW_LIMIT),
     supabase.from("customers").select("id,full_name,phone,email,company_name,is_credit_customer,created_at").order("created_at", { ascending: false }).limit(ADMIN_DASHBOARD_REFERENCE_PREVIEW_LIMIT),
     supabase.rpc("list_admin_driver_roster", { p_scope: "hallo" }).limit(ADMIN_DASHBOARD_REFERENCE_PREVIEW_LIMIT),
     supabase.from("orders").select("id", { count: "exact", head: true }),

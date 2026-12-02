@@ -39,7 +39,7 @@ export function AdminLiveTripsPanel({ orders, trucks, drivers }: AdminLiveTripsP
   useEffect(() => { if (!activeOrders.length) { setSelectedId(""); return; } if (!activeOrders.some((order) => order.id === selectedId)) setSelectedId(activeOrders[0].id); }, [activeOrders, selectedId]);
   const selected = activeOrders.find((order) => order.id === selectedId) ?? activeOrders[0] ?? null;
   const phoneTelemetry: LiveTelemetry = storedTelemetry.orderId === selected?.id ? storedTelemetry : { recordedAt: null, speedKmh: null, heading: null, freshness: "OFFLINE" };
-  const hardware = useAdminHardwareGps([...(selected?.truck_id ? [selected.truck_id] : []), ...activeOrders.flatMap(order => order.truck_id ? [order.truck_id] : [])]);
+  const hardware = useAdminHardwareGps([...(selected?.truck_id ? [selected.truck_id] : []), ...activeOrders.flatMap(order => order.truck_id ? [order.truck_id] : []), ...trucks.filter(truck => truck.gps_provider === "traccar").map(truck => truck.id)]);
   const selectedHardware = hardware.positions.find(position => position.truck_id === selected?.truck_id);
   const hardwareSelected = preferHardware(selectedHardware, phoneTelemetry.recordedAt);
   const telemetry: LiveTelemetry = hardwareSelected ? { recordedAt: selectedHardware.recorded_at, speedKmh: selectedHardware.location.speed_kmh, heading: selectedHardware.location.heading, freshness: classifyTrackingFreshness(selectedHardware.recorded_at) } : phoneTelemetry;
