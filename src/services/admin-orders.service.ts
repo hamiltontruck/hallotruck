@@ -37,7 +37,7 @@ function normalizePageSize(value: unknown): AdminOrderPageSize {
   return numberOf(value) === 50 ? 50 : 100;
 }
 
-function normalizeOrder(value: unknown): AdminOrder {
+export function normalizeAdminOrder(value: unknown): AdminOrder {
   const row = asRecord(value);
   return {
     id: String(row.id ?? ""),
@@ -84,7 +84,7 @@ export async function getAdminOrdersPage(options: AdminOrderPageOptions): Promis
   if (error) throw new Error(error.message);
 
   const report = asRecord(data);
-  const rows = Array.isArray(report.rows) ? report.rows.map(normalizeOrder) : [];
+  const rows = Array.isArray(report.rows) ? report.rows.map(normalizeAdminOrder) : [];
   const rawStatusCounts = asRecord(report.statusCounts);
   const statusCounts = Object.fromEntries(
     ADMIN_ORDER_STATUSES.map((key) => [key, Math.max(0, numberOf(rawStatusCounts[key]))]),

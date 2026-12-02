@@ -112,6 +112,7 @@ function shouldLoadDashboardOrderPreview() {
   const params = new URLSearchParams(hashQuery || window.location.search);
   const section = params.get("section");
   const queue = params.get("queue") ?? "all";
+  if (section === "Live trips") return false;
   // Normal Orders rows are owned exclusively by getAdminOrdersPage()/admin_orders_page.
   return !(section === "Orders" && queue === "all");
 }
