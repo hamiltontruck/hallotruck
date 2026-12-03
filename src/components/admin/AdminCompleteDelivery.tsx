@@ -16,7 +16,12 @@ function AdminDeliveryForm({ orderId, status, onCompleted, disabled = false, onB
   const [recipient, setRecipient] = useState(""), [reason, setReason] = useState(""), [missing, setMissing] = useState("");
   const [photo, setPhoto] = useState<File>(), [signature, setSignature] = useState<File>(), [confirmed, setConfirmed] = useState(false);
   const attempt = useRef<AdminDeliveryAttempt | null>(null), mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const busyRef = useRef(false), busyCallback = useRef(onBusyChange);
+  busyCallback.current = onBusyChange;
+  useEffect(() => { mounted.current = true; return () => {
+    mounted.current = false;
+    if (busyRef.current) { busyRef.current = false; busyCallback.current?.(false); }
+  }; }, []);
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -34,7 +39,7 @@ function AdminDeliveryForm({ orderId, status, onCompleted, disabled = false, onB
     event.preventDefault();
     if (busy || disabled || history || finished) return;
     const current = attempt.current ?? createAdminDeliveryAttempt(); attempt.current = current;
-    setBusy(true); onBusyChange?.(true); setError("");
+    setBusy(true); busyRef.current = true; busyCallback.current?.(true); setError("");
     try {
       await completeAdminDelivery({ orderId, recipientName: recipient, reason, missingEvidenceReason: missing, confirmed, photo, signature }, current);
       if (!mounted.current) return;
@@ -43,7 +48,7 @@ function AdminDeliveryForm({ orderId, status, onCompleted, disabled = false, onB
       if (mounted.current) await onCompleted();
     } catch (cause) {
       if (mounted.current) setError(cause instanceof Error ? cause.message : "Delivery could not be completed.");
-    } finally { if (mounted.current) { setBusy(false); onBusyChange?.(false); } }
+    } finally { if (mounted.current) { setBusy(false); busyRef.current = false; busyCallback.current?.(false); } }
   }
   async function evidence(path: string) {
     try { await openAdminDeliveryEvidence(path); } catch (cause) { setError(cause instanceof Error ? cause.message : "Evidence could not be opened."); }

@@ -33,6 +33,8 @@ try{
  const file=(await readdir('supabase/migrations')).find(f=>f.endsWith('_admin_delivery_completion_exception.sql'));
  if(file)await db.exec(await readFile('supabase/migrations/'+file,'utf8'));
  assert.ok((await db.query("select to_regprocedure('public.admin_complete_delivery(uuid,text,text,text,text,text,boolean,uuid)') as rpc")).rows[0].rpc,'Admin completion RPC must exist');
+ await assert.rejects(db.query("insert into orders(id,status,delivered_at,price_etb) values($1,'delivered',now(),30000)",[id(31)]),/proof/i);
+ await db.query("insert into orders(id,status,price_etb) values($1,'placed',30000)",[id(32)]);
  for(const a of [null,driver,suspended,customer,partner]){await actor(a);await assert.rejects(call(10),/Admin|CEO/);}
  await actor(admin);
  for(const over of [{recipient:''},{recipient:'x'.repeat(201)},{reason:'short'},{reason:'x'.repeat(1001)},{confirmed:false},{confirmed:null},{missing:''},{missing:'short'},{request:null}])await assert.rejects(call(10,over));
@@ -70,15 +72,19 @@ try{
  for(const filename of ['photo.jpg','signature.png'])await db.query('insert into storage.objects values($1,$2,$3)',['delivery-proofs',prefix+filename,JSON.stringify({mimetype:filename.endsWith('jpg')?'image/jpeg':'image/png'})]);
  await call(21,{photo:prefix+'photo.jpg',signature:prefix+'signature.png',missing:''});
  await db.exec('begin');await call(22);await db.exec('rollback');assert.equal((await db.query('select status from orders where id=$1',[id(22)])).rows[0].status,'in_transit');assert.equal((await db.query('select count(*)::int n from admin_delivery_completions where order_id=$1',[id(22)])).rows[0].n,0);
+ const invalidPrefix=`${id(23)}/admin-completion/${ceo}/${id(123)}/`;
+ await db.query('insert into storage.objects values($1,$2,$3)',['delivery-proofs',invalidPrefix+'photo.jpg',JSON.stringify({mimetype:'application/pdf'})]);
+ await assert.rejects(call(23,{photo:invalidPrefix+'photo.jpg'}),/image type/i);
  await db.exec('set role authenticated');await actor(admin);await call(24);
  assert.ok((await db.query('select * from admin_delivery_completions')).rows.length>=1,'Active leadership can read history');
  await db.exec('reset role');
  // An old exception cannot authorize another Delivered transition in a later transaction.
  await db.query("update orders set status='in_transit' where id=$1",[id(24)]);
  await assert.rejects(db.query("update orders set status='delivered' where id=$1",[id(24)]),/proof/i);
- await db.exec("alter table storage.objects enable row level security;grant usage on schema storage to authenticated;grant select,delete on storage.objects to authenticated;create policy fixture_cleanup on storage.objects for delete to authenticated using(true);");
+ await db.exec("alter table storage.objects enable row level security;grant usage on schema storage to authenticated;grant select,delete,update on storage.objects to authenticated;create policy fixture_replace on storage.objects for update to authenticated using(true) with check(true);create policy fixture_cleanup on storage.objects for delete to authenticated using(true);");
  await db.exec('set role authenticated');await actor(ceo);
  assert.equal((await db.query('select name from storage.objects')).rows.length,2,'Active leadership can read exception evidence');
+ assert.equal((await db.query("update storage.objects set metadata='{}'::jsonb returning name")).rows.length,0,'Linked evidence cannot be replaced');
  assert.equal((await db.query('delete from storage.objects returning name')).rows.length,0,'Linked exception evidence cannot be deleted by cleanup');
  await actor(driver);assert.equal((await db.query('select name from storage.objects')).rows.length,0,'Admin exception proof is private from drivers');
  await db.exec('reset role');

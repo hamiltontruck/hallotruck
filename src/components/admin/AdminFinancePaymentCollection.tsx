@@ -66,6 +66,7 @@ function PaymentCollection() {
       trucks={assignment.truck ? [assignment.truck] : []}
       drivers={assignment.driver ? [assignment.driver] : []}
       onClose={() => setSelectedId("")}
+      onDelivered={() => { setSelectedId(""); setAttempt(value => value + 1); }}
     />}
   </div>;
 }

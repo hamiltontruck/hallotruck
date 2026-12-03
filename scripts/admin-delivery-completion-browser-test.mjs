@@ -7,14 +7,14 @@ import {chromium} from 'playwright-core';
 assert.ok(existsSync('src/components/admin/AdminCompleteDelivery.tsx'),'Shared Admin delivery form must exist');
 const result=await build({stdin:{contents:`
  import React from 'react';import{createRoot}from'react-dom/client';import{AdminCompleteDelivery}from'./src/components/admin/AdminCompleteDelivery';
- window.calls=[];window.uploads=[];window.removals=[];window.completion=null;window.refreshed=0;window.fail=false;window.historyFailure=false;window.loseSuccess=false;
+ window.calls=[];window.uploads=[];window.removals=[];window.busy=false;window.completion=null;window.refreshed=0;window.fail=false;window.uploadUncertain=false;window.duplicateUpload=null;window.historyFailure=false;window.loseSuccess=false;
  const order='00000000-0000-4000-8000-000000000010';
- createRoot(document.getElementById('root')).render(<React.StrictMode><AdminCompleteDelivery orderId={order} status='in_transit' onCompleted={()=>{window.refreshed++}}/></React.StrictMode>);
+ const root=createRoot(document.getElementById('root'));window.unmount=()=>root.unmount();root.render(<React.StrictMode><AdminCompleteDelivery orderId={order} status='in_transit' onCompleted={()=>{window.refreshed++}} onBusyChange={value=>window.busy=value}/></React.StrictMode>);
  `,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'iife',jsx:'automatic',plugins:[{name:'fixture',setup(b){
  b.onResolve({filter:/supabase\.client$/},()=>({path:'io',namespace:'fixture'}));
  b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:`
  export const supabase={auth:{async getUser(){return {data:{user:{id:'00000000-0000-4000-8000-000000000001'}},error:null}}},
- storage:{from(){return {async upload(path){window.uploads.push(path);return {error:null}},async remove(paths){window.removals.push(...paths);return {error:null}},async createSignedUrl(){return {data:{signedUrl:'https://invalid.test/proof'},error:null}}}}},
+ storage:{from(){return {async upload(path){window.uploads.push(path);if(window.uploadUncertain){window.uploadUncertain=false;window.duplicateUpload=path;return {error:{message:'Upload response lost'}}}if(window.duplicateUpload===path){window.duplicateUpload=null;return {error:{statusCode:'409',message:'The resource already exists'}}}return {error:null}},async remove(paths){window.removals.push(...paths);return {error:null}},async createSignedUrl(){return {data:{signedUrl:'https://invalid.test/proof'},error:null}}}}},
  from(table){const q={select(){return q},eq(){return q},async maybeSingle(){return {data:table==='admin_delivery_completions'?window.completion:null,error:window.historyFailure?{message:'History temporarily unavailable'}:null}}};return q},
  async rpc(name,args){window.calls.push({name,args});await new Promise(r=>setTimeout(r,150));
  if(window.fail)return {data:null,error:{message:'Server rejected completion',code:'22023'}};
@@ -43,5 +43,9 @@ try{
  const first=await page.evaluate(()=>({calls:window.calls,uploads:window.uploads,removals:window.removals}));assert.equal(first.uploads.length,1);assert.equal(first.removals.length,0,'Unknown commit outcome must retain evidence');
  await page.evaluate(()=>window.historyFailure=false);await page.getByRole('button',{name:'Confirm delivered',exact:true}).click();await page.getByText('QA Admin',{exact:false}).waitFor();
  assert.equal(await page.evaluate(()=>window.uploads.length),1,'Retry reuses uploaded proof');calls=await page.evaluate(()=>window.calls);assert.equal(calls[0].args.p_request_id,calls[1].args.p_request_id);
+ await open();await fill();await page.getByLabel('Delivery photo (optional)',{exact:true}).setInputFiles({name:'photo.jpg',mimeType:'image/jpeg',buffer:Buffer.from('fixture')});await page.evaluate(()=>window.uploadUncertain=true);
+ await page.getByRole('button',{name:'Confirm delivered',exact:true}).click();await page.getByRole('alert').filter({hasText:'Upload response lost'}).waitFor();
+ assert.equal(await page.evaluate(()=>window.calls.length),0);await page.getByRole('button',{name:'Confirm delivered',exact:true}).click();await page.getByText('QA Admin',{exact:false}).waitFor({timeout:5000});
+ await open();await fill();await page.getByRole('button',{name:'Confirm delivered',exact:true}).click();assert.equal(await page.evaluate(()=>window.busy),true);await page.evaluate(()=>window.unmount());assert.equal(await page.evaluate(()=>window.busy),false,'Unmount must release parent busy state');
  assert.deepEqual(errors,[]);console.log('PASS shared delivery form: validation, rejected input retained, authorized RPC, lost-response retry/evidence preservation, history and parent refresh');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

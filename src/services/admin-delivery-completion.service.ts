@@ -41,7 +41,10 @@ export async function completeAdminDelivery(input: AdminDeliveryInput, attempt: 
     if (file && !attempt[key]) {
       const path = `${prefix}${kind}.${imageExtensions[file.type]}`;
       const { error } = await supabase.storage.from("delivery-proofs").upload(path, file, { contentType: file.type, upsert: false });
-      if (error) throw new Error(error.message);
+      // A previous upload may have committed even if its response was lost.
+      // The request/actor path is deterministic and inputs get a new request on edit.
+      const alreadyUploaded = error && (("statusCode" in error && String(error.statusCode) === "409") || error.message.toLowerCase().includes("already exists"));
+      if (error && !alreadyUploaded) throw new Error(error.message);
       attempt[key] = path;
     }
   }
