@@ -40,6 +40,22 @@ revoke all on function private.keep_admin_delivery_immutable() from public,anon,
 create trigger admin_delivery_history_immutable before update or delete on public.admin_delivery_completions
 for each row execute function private.keep_admin_delivery_immutable();
 
+-- Evidence remains private to active leadership and cannot be removed through
+-- the older permissive cleanup policy after it has been linked to this audit.
+create function private.admin_delivery_evidence_linked(p_path text) returns boolean
+language sql stable security definer set search_path='' as $$
+ select exists(select 1 from public.admin_delivery_completions e where e.photo_path=p_path or e.signature_path=p_path);
+$$;
+revoke all on function private.admin_delivery_evidence_linked(text) from public,anon,authenticated;
+grant execute on function private.admin_delivery_evidence_linked(text) to authenticated;
+create policy admin_delivery_evidence_read on storage.objects for select to authenticated
+ using (bucket_id='delivery-proofs' and private.admin_delivery_read_allowed() and private.admin_delivery_evidence_linked(name));
+create policy admin_delivery_evidence_preserve on storage.objects as restrictive for delete to authenticated
+ using (bucket_id<>'delivery-proofs' or not private.admin_delivery_evidence_linked(name));
+create policy admin_delivery_evidence_no_replace on storage.objects as restrictive for update to authenticated
+ using (bucket_id<>'delivery-proofs' or not private.admin_delivery_evidence_linked(name))
+ with check (bucket_id<>'delivery-proofs' or not private.admin_delivery_evidence_linked(name));
+
 -- Only an exception created by the authorized RPC in this exact transaction
 -- admits the transition. An old history row cannot be replayed as a bypass.
 create function private.admin_delivery_exception_matches(p_order uuid,p_driver uuid,p_truck uuid,p_delivered_at timestamptz)

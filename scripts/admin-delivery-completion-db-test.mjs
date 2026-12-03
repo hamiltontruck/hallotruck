@@ -76,6 +76,12 @@ try{
  // An old exception cannot authorize another Delivered transition in a later transaction.
  await db.query("update orders set status='in_transit' where id=$1",[id(24)]);
  await assert.rejects(db.query("update orders set status='delivered' where id=$1",[id(24)]),/proof/i);
+ await db.exec("alter table storage.objects enable row level security;grant usage on schema storage to authenticated;grant select,delete on storage.objects to authenticated;create policy fixture_cleanup on storage.objects for delete to authenticated using(true);");
+ await db.exec('set role authenticated');await actor(ceo);
+ assert.equal((await db.query('select name from storage.objects')).rows.length,2,'Active leadership can read exception evidence');
+ assert.equal((await db.query('delete from storage.objects returning name')).rows.length,0,'Linked exception evidence cannot be deleted by cleanup');
+ await actor(driver);assert.equal((await db.query('select name from storage.objects')).rows.length,0,'Admin exception proof is private from drivers');
+ await db.exec('reset role');
  await db.exec('set role anon');await assert.rejects(call(23),/permission denied/i);
  console.log('PASS Admin completion: authorization, guards, validation, immutable audit, retries, rollback, evidence, truck ownership/conflicts, unchanged money');
 }finally{await db.close();}
