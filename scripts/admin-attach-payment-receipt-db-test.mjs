@@ -31,14 +31,16 @@ try {
       ('${payment}', '${order}', 'initiated', 30000, 'telebirr', 'TEST-REF', null, '{"source":"admin"}'),
       ('${id(4)}', '${order}', 'released', 10, 'telebirr', 'TEST-RELEASED', null, null),
       ('${id(5)}', '${order}', 'initiated', 10, 'cash', 'TEST-CASH', null, null),
-      ('${id(6)}', '${order}', 'initiated', 10, 'telebirr', 'TEST-DRIVER', null, '{"source":"driver_collection"}');
+      ('${id(6)}', '${order}', 'initiated', 10, 'telebirr', 'TEST-DRIVER', null, '{"source":"driver_collection"}'),
+      ('${id(11)}', '${order}', 'held_escrow', 30000, 'telebirr', 'TEST-HELD', null, '{"source":"admin"}');
   `);
   const migration = new URL("../supabase/migrations/20261203163000_admin_attach_payment_receipt.sql", import.meta.url);
   await db.exec(await readFile(migration, "utf8"));
 
   const validPath = receipt(admin, payment, 7);
   const secondPath = receipt(admin, payment, 8);
-  for (const path of [validPath, secondPath]) {
+  const heldPath = receipt(admin, id(11), 12);
+  for (const path of [validPath, secondPath, heldPath]) {
     await db.query("insert into storage.objects values ('payment-receipts', $1)", [path]);
   }
   await db.exec("set role anon");
@@ -52,13 +54,20 @@ try {
   await assert.rejects(attach(payment, receipt(admin, id(4), 7)), /Invalid payment receipt path/);
   await assert.rejects(attach(payment, receipt(admin, payment, 10)), /upload was not found/);
   for (const paymentId of [id(4), id(5), id(6)]) {
-    await assert.rejects(attach(paymentId, receipt(admin, paymentId, 7)), /Only pending non-cash customer payments/);
+    await assert.rejects(attach(paymentId, receipt(admin, paymentId, 7)), /Only pending or held escrow non-cash customer payments/);
   }
 
+  await attach(id(11), heldPath);
+  await attach(id(11), heldPath);
   await attach(payment, validPath);
   await attach(payment, validPath);
   await assert.rejects(attach(payment, secondPath), /already has a receipt/);
   await db.exec("reset role");
+  const held = (await db.query("select * from public.payments where id=$1", [id(11)])).rows[0];
+  assert.equal(held.event, 'held_escrow');
+  assert.equal(Number(held.amount_etb), 30000);
+  assert.equal(held.provider_ref, 'TEST-HELD');
+  assert.equal(held.receipt_path, heldPath);
   const { rows: [row] } = await db.query("select * from public.payments where id = $1", [payment]);
   assert.equal(row.event, "initiated");
   assert.equal(Number(row.amount_etb), 30000);
@@ -69,7 +78,7 @@ try {
   assert.equal(row.raw_payload.source, "admin");
   assert.equal(row.raw_payload.receipt_attached_by, admin);
   assert.ok(row.raw_payload.receipt_attached_at);
-  assert.equal((await db.query("select count(*)::int as count from public.payments")).rows[0].count, 4);
+  assert.equal((await db.query("select count(*)::int as count from public.payments")).rows[0].count, 5);
   console.log("Admin receipt attachment preserves the existing payment and keeps verification separate");
 } finally {
   await db.close();

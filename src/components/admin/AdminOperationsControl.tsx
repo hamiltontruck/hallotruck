@@ -204,8 +204,8 @@ export function AdminOperationsControl({ order, allOrders, trucks, drivers, onCl
                     <Info label="Cargo" value={order.cargo_description ?? "General cargo"} detail={order.vehicle_type} />
                     <Info label="Pickup" value={order.pickup_address} />
                     <Info label="Drop-off" value={order.dropoff_address} />
-                    <Info label="Driver" value={currentDriver?.full_name ?? currentDriver?.phone ?? "Unassigned"} />
-                    <Info label="Truck" value={currentTruck?.plate_number ?? "Unassigned"} detail={currentTruck ? `${currentTruck.vehicle_type} · ${currentTruck.capacity_tons ?? "—"} tons` : order.vehicle_type} />
+                    <Info label="Driver" value={currentDriver?.full_name ?? currentDriver?.phone ?? order.driver_name ?? (order.driver_id ? "Assigned driver · profile unavailable" : "Unassigned")} />
+                    <Info label="Truck" value={currentTruck?.plate_number ?? order.plate_number ?? (order.truck_id ? "Assigned truck · details unavailable" : "Unassigned")} detail={currentTruck ? `${currentTruck.vehicle_type} · ${currentTruck.capacity_tons ?? "—"} tons` : order.vehicle_type} />
                   </div>
                 </div>
                 {showPayments && <div className="border border-asphalt/10 bg-white p-5 sm:p-6">

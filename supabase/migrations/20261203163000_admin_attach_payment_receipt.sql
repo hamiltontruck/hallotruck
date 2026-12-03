@@ -24,11 +24,11 @@ begin
   if not found then
     raise exception 'Payment not found';
   end if;
-  if v_payment.event <> 'initiated'
+  if v_payment.event not in ('initiated', 'held_escrow')
     or coalesce(v_payment.raw_payload->>'source', '') = 'driver_collection'
     or lower(replace(btrim(v_payment.provider), ' ', '_')) in ('cash', 'cash_to_driver', 'driver_cash')
   then
-    raise exception 'Only pending non-cash customer payments accept a receipt';
+    raise exception 'Only pending or held escrow non-cash customer payments accept a receipt';
   end if;
 
   v_prefix := v_actor::text || '/' || v_payment.order_id::text || '/' || p_payment_id::text || '/';

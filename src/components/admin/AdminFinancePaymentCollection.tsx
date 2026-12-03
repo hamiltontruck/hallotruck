@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getAdminPaymentAssignment } from "../../services/admin-payment-assignment.service";
 import { getDashboardData } from "../../services/admin.service";
 import { AdminOperationsControl } from "./AdminOperationsControl";
 import { AdminPaymentCollectionControl } from "./AdminPaymentCollectionControl";
@@ -24,6 +25,19 @@ function PaymentCollection() {
   const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [assignment, setAssignment] = useState<({ orderId: string } & Awaited<ReturnType<typeof getAdminPaymentAssignment>>) | null>(null);
+  const selected = data?.orders.find((order) => order.id === selectedId);
+
+  useEffect(() => {
+    let cancelled = false;
+    setAssignment(null);
+    if (selected) void getAdminPaymentAssignment(selected).then((result) => {
+      if (!cancelled) setAssignment({ orderId: selected.id, ...result });
+    }).catch((cause: unknown) => {
+      if (!cancelled) setError(cause instanceof Error ? cause.message : "Assignment could not be loaded.");
+    });
+    return () => { cancelled = true; };
+  }, [selected]);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,15 +56,15 @@ function PaymentCollection() {
   </div>;
   if (!data) return <p role="status" className="mt-3 text-sm text-steel">Loading payment collection…</p>;
 
-  const selected = data.orders.find((order) => order.id === selectedId);
   return <div className="mt-3">
     <AdminPaymentCollectionControl orders={data.orders} onOpenControl={setSelectedId} />
-    {selected && <AdminOperationsControl
+    {selected && assignment?.orderId !== selected.id && <p role="status">Loading assigned driver and truck…</p>}
+    {selected && assignment?.orderId === selected.id && <AdminOperationsControl
       view="payments"
       order={selected}
       allOrders={data.orders}
-      trucks={data.trucks}
-      drivers={data.drivers}
+      trucks={assignment.truck ? [assignment.truck] : []}
+      drivers={assignment.driver ? [assignment.driver] : []}
       onClose={() => setSelectedId("")}
     />}
   </div>;

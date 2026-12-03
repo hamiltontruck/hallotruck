@@ -491,7 +491,7 @@ export function AdminPaymentReview({ fixture }: { fixture?: AdminPaymentReviewFi
           const legacy = isLegacyCompletedLedgerPayment(payment.event, payment.raw_payload?.legacy_completed);
           const evidenceRequired = !driverCollected && !legacy;
           const canApprove = !evidenceRequired || Boolean(payment.receipt_path);
-          const canAttachReceipt = payment.event === "initiated" && !canApprove
+          const canAttachReceipt = ["initiated", "held_escrow"].includes(payment.event) && !canApprove
             && !["cash", "cash_to_driver", "driver_cash"].includes(payment.provider.trim().toLowerCase().replaceAll(" ", "_"));
           const correctionEntries = correctionsByPayment.get(payment.id) ?? [];
           const correctedEtb = correctionEntries.reduce((sum, correction) => sum + amount(correction.amount_etb), 0);
