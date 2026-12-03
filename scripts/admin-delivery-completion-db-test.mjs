@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import {readFile,readdir} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+const db=new PGlite(), id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+const admin=id(1),ceo=id(2),driver=id(3),suspended=id(4),customer=id(5),partner=id(6);
+const call=(order,over={})=>{const p={recipient:'Actual receiver',reason:'Driver app unavailable at delivery',missing:'Receiver could not provide a signature or photo',photo:null,signature:null,confirmed:true,request:id(100+order),...over};return db.query('select public.admin_complete_delivery($1,$2,$3,$4,$5,$6,$7,$8) as id',[id(order),p.recipient,p.reason,p.missing,p.photo,p.signature,p.confirmed,p.request]);};
+const actor=async a=>db.query("select set_config('test.actor',$1,false)",[a??'']);
+try{
+ await db.exec(`create role anon;create role authenticated;create schema auth;create schema private;create schema storage;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.actor',true),'')::uuid$$;
+ create type public.order_status as enum('placed','accepted','in_transit','delivered','cancelled');
+ create table public.profiles(id uuid primary key,role text,full_name text,driver_status text);
+ create function private.is_admin_or_ceo() returns boolean language sql stable security definer as $$select exists(select 1 from public.profiles where id=auth.uid() and role in('admin','ceo') and driver_status<>'suspended')$$;
+ create function private.require_active_leadership(text) returns void language plpgsql security definer as $$begin if not private.is_admin_or_ceo() then raise exception 'Active Admin or CEO required' using errcode='42501';end if;end$$;
+ insert into profiles values('${admin}','admin','Admin','active'),('${ceo}','ceo','CEO','active'),('${driver}','driver','Driver','approved'),('${suspended}','admin','Suspended','suspended'),('${customer}','customer','Customer','active'),('${partner}','partner','Partner','active');
+ create table public.trucks(id uuid primary key,driver_id uuid,status text,updated_at timestamptz);
+ create table public.orders(id uuid primary key,driver_id uuid,truck_id uuid,status public.order_status,delivered_at timestamptz,price_etb numeric);
+ create table public.delivery_proofs(order_id uuid,recipient_name text,photo_path text,signature_path text);
+ create table public.driver_trip_payment_results(order_id uuid);
+ create table storage.objects(bucket_id text,name text,metadata jsonb,primary key(bucket_id,name));
+ create table public.payments(id uuid,order_id uuid,event text,amount_etb numeric,reviewed_at timestamptz);
+ create table public.wallets(driver_id uuid,balance numeric);
+ insert into wallets values('${driver}',0);
+ `);
+ for(let n=10;n<=30;n++){
+  await db.query('insert into trucks values($1,$2,$3,now())',[id(n+1000),driver,n===18?'maintenance':'on_trip']);
+  await db.query('insert into orders values($1,$2,$3,$4,null,30000)',[id(n),driver,id(n+1000),n===16?'placed':n===17?'cancelled':'in_transit']);
+ }
+ await db.query("insert into payments values($1,$2,'held_escrow',30000,now())",[id(500),id(10)]);
+ const proofGuard=(await readFile('supabase/migrations/20260816_enforce_delivery_proof_before_delivered.sql','utf8')).split('create or replace function public.admin_transition_order')[0];
+ await db.exec(proofGuard);
+ await db.exec(await readFile('supabase/migrations/20260905190000_enforce_delivery_reconciliation_completion.sql','utf8'));
+ const file=(await readdir('supabase/migrations')).find(f=>f.endsWith('_admin_delivery_completion_exception.sql'));
+ if(file)await db.exec(await readFile('supabase/migrations/'+file,'utf8'));
+ assert.ok((await db.query("select to_regprocedure('public.admin_complete_delivery(uuid,text,text,text,text,text,boolean,uuid)') as rpc")).rows[0].rpc,'Admin completion RPC must exist');
+ for(const a of [null,driver,suspended,customer,partner]){await actor(a);await assert.rejects(call(10),/Admin|CEO/);}
+ await actor(admin);
+ for(const over of [{recipient:''},{recipient:'x'.repeat(201)},{reason:'short'},{reason:'x'.repeat(1001)},{confirmed:false},{confirmed:null},{missing:''},{missing:'short'},{request:null}])await assert.rejects(call(10,over));
+ await assert.rejects(call(16),/transit/i);await assert.rejects(call(17),/transit/i);
+ await assert.rejects(db.query("update orders set status='delivered',delivered_at=now() where id=$1",[id(12)]),/proof/i);
+ // Complete normal proof still requires a real driver payment result.
+ await db.query('insert into delivery_proofs values($1,$2,$3,$4)',[id(12),'Normal receiver','photo.jpg','signature.png']);
+ await assert.rejects(db.query("update orders set status='delivered',delivered_at=now() where id=$1",[id(12)]),/payment result/i);
+ await assert.rejects(call(12),/proof|normal/i);
+ await db.query('insert into driver_trip_payment_results values($1)',[id(12)]);
+ await db.query("update orders set status='delivered',delivered_at=now() where id=$1",[id(12)]);
+ const before=(await db.query('select * from payments')).rows;
+ const first=(await call(10)).rows[0].id;
+ assert.equal((await call(10)).rows[0].id,first,'committed retry returns original completion');
+ await assert.rejects(call(10,{request:id(999)}),/already|different|completed/i);
+ await assert.rejects(call(10,{recipient:'Different receiver'}),/already|different|match/i);
+ let row=(await db.query('select * from admin_delivery_completions where order_id=$1',[id(10)])).rows[0];
+ assert.equal(row.actor_id,admin);assert.equal(row.recipient_name,'Actual receiver');assert.equal(row.original_driver_id,driver);assert.equal(row.original_truck_id,id(1010));assert.ok(row.completed_at);
+ assert.equal((await db.query('select status from orders where id=$1',[id(10)])).rows[0].status,'delivered');
+ row=(await db.query('select * from trucks where id=$1',[id(1010)])).rows[0];assert.equal(row.status,'available');assert.equal(row.driver_id,driver);
+ assert.deepEqual((await db.query('select * from payments')).rows,before);assert.equal(Number((await db.query('select balance from wallets')).rows[0].balance),0);
+ assert.equal((await db.query('select count(*)::int n from driver_trip_payment_results')).rows[0].n,1,'Admin exception does not invent driver reconciliation');
+ assert.equal((await db.query('select count(*)::int n from delivery_proofs')).rows[0].n,1,'Admin exception does not invent proof');
+ await assert.rejects(db.query('update admin_delivery_completions set reason=$1 where order_id=$2',['Rewritten reason',id(10)]),/immutable/i);
+ await assert.rejects(db.query('delete from admin_delivery_completions where order_id=$1',[id(10)]),/immutable/i);
+ await db.exec('set role authenticated');await actor(driver);
+ assert.equal((await db.query('select * from admin_delivery_completions')).rows.length,0,'Driver cannot read Admin exceptions');
+ await assert.rejects(db.query('insert into admin_delivery_completions(order_id) values($1)',[id(14)]),/permission denied/i);
+ await db.exec('reset role');await actor(ceo);await call(18);assert.equal((await db.query('select status from trucks where id=$1',[id(1018)])).rows[0].status,'maintenance');
+ await db.query('update orders set truck_id=$1 where id=$2',[id(1019),id(20)]);
+ await call(19);assert.equal((await db.query('select status from trucks where id=$1',[id(1019)])).rows[0].status,'on_trip','Conflicting active trip retains occupied truck');
+ const prefix=`${id(21)}/admin-completion/${ceo}/${id(121)}/`;
+ await assert.rejects(call(21,{photo:prefix+'photo.jpg'}),/upload|missing|file/i);
+ await assert.rejects(call(21,{photo:`${id(22)}/photo.jpg`}),/path/i);
+ for(const filename of ['photo.jpg','signature.png'])await db.query('insert into storage.objects values($1,$2,$3)',['delivery-proofs',prefix+filename,JSON.stringify({mimetype:filename.endsWith('jpg')?'image/jpeg':'image/png'})]);
+ await call(21,{photo:prefix+'photo.jpg',signature:prefix+'signature.png',missing:''});
+ await db.exec('begin');await call(22);await db.exec('rollback');assert.equal((await db.query('select status from orders where id=$1',[id(22)])).rows[0].status,'in_transit');assert.equal((await db.query('select count(*)::int n from admin_delivery_completions where order_id=$1',[id(22)])).rows[0].n,0);
+ await db.exec('set role authenticated');await actor(admin);await call(24);
+ assert.ok((await db.query('select * from admin_delivery_completions')).rows.length>=1,'Active leadership can read history');
+ await db.exec('reset role');
+ // An old exception cannot authorize another Delivered transition in a later transaction.
+ await db.query("update orders set status='in_transit' where id=$1",[id(24)]);
+ await assert.rejects(db.query("update orders set status='delivered' where id=$1",[id(24)]),/proof/i);
+ await db.exec('set role anon');await assert.rejects(call(23),/permission denied/i);
+ console.log('PASS Admin completion: authorization, guards, validation, immutable audit, retries, rollback, evidence, truck ownership/conflicts, unchanged money');
+}finally{await db.close();}
