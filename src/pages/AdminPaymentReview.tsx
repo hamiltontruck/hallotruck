@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   getPaymentLedgerIndicators,
@@ -368,6 +368,50 @@ export function AdminPaymentReview({ fixture }: { fixture?: AdminPaymentReviewFi
     }
   }
 
+  async function attachReceipt(event: FormEvent<HTMLFormElement>, payment: PaymentReviewRow) {
+    event.preventDefault();
+    if (busyPayment) return;
+    const form = event.currentTarget;
+    const file = new FormData(form).get("receipt");
+    const extension = file instanceof File ? ({
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "application/pdf": "pdf",
+    } as Record<string, string>)[file.type] : undefined;
+    if (!(file instanceof File) || !extension || file.size === 0 || file.size > 10 * 1024 * 1024) {
+      setError("Choose a JPG, PNG, WebP or PDF receipt up to 10 MB.");
+      return;
+    }
+
+    setBusyPayment(payment.id);
+    setError("");
+    try {
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (authError || !auth.user) throw new Error("Sign in again to attach a receipt.");
+      const path = `${auth.user.id}/${payment.order_id}/${payment.id}/${crypto.randomUUID()}.${extension}`;
+      const bucket = supabase.storage.from("payment-receipts");
+      const { error: uploadError } = await bucket.upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw new Error(uploadError.message);
+
+      const { error: attachmentError } = await supabase.rpc("admin_attach_payment_receipt", {
+        p_payment_id: payment.id,
+        p_receipt_path: path,
+      });
+      if (attachmentError) {
+        // The bucket policy only permits deleting unlinked objects.
+        await bucket.remove([path]);
+        throw new Error(attachmentError.message);
+      }
+      form.reset();
+      await load();
+    } catch (attachError) {
+      setError(attachError instanceof Error ? attachError.message : "Receipt could not be attached.");
+    } finally {
+      setBusyPayment(null);
+    }
+  }
+
   async function openReceipt(path: string) {
     setError("");
     const { data, error: signedError } = await supabase.storage.from("payment-receipts").createSignedUrl(path, 300);
@@ -447,6 +491,8 @@ export function AdminPaymentReview({ fixture }: { fixture?: AdminPaymentReviewFi
           const legacy = isLegacyCompletedLedgerPayment(payment.event, payment.raw_payload?.legacy_completed);
           const evidenceRequired = !driverCollected && !legacy;
           const canApprove = !evidenceRequired || Boolean(payment.receipt_path);
+          const canAttachReceipt = payment.event === "initiated" && !canApprove
+            && !["cash", "cash_to_driver", "driver_cash"].includes(payment.provider.trim().toLowerCase().replaceAll(" ", "_"));
           const correctionEntries = correctionsByPayment.get(payment.id) ?? [];
           const correctedEtb = correctionEntries.reduce((sum, correction) => sum + amount(correction.amount_etb), 0);
           const releasableEtb = effectiveAmount(payment);
@@ -521,6 +567,14 @@ export function AdminPaymentReview({ fixture }: { fixture?: AdminPaymentReviewFi
               <ConfirmationHistory entries={confirmationEntries} />
               <CorrectionHistory entries={correctionEntries} />
               {legacy && <p className="mt-4 border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800"><strong>Legacy completed:</strong> historical released payment; receipt warning is suppressed.</p>}
+              {canAttachReceipt && <form onSubmit={(event) => void attachReceipt(event, payment)} className="mt-4 space-y-2 border border-asphalt/10 bg-white p-3">
+                <label className="block text-xs font-semibold">
+                  Payment receipt
+                  <input type="file" name="receipt" required accept="image/jpeg,image/png,image/webp,application/pdf" disabled={Boolean(busyPayment)} className="mt-2 block w-full min-w-0 max-w-full text-sm" />
+                </label>
+                <p className="text-xs text-steel">JPG, PNG, WebP or PDF, up to 10 MB. Finance verifies the payment separately.</p>
+                <button type="submit" disabled={Boolean(busyPayment)} className="min-h-11 border border-asphalt px-3 text-xs font-semibold disabled:opacity-40">Attach receipt</button>
+              </form>}
               {payment.event === "initiated" && <div className="mt-4 grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_auto]"><label className="min-w-0 text-xs font-semibold">Rejection reason<textarea aria-describedby={reviewActionGuidanceId} value={reasons[payment.id] ?? ""} onChange={(event) => setReasons((current) => ({ ...current, [payment.id]: event.target.value }))} rows={3} maxLength={500} placeholder="Explain mismatch, unclear transaction, duplicate reference or fraud concern." className="mt-2 block w-full min-w-0 max-w-full border border-asphalt/15 bg-white p-3 text-sm font-normal outline-none focus:border-route" /><span id={reviewActionGuidanceId} className="mt-2 block text-xs font-normal text-steel [overflow-wrap:anywhere]">{reviewActionGuidance}</span></label><div className="flex min-w-0 flex-col items-stretch gap-2 min-[360px]:flex-row min-[360px]:flex-wrap lg:items-end"><button type="button" disabled={approveDisabledReason.length > 0} title={approveDisabledReason || (cashCollection ? "Verify this cash collection" : "Verify this payment")} aria-describedby={reviewActionGuidanceId} onClick={() => void review(payment.id, true)} className="w-full min-w-0 whitespace-normal bg-emerald-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40 min-[360px]:w-auto">{busy ? "Saving…" : cashCollection ? "Verify cash" : "Verify payment"}</button><button type="button" disabled={rejectDisabledReason.length > 0} title={rejectDisabledReason || "Reject this payment with the provided reason"} aria-describedby={reviewActionGuidanceId} onClick={() => void review(payment.id, false)} className="w-full min-w-0 whitespace-normal border border-route bg-white px-4 py-3 text-sm font-semibold text-route disabled:opacity-40 min-[360px]:w-auto">Reject</button></div></div>}
             </div>}
           </article>;
