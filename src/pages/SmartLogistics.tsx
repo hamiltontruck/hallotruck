@@ -1,3 +1,4 @@
+import { AdminLiveTripsWorkspace } from "../components/admin/AdminLiveTripsWorkspace";
 import { AdminFleetOwnershipGroups } from "../components/admin/AdminFleetOwnershipGroups";
 import { FormEvent, PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
@@ -212,7 +213,7 @@ export function SmartLogistics({ fixture = null }: { fixture?: SmartLogisticsFix
             <div className="hidden sm:block min-w-0"><p className="font-display font-semibold text-lg truncate">{section}</p><p className="hidden md:block text-xs text-steel mt-0.5">Live operations</p></div>
           </div>
           <div className="flex items-center gap-2 sm:gap-4">
-            {section !== "Orders" && <label className="hidden md:flex items-center gap-2 bg-[#f5f3ed] px-3 py-2.5 w-64 text-steel"><Icon name="search" className="w-4 h-4"/><input aria-label="Search operations" value={searchQuery} onChange={(event)=>updateSearch(event.target.value)} className="bg-transparent outline-none text-sm w-full" placeholder="Tracking, customer, truck..." /></label>}
+            {section !== "Orders" && section !== "Live trips" && <label className="hidden md:flex items-center gap-2 bg-[#f5f3ed] px-3 py-2.5 w-64 text-steel"><Icon name="search" className="w-4 h-4"/><input aria-label="Search operations" value={searchQuery} onChange={(event)=>updateSearch(event.target.value)} className="bg-transparent outline-none text-sm w-full" placeholder="Tracking, customer, truck..." /></label>}
             <button type="button" onClick={() => setModal("order")} className="bg-asphalt text-white font-semibold text-xs sm:text-sm px-3 sm:px-5 py-3 hover:bg-line whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber"><span className="sm:hidden">+ Order</span><span className="hidden sm:inline">+ New order</span></button>
           </div>
         </header>
@@ -383,7 +384,7 @@ function ModulePage({ section, orders, customers, trucks, payments, drivers, del
       {paymentStatus!=="all"&&<button type="button" onClick={onClearFilters} className="mb-4 text-xs font-semibold text-route underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-route">Clear Finance filters</button>}
       <DataPanel title={searchQuery||paymentStatus!=="all"?"Matching payments":"Payment ledger"} empty="No matching payments.">{filteredPayments.map(p=><FinancePaymentRow key={p.id} payment={p} order={orders.find(o=>o.id===p.order_id)} driver={drivers.find(d=>d.id===orders.find(o=>o.id===p.order_id)?.driver_id)} allPayments={payments} onManage={onManage} onReload={onReload} />)}</DataPanel>
     </> : <AdminPaymentLedgerPanel key={`finance-${refreshKey}`} searchQuery={searchQuery} paymentStatus={paymentStatus} page={requestedPage} pageSize={requestedPageSize} onPage={(page)=>onFilter("page",String(page))} onPageSize={(size)=>onFilter("page_size",String(size))} onStatus={(status)=>onFilter("payment_status",status)} onClearFilters={onClearFilters} onManage={onManage} onParentReload={async()=>{}} />)}
-    {section === "Live trips" && <AdminLiveTripsPanel orders={orders} trucks={trucks} drivers={drivers} onManage={onManage} />}
+    {section === "Live trips" && (fixtureMode ? <AdminLiveTripsPanel orders={orders} trucks={trucks} drivers={drivers} onManage={onManage} /> : <AdminLiveTripsWorkspace trucks={trucks} drivers={drivers} onManage={onManage} />)}
     {section === "Reports" && <AdminReportsPanel fixtureMode={fixtureMode} fallback={reportFallback} />}
   </div>;
 }
