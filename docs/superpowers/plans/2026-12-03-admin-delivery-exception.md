@@ -1,6 +1,6 @@
 # Admin Delivery Exception Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Active Admin/CEO can explicitly attest delivery from Orders and Finance with an immutable exception record, without releasing payment.
 **Architecture:** A restricted PostgreSQL RPC records the exception then transitions the order atomically. Both current proof/reconciliation guards accept only this persisted exception or the unchanged normal proof workflow. One React form and service are reused by Orders and Finance controls.
@@ -24,22 +24,22 @@
 ### Task 1: Audited server exception
 **Files:** new migration `*_admin_delivery_completion_exception.sql`; new `scripts/admin-delivery-completion-db-test.mjs`.
 **Interfaces:** `public.admin_complete_delivery(p_order_id uuid,p_recipient_name text,p_reason text,p_missing_evidence_reason text,p_photo_path text,p_signature_path text,p_confirmed boolean,p_request_id uuid) returns uuid`; `public.admin_delivery_completions` contains order, request, actor/time, original driver/truck, recipient, reason, optional evidence and evidence exception reason. RLS restricts reads to active leadership. No client writes.
-- [ ] Write fixture tests for unauthorized/anonymous/suspended accounts; recipient/reason/confirmation validation; invalid status; missing/unrelated evidence; direct Delivered bypass; existing normal proof; idempotent and conflicting retries; rollback; unchanged money/results; truck release without ownership loss.
-- [ ] Run fixture and observe missing RPC failure.
-- [ ] Implement RPC with order/assigned-truck locking, exact evidence existence checks, immutable record, conditional truck status release and no financial DML. Add restricted helper for both existing proof guards; preserve original normal branches.
-- [ ] Run database fixtures and existing delivery/partner ownership regressions. Commit server task.
+- [x] Write fixture tests for unauthorized/anonymous/suspended accounts; recipient/reason/confirmation validation; invalid status; missing/unrelated evidence; direct Delivered bypass; existing normal proof; idempotent and conflicting retries; rollback; unchanged money/results; truck release without ownership loss.
+- [x] Run fixture and observe missing RPC failure.
+- [x] Implement RPC with order/assigned-truck locking, exact evidence existence checks, immutable record, conditional truck status release and no financial DML. Add restricted helper for both existing proof guards; preserve original normal branches.
+- [x] Run database fixtures and existing delivery/partner ownership regressions. Commit server task.
 
 ### Task 2: Shared form, upload service and history
 **Files:** `src/services/admin-delivery-completion.service.ts`; `src/components/admin/AdminCompleteDelivery.tsx`; `scripts/admin-delivery-completion-browser-test.mjs`.
 **Interfaces:** `AdminCompleteDelivery({orderId,status,onCompleted})`; service `completeAdminDelivery(input)` uploads optional image files and calls Task 1 RPC, reusing the same request and upload paths after transport failures; loader `getAdminDeliveryCompletion(orderId)` reads one authorized record for history.
-- [ ] Browser fixture: In Transit button; Delivered history; required recipient/reason/confirmation; missing-evidence explanation; valid photo/signature; exact RPC payload; busy and rejection/retry; unchanged held payment/release state.
-- [ ] Run fixture red, implement shared component/service, then run green.
-- [ ] Display actor/time, recipient/reason and missing-evidence explanation from the immutable record. Avoid shared form duplicate submission; preserve fields on errors. Commit UI task.
+- [x] Browser fixture: In Transit button; Delivered history; required recipient/reason/confirmation; missing-evidence explanation; valid photo/signature; exact RPC payload; busy and rejection/retry; unchanged held payment/release state.
+- [x] Run fixture red, implement shared component/service, then run green.
+- [x] Display actor/time, recipient/reason and missing-evidence explanation from the immutable record. Avoid shared form duplicate submission; preserve fields on errors. Commit UI task.
 
 ### Task 3: Orders/Finance integration and release
 **Files:** `src/pages/SmartLogistics.tsx`; `src/components/admin/AdminOperationsControl.tsx`; `src/components/admin/AdminPaymentLedgerPanel.tsx`; `src/pages/AdminPaymentReview.tsx`; `package.json`; migration marker.
-- [ ] Add shared action to Orders Manage Order and Finance Payment Collection/order control; add direct labeled entry in Finance ledger/review that opens the shared flow. Keep existing Release as a separate action with existing guards.
-- [ ] On completion refresh/close parent controls and refresh Finance/order lists; show completed audit history on reopen. Test entry points and callback behavior with real components and mocked I/O.
-- [ ] Run TypeScript, lint, focused database/browser tests, full CI/build. Obtain final independent review and resolve findings.
-- [ ] Apply verified migration, check grants and untouched actual order/payment; update production marker in a separate commit only after verification.
+- [x] Add shared action to Orders Manage Order and Finance Payment Collection/order control; add direct labeled entry in Finance ledger/review that opens the shared flow. Keep existing Release as a separate action with existing guards.
+- [x] On completion refresh/close parent controls and refresh Finance/order lists; show completed audit history on reopen. Test entry points and callback behavior with real components and mocked I/O.
+- [x] Run TypeScript, lint, focused database/browser tests, full CI/build. Obtain final independent review and resolve findings.
+- [x] Apply verified migration, check grants and untouched actual order/payment; update production marker in a separate commit only after verification.
 - [ ] Push PR as hamiltontruck, wait for required CI, merge and verify production release and feature assets. Do not complete a real order or release payment while testing.
