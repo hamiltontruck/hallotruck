@@ -1,134 +1,80 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import type { AdminOrder, Payment } from "../../services/admin.service";
+import type { AdminOrder } from "../../services/admin.service";
 import { supabase } from "../../services/supabase.client";
-import { calculatePaymentSummary, type PaymentSummary } from "../../utils/paymentSummary";
+import { type PaymentSummary } from "../../utils/paymentSummary";
 import { LegacyRefundRestorationForm } from "./LegacyRefundRestorationForm";
 
 type PaymentFilter = "action" | "anomaly" | "all" | "paid" | "partial" | "pending" | "unpaid" | "overpaid";
 type PaymentState = "anomaly" | "paid" | "partial" | "pending" | "unpaid" | "overpaid";
 
-type LegacyRestorationCorrection = {
-  id: string;
-  order_id: string | null;
-  source_payment_id: string | null;
-  correction_type: string;
-  amount_etb: number | string;
-  external_evidence_reference: string | null;
-  created_at: string;
-};
-
+type RefundSource = { id: string; provider: string; provider_ref: string | null; amount_etb: number; restored: number };
 type OrderFinancialRow = {
-  references: Array<string | null>;
   order: AdminOrder;
-  summary: PaymentSummary;
   state: PaymentState;
   deliveredAction: boolean;
+  summary: Pick<PaymentSummary, "invoiceTotal" | "verifiedPaid" | "pendingVerification" | "balanceToPay" | "customerCredit" | "ledgerAnomaly" | "legacyRefundRestored">;
+  refunds: RefundSource[] | null;
+};
+type CollectionPage = {
+  rows: OrderFinancialRow[];
+  page: number;
+  pages: number;
+  total: number;
+  counts: Record<"all_count" | "anomaly_count" | "delivered_count" | "paid_count" | "partial_count" | "pending_count" | "unpaid_count" | "overpaid_count" | "outstanding" | "anomaly_amount", number>;
 };
 
-export function AdminPaymentCollectionControl({
-  orders,
-  onOpenControl,
-}: {
-  orders: AdminOrder[];
-  onOpenControl: (orderId: string) => void;
+export function AdminPaymentCollectionControl({ onOpenControl, revision }: {
+  onOpenControl: (order: AdminOrder) => void;
+  revision: number;
 }) {
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [restorations, setRestorations] = useState<LegacyRestorationCorrection[]>([]);
   const [filter, setFilter] = useState<PaymentFilter>("action");
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<CollectionPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const requestSequence = useRef(0);
 
-  const orderKey = [...new Set(orders.map(order => order.id))].sort().join(",");
-  const ledgerRequest = useRef(0);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setQuery(search.trim()); setPage(1); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   const loadLedger = useCallback(async () => {
-    const request = ++ledgerRequest.current;
+    const request = ++requestSequence.current;
     setLoading(true);
-    const ids = orderKey ? orderKey.split(",") : [];
-    const pageSize = 500;
-    const nextPayments: Payment[] = [];
-    const nextRestorations: LegacyRestorationCorrection[] = [];
-    for (let start = 0; ids.length; start += pageSize) {
-      const [paymentsPage, restorationsPage] = await Promise.all([
-        supabase.from("payments")
-          .select("id,order_id,provider,provider_ref,amount_etb,event,receipt_path,raw_payload,created_at")
-          .in("order_id", ids).order("id").range(start, start + pageSize - 1),
-        supabase.from("financial_corrections")
-          .select("id,order_id,source_payment_id,correction_type,amount_etb,external_evidence_reference,created_at")
-          .eq("correction_type", "legacy_refund_restoration").in("order_id", ids)
-          .order("id").range(start, start + pageSize - 1),
-      ]);
-      if (request !== ledgerRequest.current) return;
-      const loadError = paymentsPage.error || restorationsPage.error;
-      if (loadError) {
-        setError(loadError.message);
-        setLoading(false);
-        return;
-      }
-      nextPayments.push(...(paymentsPage.data ?? []) as Payment[]);
-      nextRestorations.push(...(restorationsPage.data ?? []) as LegacyRestorationCorrection[]);
-      if ((paymentsPage.data?.length ?? 0) < pageSize && (restorationsPage.data?.length ?? 0) < pageSize) break;
-    }
-    setPayments(nextPayments);
-    setRestorations(nextRestorations);
     setError("");
+    const { data: result, error: failure } = await supabase.rpc("admin_payment_collection_page", {
+      p_page: page, p_filter: filter, p_search: query || null,
+    });
+    if (request !== requestSequence.current) return;
+    if (failure) setError(failure.message);
+    else setData(result as CollectionPage);
     setLoading(false);
-  }, [orderKey]);
+  }, [page, filter, query, revision]);
 
   useEffect(() => {
     void loadLedger();
-
-    const channel = supabase
-      .channel("admin-payment-collection-control")
-      .on("postgres_changes", { event: "*", schema: "public", table: "payments" }, () => { void loadLedger(); })
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "financial_corrections" }, () => { void loadLedger(); })
+    const channel = supabase.channel("admin-payment-collection-control")
+      .on("postgres_changes", { event: "*", schema: "public", table: "payments" }, loadLedger)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "financial_corrections" }, loadLedger)
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, loadLedger)
       .subscribe();
-
-    return () => { ledgerRequest.current++; void supabase.removeChannel(channel); };
+    return () => { requestSequence.current++; void supabase.removeChannel(channel); };
   }, [loadLedger]);
 
-  const rows = useMemo<OrderFinancialRow[]>(() => {
-    return orders
-      .map((order) => {
-        const orderPayments = payments.filter((payment) => payment.order_id === order.id);
-        const restoredEtb = restorations
-          .filter((correction) => correction.order_id === order.id)
-          .reduce((sum, correction) => sum + Number(correction.amount_etb || 0), 0);
-        const summary = calculatePaymentSummary(order.price_etb, orderPayments, restoredEtb);
-        const state = financialState(summary);
-        const deliveredAction = order.status === "delivered" && summary.balanceToPay > 0 && summary.ledgerAnomaly <= 0;
-        return { order, summary, state, deliveredAction, references: orderPayments.map((payment) => payment.provider_ref) };
-      })
-      .sort((a, b) => {
-        if ((a.state === "anomaly") !== (b.state === "anomaly")) return a.state === "anomaly" ? -1 : 1;
-        if (a.deliveredAction !== b.deliveredAction) return a.deliveredAction ? -1 : 1;
-        const actionA = a.state === "pending" || a.state === "partial" || a.state === "unpaid";
-        const actionB = b.state === "pending" || b.state === "partial" || b.state === "unpaid";
-        if (actionA !== actionB) return actionA ? -1 : 1;
-        return new Date(b.order.created_at).getTime() - new Date(a.order.created_at).getTime();
-      });
-  }, [orders, payments, restorations]);
-
-  const anomalyRows = rows.filter((row) => row.state === "anomaly");
-  const deliveredDueRows = rows.filter((row) => row.deliveredAction);
-  const paidRows = rows.filter((row) => row.state === "paid");
-  const partialRows = rows.filter((row) => row.state === "partial");
-  const pendingRows = rows.filter((row) => row.state === "pending");
-  const unpaidRows = rows.filter((row) => row.state === "unpaid");
-  const overpaidRows = rows.filter((row) => row.state === "overpaid");
-  const outstandingEtb = deliveredDueRows.reduce((sum, row) => sum + row.summary.balanceToPay, 0);
-  const anomalyEtb = anomalyRows.reduce((sum, row) => sum + row.summary.ledgerAnomaly, 0);
-
-  const query = search.trim().toLowerCase();
-  const visibleRows = rows.filter((row) => {
-    if (query && ![row.order.tracking_id, row.order.customer_name, row.order.customer_phone, ...row.references].some((value) => value?.toLowerCase().includes(query))) {
-      return false;
-    }
-    if (filter === "all") return true;
-    if (filter === "action") return row.state === "anomaly" || row.deliveredAction;
-    return row.state === filter;
-  });
+  function selectFilter(next: PaymentFilter) {
+    setFilter(next);
+    setPage(1);
+  }
+  const counts = data?.counts;
+  const anomalyEtb = counts?.anomaly_amount ?? 0;
+  const outstandingEtb = counts?.outstanding ?? 0;
+  const anomalyCount = counts?.anomaly_count ?? 0;
+  const deliveredCount = counts?.delivered_count ?? 0;
+  const visibleRows = error ? [] : data?.rows ?? [];
 
   return (
     <section className="mb-5 overflow-hidden rounded-2xl border border-asphalt/10 bg-white shadow-sm">
@@ -148,25 +94,25 @@ export function AdminPaymentCollectionControl({
       </header>
 
       <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4 sm:p-6 xl:grid-cols-7">
-        <SummaryCard label="Ledger anomaly" value={anomalyRows.length} tone="danger" detail={`ETB ${anomalyEtb.toLocaleString()} excess refund`} />
-        <SummaryCard label="Delivered · payment due" value={deliveredDueRows.length} tone="danger" detail={`ETB ${outstandingEtb.toLocaleString()} outstanding`} />
-        <SummaryCard label="Paid" value={paidRows.length} tone="success" detail="Verified balance cleared" />
-        <SummaryCard label="Partially paid" value={partialRows.length} tone="warning" detail="Balance remains" />
-        <SummaryCard label="Verify receipt" value={pendingRows.length} tone="pending" detail="Customer submission pending" />
-        <SummaryCard label="Unpaid" value={unpaidRows.length} tone="neutral" detail="No verified payment" />
-        <SummaryCard label="Overpaid" value={overpaidRows.length} tone="credit" detail="Refund or credit due" />
+        <SummaryCard label="Ledger anomaly" value={anomalyCount} tone="danger" detail={`ETB ${anomalyEtb.toLocaleString()} excess refund`} />
+        <SummaryCard label="Delivered · payment due" value={deliveredCount} tone="danger" detail={`ETB ${outstandingEtb.toLocaleString()} outstanding`} />
+        <SummaryCard label="Paid" value={(counts?.paid_count ?? 0)} tone="success" detail="Verified balance cleared" />
+        <SummaryCard label="Partially paid" value={(counts?.partial_count ?? 0)} tone="warning" detail="Balance remains" />
+        <SummaryCard label="Verify receipt" value={(counts?.pending_count ?? 0)} tone="pending" detail="Customer submission pending" />
+        <SummaryCard label="Unpaid" value={(counts?.unpaid_count ?? 0)} tone="neutral" detail="No verified payment" />
+        <SummaryCard label="Overpaid" value={(counts?.overpaid_count ?? 0)} tone="credit" detail="Refund or credit due" />
       </div>
 
-      {anomalyRows.length > 0 && (
+      {anomalyCount > 0 && (
         <div className="mx-4 mb-4 rounded-2xl border border-route bg-route/5 p-4 sm:mx-6 sm:mb-5">
           <p className="font-semibold text-route">Ledger anomaly requires Finance reconciliation — ETB {anomalyEtb.toLocaleString()}.</p>
           <p className="mt-1 text-xs leading-5 text-steel">Refunds exceed verified funds. Do not collect another payment or rewrite historical rows to hide this state. Restore only a proven invalid legacy refund using external evidence.</p>
         </div>
       )}
 
-      {deliveredDueRows.length > 0 && (
+      {deliveredCount > 0 && (
         <div className="mx-4 mb-4 rounded-2xl border border-route/35 bg-route/5 p-4 sm:mx-6 sm:mb-5">
-          <p className="font-semibold text-route">{deliveredDueRows.length} delivered order{deliveredDueRows.length === 1 ? "" : "s"} still need ordinary financial action.</p>
+          <p className="font-semibold text-route">{deliveredCount} delivered order{deliveredCount === 1 ? "" : "s"} still need ordinary financial action.</p>
           <p className="mt-1 text-xs leading-5 text-steel">Verify a submitted receipt, record a missing payment, or collect the remaining balance. Anomalous ledgers are excluded from this ordinary collection count.</p>
         </div>
       )}
@@ -180,7 +126,7 @@ export function AdminPaymentCollectionControl({
           value={search}
           onChange={(event) => {
             const value = event.target.value;
-            if (!query && value.trim()) setFilter("all");
+            if (!search.trim() && value.trim()) selectFilter("all");
             setSearch(value);
           }}
           placeholder="Tracking number, customer, phone or reference"
@@ -189,14 +135,14 @@ export function AdminPaymentCollectionControl({
       </label>
 
       <div className="flex gap-2 overflow-x-auto border-y border-asphalt/10 bg-[#f8f7f2] px-4 py-3 sm:px-6">
-        <FilterButton active={filter === "action"} onClick={() => setFilter("action")} label={`Needs action ${anomalyRows.length + deliveredDueRows.length}`} danger={anomalyRows.length + deliveredDueRows.length > 0} />
-        <FilterButton active={filter === "anomaly"} onClick={() => setFilter("anomaly")} label={`Anomaly ${anomalyRows.length}`} danger={anomalyRows.length > 0} />
-        <FilterButton active={filter === "all"} onClick={() => setFilter("all")} label={`All ${rows.length}`} />
-        <FilterButton active={filter === "paid"} onClick={() => setFilter("paid")} label={`Paid ${paidRows.length}`} />
-        <FilterButton active={filter === "partial"} onClick={() => setFilter("partial")} label={`Partial ${partialRows.length}`} />
-        <FilterButton active={filter === "pending"} onClick={() => setFilter("pending")} label={`Verify ${pendingRows.length}`} />
-        <FilterButton active={filter === "unpaid"} onClick={() => setFilter("unpaid")} label={`Unpaid ${unpaidRows.length}`} />
-        <FilterButton active={filter === "overpaid"} onClick={() => setFilter("overpaid")} label={`Overpaid ${overpaidRows.length}`} />
+        <FilterButton active={filter === "action"} onClick={() => selectFilter("action")} label={`Needs action ${anomalyCount + deliveredCount}`} danger={anomalyCount + deliveredCount > 0} />
+        <FilterButton active={filter === "anomaly"} onClick={() => selectFilter("anomaly")} label={`Anomaly ${anomalyCount}`} danger={anomalyCount > 0} />
+        <FilterButton active={filter === "all"} onClick={() => selectFilter("all")} label={`All ${(counts?.all_count ?? 0)}`} />
+        <FilterButton active={filter === "paid"} onClick={() => selectFilter("paid")} label={`Paid ${(counts?.paid_count ?? 0)}`} />
+        <FilterButton active={filter === "partial"} onClick={() => selectFilter("partial")} label={`Partial ${(counts?.partial_count ?? 0)}`} />
+        <FilterButton active={filter === "pending"} onClick={() => selectFilter("pending")} label={`Verify ${(counts?.pending_count ?? 0)}`} />
+        <FilterButton active={filter === "unpaid"} onClick={() => selectFilter("unpaid")} label={`Unpaid ${(counts?.unpaid_count ?? 0)}`} />
+        <FilterButton active={filter === "overpaid"} onClick={() => selectFilter("overpaid")} label={`Overpaid ${(counts?.overpaid_count ?? 0)}`} />
       </div>
 
       {loading ? (
@@ -207,34 +153,35 @@ export function AdminPaymentCollectionControl({
             <PaymentOrderRow
               key={row.order.id}
               row={row}
-              payments={payments.filter((payment) => payment.order_id === row.order.id)}
-              restorations={restorations.filter((correction) => correction.order_id === row.order.id)}
-              onOpen={() => onOpenControl(row.order.id)}
+              onOpen={() => onOpenControl(row.order)}
               onRefresh={loadLedger}
             />
           ))}
         </div>
-      ) : (
+      ) : error ? null : (
         <div className="p-8 text-center">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-700">✓</div>
           <p className="mt-4 font-display text-lg font-semibold">{query ? "No matching orders" : "No orders in this payment group"}</p>
           <p className="mt-1 text-xs text-steel">{query ? "Try another tracking number, customer name, or filter." : "Choose another filter to review the complete ledger."}</p>
         </div>
       )}
+      {data && !error && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-asphalt/10 p-4 text-xs">
+        <span>{data.total} matching · Page {data.page} of {data.pages}</span>
+        <div className="flex gap-2">
+          <button type="button" disabled={loading || data.page <= 1} onClick={() => setPage(data.page - 1)} className="min-h-11 rounded-xl border px-4 disabled:opacity-40">Previous</button>
+          <button type="button" disabled={loading || data.page >= data.pages} onClick={() => setPage(data.page + 1)} className="min-h-11 rounded-xl border px-4 disabled:opacity-40">Next</button>
+        </div>
+      </div>}
     </section>
   );
 }
 
 function PaymentOrderRow({
   row,
-  payments,
-  restorations,
   onOpen,
   onRefresh,
 }: {
   row: OrderFinancialRow;
-  payments: Payment[];
-  restorations: LegacyRestorationCorrection[];
   onOpen: () => void;
   onRefresh: () => void | Promise<void>;
 }) {
@@ -250,7 +197,7 @@ function PaymentOrderRow({
           : "Record payment"
       : "Open control";
 
-  const legacyRefundSources = payments.filter((payment) => payment.event === "refunded" && payment.provider.trim().toLowerCase() !== "financial_correction");
+  const legacyRefundSources = row.refunds ?? [];
 
   return (
     <article className={`p-4 sm:px-6 sm:py-5 ${state === "anomaly" ? "bg-route/[.04]" : deliveredAction ? "bg-route/[.025]" : "bg-white"}`}>
@@ -296,10 +243,7 @@ function PaymentOrderRow({
         <p className="mt-1 text-[11px] leading-5 text-steel">Choose only the refund row supported by external reconciliation evidence. The database caps restoration by both source amount and current anomaly.</p>
         <div className="mt-3 grid gap-3">
           {legacyRefundSources.map((payment) => {
-            const alreadyRestored = restorations
-              .filter((correction) => correction.source_payment_id === payment.id)
-              .reduce((sum, correction) => sum + Number(correction.amount_etb || 0), 0);
-            const sourceRemaining = Math.max(0, Number(payment.amount_etb || 0) - alreadyRestored);
+            const sourceRemaining = Math.max(0, Number(payment.amount_etb) - Number(payment.restored));
             const maxRestoration = Math.min(summary.ledgerAnomaly, sourceRemaining);
             if (maxRestoration <= 0) return null;
             return <div key={payment.id} className="rounded-xl border border-route/20 bg-route/[.02] p-3">
@@ -311,15 +255,6 @@ function PaymentOrderRow({
       </div>}
     </article>
   );
-}
-
-function financialState(summary: PaymentSummary): PaymentState {
-  if (summary.ledgerAnomaly > 0) return "anomaly";
-  if (summary.customerCredit > 0) return "overpaid";
-  if (summary.balanceToPay <= 0) return "paid";
-  if (summary.pendingVerification > 0) return "pending";
-  if (summary.verifiedPaid > 0) return "partial";
-  return "unpaid";
 }
 
 function SummaryCard({ label, value, detail, tone }: { label: string; value: number; detail: string; tone: "danger" | "success" | "warning" | "pending" | "neutral" | "credit" }) {
