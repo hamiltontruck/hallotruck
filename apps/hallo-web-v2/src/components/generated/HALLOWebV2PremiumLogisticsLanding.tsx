@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import './HALLOWebV2PremiumLogisticsLanding.css';
 type Lang = 'EN' | 'OR' | 'AM';
 type Role = 'Shippers' | 'Drivers' | 'Partners';
@@ -27,6 +27,15 @@ const words = {
     cta: 'አገልግሎቶችን ይመልከቱ',
     secondary: 'እንዴት እንደሚሰራ'
   }
+};
+const portals = {
+  Shippers: 'https://hamiltontruck.github.io/hallotruck/customer-mobile/',
+  Drivers: 'https://hamiltontruck.github.io/hallotruck/driver-mobile/',
+};
+const portalText = {
+  EN: { title: 'Open your HALLO app', shippers: 'Customer app', drivers: 'Driver app', signIn: 'Sign in', menu: 'Menu' },
+  OR: { title: 'App HALLO kee bani', shippers: 'App maamilaa', drivers: 'App konkolaachisaa', signIn: 'Seeni', menu: 'Menu' },
+  AM: { title: 'የHALLO መተግበሪያዎን ይክፈቱ', shippers: 'የደንበኛ መተግበሪያ', drivers: 'የአሽከርካሪ መተግበሪያ', signIn: 'ይግቡ', menu: 'ማውጫ' },
 };
 const roles: Record<Role, {
   label: string;
@@ -79,6 +88,8 @@ export const HALLOWebV2PremiumLogisticsLanding = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [role, setRole] = useState<Role>('Shippers');
   const t = words[lang];
+  const access = portalText[lang];
+  useEffect(() => { document.documentElement.lang = lang.toLowerCase(); }, [lang]);
   const scroll = (id: string) => {
     document.getElementById(id)?.scrollIntoView({
       behavior: 'smooth'
@@ -86,13 +97,13 @@ export const HALLOWebV2PremiumLogisticsLanding = () => {
     setMenuOpen(false);
   };
   return <div className="hallo-v2">
-   <div className="hallo-topline"><div className="hallo-wrap"><span><span className="hallo-pulse" /> A connected freight experience for Ethiopia</span><span className="hallo-top-right">DESIGN CONCEPT <span className="hallo-sep">/</span> WEB V2</span></div></div>
+   <div className="hallo-topline"><div className="hallo-wrap"><span><span className="hallo-pulse" /> A connected freight experience for Ethiopia</span></div></div>
    <header className="hallo-header"><div className="hallo-wrap hallo-header-inner">
     <button className="hallo-brand" onClick={() => scroll('top')} aria-label="HALLO home"><span className="hallo-mark"><span>H</span><i /></span><span className="hallo-brand-name"><b>HALLO<span>TRUCK</span></b><small>SMART LOGISTICS</small></span></button>
     <nav className={'hallo-nav ' + (menuOpen ? 'hallo-nav-open' : '')} aria-label="Main navigation">
-     <button onClick={() => scroll('services')}>Solutions</button><button onClick={() => scroll('how')}>How it works</button><button onClick={() => scroll('network')}>Our network</button><button onClick={() => scroll('contact')}>Contact</button>
+     <button onClick={() => scroll('services')}>Solutions</button><button onClick={() => scroll('how')}>How it works</button><button onClick={() => scroll('network')}>Our network</button><button onClick={() => scroll('contact')}>{access.signIn}</button>
     </nav>
-    <div className="hallo-actions"><label className="hallo-language"><Icon name="globe" size={17} /><select value={lang} onChange={e => setLang(e.target.value as Lang)} aria-label="Language"><option value="EN">EN</option><option value="OR">OR</option><option value="AM">አማ</option></select></label><button className="hallo-header-cta" onClick={() => scroll('services')}>Get started <Icon name="arrow" size={17} /></button><button className="hallo-menu" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Icon name={menuOpen ? 'close' : 'menu'} size={23} /></button></div>
+    <div className="hallo-actions"><label className="hallo-language"><Icon name="globe" size={17} /><select value={lang} onChange={e => setLang(e.target.value as Lang)} aria-label="Language"><option value="EN">EN</option><option value="OR">OR</option><option value="AM">አማ</option></select></label><button className="hallo-header-cta" onClick={() => scroll('services')}>Get started <Icon name="arrow" size={17} /></button><button className="hallo-menu" aria-label={access.menu} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Icon name={menuOpen ? 'close' : 'menu'} size={23} /></button></div>
    </div></header>
    <main id="top">
     <section className="hallo-hero"><div className="hallo-wrap hallo-hero-grid">
@@ -128,7 +139,7 @@ export const HALLOWebV2PremiumLogisticsLanding = () => {
               icon: 'shield'
             }].map(s => <div className="hallo-step" key={s.n}><span className="hallo-step-num">{s.n}</span><div className="hallo-step-icon"><Icon name={s.icon} size={30} /></div><h3>{s.t}</h3><p>{s.d}</p></div>)}</div></div></section>
     <section className="hallo-network" id="network"><div className="hallo-wrap hallo-network-inner"><div><span className="hallo-kicker">A BETTER CONNECTED NETWORK</span><h2>Technology with<br /><em>the road in mind.</em></h2><p>Purpose-built workflows for freight bookings, driver operations, fleet coordination and delivery visibility.</p><button className="hallo-primary hallo-primary-light" onClick={() => scroll('contact')}>Explore HALLO <Icon name="arrow" size={19} /></button></div><div className="hallo-network-cards"><div><Icon name="route" size={27} /><b>Smart planning</b><span>Route and cargo workflows</span></div><div><Icon name="shield" size={27} /><b>Trusted operations</b><span>Role-based access and review</span></div><div><Icon name="pin" size={27} /><b>Live visibility</b><span>GPS-backed tracking workflows</span></div><div><Icon name="chart" size={27} /><b>Clear oversight</b><span>Operational and finance views</span></div></div></div></section>
-    <section className="hallo-contact" id="contact"><div className="hallo-wrap hallo-contact-inner"><div><span className="hallo-kicker">LET'S MOVE FORWARD</span><h2>Ready for a smarter<br />way to move?</h2><p>Discover a logistics experience built around your business.</p></div><button className="hallo-primary" onClick={() => scroll('top')}>Back to top <Icon name="arrow" size={19} /></button></div></section>
-   </main><footer className="hallo-footer"><div className="hallo-wrap hallo-footer-inner"><div className="hallo-footer-brand">HALLO<span>TRUCK</span><small>SMART LOGISTICS</small></div><span>© HALLO Smart Logistics · Web V2 design concept</span><span>EN · OR · AM</span></div></footer>
+    <section className="hallo-contact" id="contact"><div className="hallo-wrap hallo-contact-inner"><div><span className="hallo-kicker">LET'S MOVE FORWARD</span><h2>{access.title}</h2></div><div className="hallo-portal-links"><a href={portals.Shippers} className="hallo-primary">{access.shippers}<Icon name="arrow" size={19} /></a><a href={portals.Drivers} className="hallo-ghost">{access.drivers}<Icon name="arrow" size={19} /></a></div></div></section>
+   </main><footer className="hallo-footer"><div className="hallo-wrap hallo-footer-inner"><div className="hallo-footer-brand">HALLO<span>TRUCK</span><small>SMART LOGISTICS</small></div><span>© HALLO Smart Logistics</span><span>EN · OR · AM</span></div></footer>
  </div>;
 };

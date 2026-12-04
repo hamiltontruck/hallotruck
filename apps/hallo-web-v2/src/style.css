@@ -1,12 +1,3 @@
-/* V2-only preview shell. MagicPath components own their visual styles. */
 :root { font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 body { margin: 0; }
-.v2-preview-banner {
-  position: relative; z-index: 10000; display: flex; align-items: center;
-  justify-content: space-between; flex-wrap: wrap; gap: 10px;
-  padding: 9px 18px; background: #17253b; color: #f7d184;
-  font: 700 11px/1.5 Inter, system-ui, sans-serif; letter-spacing: .04em;
-}
-.v2-preview-banner nav { display: flex; gap: 16px; flex-wrap: wrap; }
-.v2-preview-banner a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
-.v2-preview-banner a:focus-visible { outline: 2px solid #f7d184; outline-offset: 3px; }
+.v2-not-found { max-width: 36rem; padding: 3rem 1rem; margin: auto; }
