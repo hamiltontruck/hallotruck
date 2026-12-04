@@ -20,10 +20,10 @@
   "dependencies": {
     "@sentry/react": "^10.70.0",
     "@supabase/supabase-js": "^2.45.0",
-    "maplibre-gl": "^4.5.0",
+    "maplibre-gl": "5.24.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-router-dom": "^7.18.0"
+    "react-router-dom": "7.18.5"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.8",

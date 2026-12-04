@@ -1,6 +1,6 @@
 # HALLO Admin technical audit and repair
 
-Baseline: `main` at `2fd7005a78c42a4bb2928b12baa59c3bd2a1e524`. The root web app uses Vite 8.2.2 and React 19.2.8, with Supabase JS 2.112.0 and MapLibre GL JS 4.7.1 from the lockfile. Database tests use disposable PGlite 0.5.8 fixtures. The hosted PostgreSQL version was not queried. This branch contains changes to the root Admin application and forward SQL migrations. Customer V4 and Driver V4 app sources were left untouched.
+Baseline: `main` at `2fd7005a78c42a4bb2928b12baa59c3bd2a1e524`. The root web app uses Vite 8.2.2 and React 19.2.8, with Supabase JS 2.112.0. The baseline locked MapLibre GL JS 4.7.1 and React Router 7.18.2. The draft upgrades the root app to MapLibre GL JS 5.24.1 and React Router 7.18.5. Database tests use disposable PGlite 0.5.8 fixtures. The hosted PostgreSQL version was not queried. This branch contains changes to the root Admin application and forward SQL migrations. Customer V4 and Driver V4 app sources and lockfiles were left untouched. Two legacy root Driver files now import the GeoJSON line type explicitly for compatibility with the MapLibre upgrade.
 
 ## Findings and repairs
 
@@ -16,8 +16,10 @@ Baseline: `main` at `2fd7005a78c42a4bb2928b12baa59c3bd2a1e524`. The root web app
 
 ## QA and release state
 
+- Root production dependency audit initially reported a critical MapLibre advisory and high-severity React Router advisories. The patched root lockfile returned zero known production dependency vulnerabilities. The mobile app lockfiles are outside that scan. [MapLibre advisory](https://github.com/advisories/GHSA-jrc7-96c5-q579) · [React Router advisories](https://github.com/advisories?query=ecosystem%3Anpm+react-router)
+
 - The authenticated preview exercised the real root Admin app with intercepted Supabase responses at 320, 390, 768, 1024 and 1440 CSS pixels. It covered Dispatch, Fleet and Operations, with denied customer and suspended Admin access and allowed Admin and CEO access.
-- Focused Chromium tests use synthetic external I/O for Fleet map search and follow, GPS/IMEI registration, payment recording and receipt attachment. No live map tiles, Traccar devices or hosted auth users were used.
+- MapLibre 5.24.1 initialized a real Chromium WebGL canvas with working zoom controls using a synthetic style. Focused Chromium tests use synthetic external I/O for Fleet map search and follow, GPS/IMEI registration, payment recording and receipt attachment. No live map tiles, Traccar devices or hosted auth users were used.
 - Finance Payment Collection still opens the dashboard's latest 100 orders. Full-history reporting and review remain separate. The existing payment review client loads the latest 1,000 payment rows, and unselected map scope uses the fleet preview. Global search across every historic collection order or offline vehicle outside that preview was not verified.
 - The repository-wide Chromium smoke command stopped at the first legacy dump-DOM test after Chromium timeouts and TLS errors. The Admin Playwright checks provide separate evidence.
 - No production database access, migration application, merge or deployment occurred. Before release, run the migrations and end-to-end checks against a disposable hosted Supabase project with Admin, CEO, suspended Admin, Customer and Driver accounts, exercise concurrent writes with separate connections, and verify live device telemetry. The production migration marker was not advanced.
