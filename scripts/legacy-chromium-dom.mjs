@@ -23,7 +23,7 @@ if (dumpIndex === -1) {
     ? await chromium.connect(process.env.HALLO_CHROME_WS, { timeout: 8000 })
     : await chromium.launch({
       executablePath: chrome,
-      args: ["--no-sandbox", "--disable-dev-shm-usage"],
+      args: ["--no-sandbox", "--disable-dev-shm-usage", "--hide-scrollbars"],
       timeout: 8000,
     });
   try {

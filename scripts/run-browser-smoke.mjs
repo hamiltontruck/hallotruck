@@ -11,7 +11,7 @@ if (!chrome) throw new Error("Install Chromium or set CHROME_BIN before running 
 const browser = await chromium.launchServer({
   host: "127.0.0.1",
   executablePath: chrome,
-  args: ["--no-sandbox", "--disable-dev-shm-usage"],
+  args: ["--no-sandbox", "--disable-dev-shm-usage", "--hide-scrollbars"],
 });
 try {
   const runner = spawn(process.env.npm_execpath ? process.execPath : "npm", [
