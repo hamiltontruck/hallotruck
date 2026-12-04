@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   cancelPartnerJob,
   confirmPartnerJob,
@@ -21,6 +21,7 @@ export function AdminPartnerDispatch() {
   const [note, setNote] = useState("");
   const [cancelReason, setCancelReason] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const mutationInFlight = useRef(false);
   const [busyKey, setBusyKey] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -49,7 +50,8 @@ export function AdminPartnerDispatch() {
   const offerableOrders = data.orders.filter((order) => !openOrderIds.has(order.id));
 
   async function run(key: string, action: () => Promise<unknown>, success: string) {
-    if (busyKey) return;
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
     setBusyKey(key);
     setError("");
     setNotice("");
@@ -60,6 +62,7 @@ export function AdminPartnerDispatch() {
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "Partner dispatch action failed.");
     } finally {
+      mutationInFlight.current = false;
       setBusyKey("");
     }
   }

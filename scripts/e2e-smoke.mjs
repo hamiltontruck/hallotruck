@@ -105,20 +105,23 @@ async function writeModeBootstrap({ fileName, route, switchText, marker }) {
 <iframe id="app" src="./#/${route}" style="width:100%;height:100vh;border:0"></iframe>
 <script>
 const frame = document.getElementById("app");
-frame.addEventListener("load", () => {
-  setTimeout(() => {
-    const doc = frame.contentDocument;
+let clicked = false;
+const checkSignup = setInterval(() => {
+  const doc = frame.contentDocument;
+  if (!doc) return;
+  if (doc.querySelector('input[autocomplete="name"]')) {
+    clearInterval(checkSignup);
+    document.body.innerHTML = '<main data-e2e-view="${marker}">' + doc.body.innerHTML + '</main>';
+    return;
+  }
+  if (!clicked) {
     const switchButton = Array.from(doc.querySelectorAll("button")).find((button) => button.textContent.includes(${JSON.stringify(switchText)}));
-    if (!switchButton) {
-      document.body.innerHTML = "MODE_SWITCH_NOT_FOUND";
-      return;
+    if (switchButton) {
+      clicked = true;
+      switchButton.click();
     }
-    switchButton.click();
-    setTimeout(() => {
-      document.body.innerHTML = '<main data-e2e-view="${marker}">' + doc.body.innerHTML + '</main>';
-    }, 300);
-  }, 900);
-});
+  }
+}, 50);
 </script></body></html>`, "utf8");
   return `${baseUrl}${fileName}`;
 }
