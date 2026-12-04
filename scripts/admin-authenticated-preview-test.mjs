@@ -35,6 +35,8 @@ try {
       ["/admin/partner-dispatch", "Partner job requests"],
       ["/admin/fleet-maintenance", "Fleet control center"],
       ["/admin/operations", "Operations overview"],
+      ["/admin/operations?section=Live%20trips", "Live trips"],
+      ["/admin/finance", "Finance Dashboard V3"],
     ]) {
       await page.goto(base + path);
       await page.getByRole("heading", { name: heading, exact: true, level: 1 }).waitFor({ timeout: 15000 });
