@@ -74,6 +74,24 @@ try {
     { status: "accepted", truck_id: id(6), driver_id: id(3) },
   ]);
   assert.equal((await setup.query("select count(*)::int as n from partner_activity_log")).rows[0].n, 1);
+  // Exercise the historical database trigger with two recording transactions.
+  await setup.query(`
+    create type public.payment_event as enum ('initiated','held_escrow','released','failed','refunded');
+    create table public.payments(id uuid primary key, order_id uuid not null references orders(id),
+      provider text not null, provider_ref text, event public.payment_event, created_at timestamptz default now());
+    insert into public.orders (id, tracking_id, status) values ('${id(21)}', 'QA-OTHER', 'placed');
+  `);
+  const paymentMigration = await readFile(new URL("../supabase/migrations/20260830022800_harden_payment_reference_integrity.sql", import.meta.url), "utf8");
+  const triggerEnd = paymentMigration.indexOf("-- All payment mutations");
+  assert.ok(triggerEnd > 0);
+  await setup.query(paymentMigration.slice(0, triggerEnd) + "commit;");
+  await Promise.all([first.query("reset role"), second.query("reset role")]);
+  const payment = "insert into public.payments(id, order_id, provider, provider_ref, event) values ($1,$2,$3,$4,'initiated')";
+  const duplicate = await overlap(payment, [id(22), id(5), "Telebirr", " QA-REF "],
+    payment, [id(23), id(21), " telebirr ", "qa-ref"]);
+  assert.equal(duplicate.contender.error?.code, "23505");
+  assert.equal((await setup.query("select count(*)::int as n from public.payments")).rows[0].n, 1);
+  console.log("PASS concurrent normalized provider-reference uniqueness across two orders");
   console.log("PASS separate PostgreSQL connections: driver and IMEI conflicts, replayed dispatch, single assignment and audit");
 } finally {
   await Promise.allSettled([first.end(), second.end(), setup.end()]);

@@ -33,7 +33,7 @@ if (dumpIndex === -1) {
     const fixture = await response?.text().catch(() => "");
     if (/\/e2e-(customer|driver)-signup\.html$/.test(url.pathname)) {
       await page.locator("[data-e2e-view] input[autocomplete=name]").waitFor({ state: "attached", timeout: 8000 });
-    } else if (fixture?.includes("document.documentElement.dataset.ready =") || fixture?.includes("document.documentElement.dataset.ready=")) {
+    } else if (fixture && /data-wait-for-ready|document\.documentElement\.dataset\.ready\s*=/.test(fixture)) {
       await page.locator("html[data-ready]").waitFor({ state: "attached", timeout: 8000 });
     } else {
       await page.waitForTimeout(Math.min(budget, 2200));
