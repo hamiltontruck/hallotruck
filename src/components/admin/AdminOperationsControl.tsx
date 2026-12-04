@@ -191,7 +191,7 @@ export function AdminOperationsControl({ order, allOrders, trucks, drivers, onCl
             <div className="py-16 text-center font-mono text-sm text-steel">Loading operation…</div>
           ) : (
             <div className="space-y-5">
-              <AdminCompleteDelivery orderId={order.id} status={order.status} disabled={saving} onBusyChange={setSaving} onCompleted={async () => { if (onDelivered) await onDelivered(); else onClose(); }} />
+              {showPayments && <AdminCompleteDelivery orderId={order.id} status={order.status} disabled={saving} onBusyChange={setSaving} onCompleted={async () => { if (onDelivered) await onDelivered(); }} onCloseAfterCompletion={onClose} />}
               <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <Metric label="Trip status" value={label(order.status)} />
                 {showPayments && <Metric label="Payment" value={label(order.payment_status)} />}

@@ -25,7 +25,7 @@ export async function getAdminDeliveryCompletion(orderId: string): Promise<Admin
 }
 
 export async function completeAdminDelivery(input: AdminDeliveryInput, attempt: AdminDeliveryAttempt): Promise<string> {
-  const recipient = input.recipientName.trim(), reason = input.reason.trim(), missing = input.missingEvidenceReason.trim();
+  const recipient = input.recipientName.trim(), reason = input.reason.trim(), missing = input.photo && input.signature ? "" : input.missingEvidenceReason.trim();
   if (!input.confirmed) throw new Error("Confirm that the goods were delivered and received.");
   if (recipient.length < 2 || recipient.length > 200) throw new Error("Recipient name must contain 2 to 200 characters.");
   if (reason.length < 10 || reason.length > 1000) throw new Error("Admin completion reason must contain 10 to 1000 characters.");

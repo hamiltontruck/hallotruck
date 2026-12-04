@@ -48,13 +48,31 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function private.admin_delivery_evidence_linked(text) from public,anon,authenticated;
 grant execute on function private.admin_delivery_evidence_linked(text) to authenticated;
+-- Storage removal requires SELECT as well as DELETE. Give only the original
+-- active uploader access to this request namespace while it is unlinked.
+create function private.admin_delivery_can_clean_evidence(p_path text) returns boolean
+language sql stable security definer set search_path='' as $$
+ select private.admin_delivery_read_allowed()
+ and split_part(p_path,'/',2)='admin-completion'
+ and split_part(p_path,'/',3)=auth.uid()::text
+ and split_part(p_path,'/',4)~'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+ and split_part(p_path,'/',5)~'^(photo|signature)[.](jpg|png|webp)$'
+ and split_part(p_path,'/',6)=''
+ and not private.admin_delivery_evidence_linked(p_path)
+ and exists(select 1 from public.orders o where o.id::text=split_part(p_path,'/',1));
+$$;
+revoke all on function private.admin_delivery_can_clean_evidence(text) from public,anon,authenticated;
+grant execute on function private.admin_delivery_can_clean_evidence(text) to authenticated;
+create policy admin_delivery_unused_evidence_read on storage.objects for select to authenticated
+ using (bucket_id='delivery-proofs' and private.admin_delivery_can_clean_evidence(name));
+
 create policy admin_delivery_evidence_read on storage.objects for select to authenticated
  using (bucket_id='delivery-proofs' and private.admin_delivery_read_allowed() and private.admin_delivery_evidence_linked(name));
 create policy admin_delivery_evidence_preserve on storage.objects as restrictive for delete to authenticated
- using (bucket_id<>'delivery-proofs' or not private.admin_delivery_evidence_linked(name));
+ using (bucket_id<>'delivery-proofs' or (not private.admin_delivery_evidence_linked(name) and (split_part(name,'/',2)<>'admin-completion' or private.admin_delivery_can_clean_evidence(name))));
 create policy admin_delivery_evidence_no_replace on storage.objects as restrictive for update to authenticated
- using (bucket_id<>'delivery-proofs' or not private.admin_delivery_evidence_linked(name))
- with check (bucket_id<>'delivery-proofs' or not private.admin_delivery_evidence_linked(name));
+ using (bucket_id<>'delivery-proofs' or (not private.admin_delivery_evidence_linked(name) and (split_part(name,'/',2)<>'admin-completion' or private.admin_delivery_can_clean_evidence(name))))
+ with check (bucket_id<>'delivery-proofs' or (not private.admin_delivery_evidence_linked(name) and (split_part(name,'/',2)<>'admin-completion' or private.admin_delivery_can_clean_evidence(name))));
 
 -- Only an exception created by the authorized RPC in this exact transaction
 -- admits the transition. An old history row cannot be replayed as a bypass.
@@ -72,6 +90,8 @@ create function public.admin_complete_delivery(
 ) returns uuid language plpgsql security definer set search_path='' as $$
 declare
  v_order public.orders%rowtype;
+ v_truck public.trucks%rowtype;
+ v_release_status public.trucks.status%type;
  v_existing public.admin_delivery_completions%rowtype;
  v_id uuid;
  v_actor uuid:=auth.uid();
@@ -82,7 +102,7 @@ declare
  v_signature text:=nullif(btrim(p_signature_path),'');
  v_recipient text:=btrim(p_recipient_name);
  v_reason text:=btrim(p_reason);
- v_missing text:=nullif(btrim(p_missing_evidence_reason),'');
+ v_missing text:=case when v_photo is not null and v_signature is not null then null else nullif(btrim(p_missing_evidence_reason),'') end;
 begin
  perform private.require_active_leadership('admin_complete_delivery');
  if p_request_id is null or p_confirmed is distinct from true then
@@ -119,15 +139,22 @@ begin
    if not found then raise exception 'Evidence upload is missing or has an invalid image type';end if;
   end if;
  end loop;
- perform 1 from public.trucks where id=v_order.truck_id for update;
+ select * into v_truck from public.trucks where id=v_order.truck_id for update;
  if not found then raise exception 'Assigned truck not found';end if;
- select coalesce(nullif(btrim(full_name),''),v_actor::text) into v_name from public.profiles where id=v_actor;
+ -- Revalidate after any order/truck lock wait and hold the actor's profile
+ -- against suspension until this transaction commits.
+ select coalesce(nullif(btrim(full_name),''),v_actor::text) into v_name from public.profiles where id=v_actor for share;
+ if not found then raise exception 'Active Admin or CEO required' using errcode='42501';end if;
+ perform private.require_active_leadership('admin_complete_delivery');
+ if coalesce(v_truck.maintenance_status,'clear') in ('in_progress','overdue') then
+  v_release_status:='maintenance';
+ else v_release_status:='available';end if;
  insert into public.admin_delivery_completions(order_id,request_id,actor_id,actor_name,recipient_name,reason,missing_evidence_reason,
   photo_path,signature_path,original_driver_id,original_truck_id)
  values(p_order_id,p_request_id,v_actor,v_name,v_recipient,v_reason,v_missing,v_photo,v_signature,v_order.driver_id,v_order.truck_id)
  returning id into v_id;
  update public.orders set status='delivered',delivered_at=now() where id=p_order_id;
- update public.trucks t set status='available',updated_at=now()
+ update public.trucks t set status=v_release_status,updated_at=now()
  where t.id=v_order.truck_id and t.status::text in ('assigned','on_trip')
  and not exists(select 1 from public.orders other where other.id<>p_order_id and other.truck_id=t.id and other.status::text in ('accepted','in_transit'));
  return v_id;

@@ -28,16 +28,17 @@ function PaymentCollection() {
   const [assignment, setAssignment] = useState<({ orderId: string } & Awaited<ReturnType<typeof getAdminPaymentAssignment>>) | null>(null);
   const selected = data?.orders.find((order) => order.id === selectedId);
 
+  const assignmentOrderId = selected?.id, assignmentDriverId = selected?.driver_id, assignmentTruckId = selected?.truck_id;
   useEffect(() => {
     let cancelled = false;
     setAssignment(null);
-    if (selected) void getAdminPaymentAssignment(selected).then((result) => {
-      if (!cancelled) setAssignment({ orderId: selected.id, ...result });
+    if (assignmentOrderId) void getAdminPaymentAssignment({ driver_id: assignmentDriverId ?? null, truck_id: assignmentTruckId ?? null }).then((result) => {
+      if (!cancelled) setAssignment({ orderId: assignmentOrderId, ...result });
     }).catch((cause: unknown) => {
       if (!cancelled) setError(cause instanceof Error ? cause.message : "Assignment could not be loaded.");
     });
     return () => { cancelled = true; };
-  }, [selected]);
+  }, [assignmentOrderId, assignmentDriverId, assignmentTruckId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,8 +66,8 @@ function PaymentCollection() {
       allOrders={data.orders}
       trucks={assignment.truck ? [assignment.truck] : []}
       drivers={assignment.driver ? [assignment.driver] : []}
-      onClose={() => setSelectedId("")}
-      onDelivered={() => { setSelectedId(""); setAttempt(value => value + 1); }}
+      onClose={() => setSelectedId(current => current === selected.id ? "" : current)}
+      onDelivered={() => { setAttempt(value => value + 1); }}
     />}
   </div>;
 }

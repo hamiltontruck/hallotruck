@@ -209,10 +209,12 @@ export function AdminPaymentLedgerPanel({
 
   useEffect(() => { void load(); }, [load]);
 
+  const currentLoad = useRef(load), currentParentReload = useRef(onParentReload);
+  currentLoad.current = load; currentParentReload.current = onParentReload;
   const refresh = useCallback(async () => {
-    await load();
-    await onParentReload();
-  }, [load, onParentReload]);
+    await currentLoad.current();
+    await currentParentReload.current();
+  }, []);
 
   return <>
     <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4"><SummaryCard label="Released customer funds" value={data.summary.releasedNet}/><SummaryCard label="Held in escrow" value={data.summary.heldEscrow}/><SummaryCard label="Needs verification" value={data.summary.initiated}/><SummaryCard label="Payment records" value={data.summary.paymentCount} money={false}/></div>
