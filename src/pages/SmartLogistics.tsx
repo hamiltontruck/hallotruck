@@ -237,17 +237,17 @@ function Overview({ onOpen, metrics, orders, trucks }: { onOpen: (name: string) 
   const activeOrders = orders.filter((order) => ["accepted", "in_transit"].includes(order.status));
   const leadActive = activeOrders[0];
   return <>
-    <section className="bg-asphalt text-white relative overflow-hidden p-6 sm:p-9 mb-7">
+    <section className="bg-asphalt text-white relative overflow-hidden p-4 sm:p-9 mb-7">
       <div className="absolute -right-12 -top-24 w-72 h-72 border-[48px] border-amber/10 rounded-full" />
-      <div className="relative max-w-2xl"><span className="font-mono text-[10px] tracking-[.2em] text-amber">OPERATIONS CONTROL</span><h1 className="font-display font-bold text-3xl sm:text-4xl mt-3">Move smarter. Deliver better.</h1><p className="text-white/55 mt-3 text-sm sm:text-base leading-relaxed">Your logistics network at a glance — orders, live vehicles, delivery performance and revenue in one place.</p></div>
+      <div className="relative max-w-2xl"><span className="font-mono text-[10px] tracking-[.2em] text-amber">OPERATIONS CONTROL</span><h1 className="font-display font-bold text-3xl sm:text-4xl mt-3">Operations overview</h1><p className="text-white/55 mt-3 text-sm sm:text-base leading-relaxed">Your logistics network at a glance — orders, live vehicles, delivery performance and revenue in one place.</p></div>
     </section>
-    <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5 mb-7">
+    <section className="grid grid-cols-1 min-[360px]:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5 mb-7">
       <Kpi label="Total orders" value={String(metrics.totalOrders)} delta={`${metrics.activeOrders} active`} icon="box" to="/admin/operations?section=Orders" />
       <Kpi label="Available trucks" value={String(metrics.availableTrucks)} delta={`${trucks.length} fleet`} icon="truck" to="/admin/operations?section=Fleet%20%26%20drivers&fleet_status=available" />
       <Kpi label="Delivered orders" value={String(metrics.deliveredOrders)} delta="Live" icon="clock" to="/admin/operations?section=Orders&status=delivered" />
       <Kpi label="Released revenue" value={`ETB ${compactMoney(metrics.revenueEtb)}`} delta="Live" icon="wallet" to="/admin/operations?section=Finance&payment_status=released" />
     </section>
-    <section className="grid xl:grid-cols-[1.55fr_1fr] gap-5 mb-7">
+    <section className="grid xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-5 mb-7">
       <div className="bg-white border border-asphalt/10">
         <SectionHead title="Active shipments" action="Track all" onClick={() => onOpen("Live trips")} />
         <div className="divide-y divide-asphalt/10">
@@ -261,8 +261,8 @@ function Overview({ onOpen, metrics, orders, trucks }: { onOpen: (name: string) 
         <button onClick={() => onOpen("Live trips")} className="w-full p-4 text-sm text-amber hover:bg-white/5 flex items-center justify-center gap-2">{leadActive ? "Open live tracking" : "View live trips"} <Icon name="arrow" className="w-4 h-4" /></button>
       </div>
     </section>
-    <section className="grid xl:grid-cols-[1.55fr_1fr] gap-5">
-      <div className="bg-white border border-asphalt/10"><SectionHead title="Fleet activity" action="Manage fleet" onClick={() => onOpen("Fleet & drivers")} /><div className="divide-y divide-asphalt/10">{trucks.slice(0,4).map((truck)=><div key={truck.id} className="p-4 sm:px-6 flex items-center gap-4"><div className="w-10 h-10 bg-[#f5f3ed] flex items-center justify-center text-amber"><Icon name="truck" /></div><div className="min-w-0 flex-1"><div className="flex justify-between gap-3"><p className="font-mono text-xs font-semibold">{truck.plate_number}</p><span className="text-[11px] text-steel capitalize">{truck.status}</span></div><p className="text-xs text-steel mt-1 truncate">{truck.vehicle_type} · {truck.capacity_tons ?? "—"} tons</p></div></div>)}{trucks.length === 0 && <Empty label="No trucks registered yet." />}</div></div>
+    <section className="grid xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-5">
+      <div className="bg-white border border-asphalt/10"><SectionHead title="Fleet activity" action="Manage fleet" onClick={() => onOpen("Fleet & drivers")} /><div className="divide-y divide-asphalt/10">{trucks.slice(0,4).map((truck)=><div key={truck.id} className="p-4 sm:px-6 flex items-center gap-4"><div className="w-10 h-10 bg-[#f5f3ed] flex items-center justify-center text-amber"><Icon name="truck" /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap justify-between gap-2"><p className="break-all font-mono text-xs font-semibold">{truck.plate_number}</p><span className="text-[11px] text-steel capitalize">{truck.status}</span></div><p className="text-xs text-steel mt-1 truncate">{truck.vehicle_type} · {truck.capacity_tons ?? "—"} tons</p></div></div>)}{trucks.length === 0 && <Empty label="No trucks registered yet." />}</div></div>
       <div className="bg-amber p-6 sm:p-7 flex flex-col justify-between min-h-64"><div><span className="font-mono text-[10px] tracking-[.18em]">LIVE REVENUE</span><p className="font-display font-bold text-4xl mt-5">ETB {compactMoney(metrics.revenueEtb)}</p><p className="text-sm mt-2 opacity-70">Released customer payments</p></div><div><div className="h-2 bg-asphalt/20 mb-4"><div className="h-full bg-asphalt" style={{width: `${Math.min(100, metrics.revenueEtb / 50000)}%`}} /></div><p className="text-xs leading-relaxed opacity-70">Updated automatically when payment events change in Supabase.</p></div></div>
     </section>
   </>;

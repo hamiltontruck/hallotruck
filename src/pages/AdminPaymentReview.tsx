@@ -1,5 +1,5 @@
 import { AdminCompleteDelivery } from "../components/admin/AdminCompleteDelivery";
-import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   getPaymentLedgerIndicators,
@@ -169,6 +169,7 @@ export function AdminPaymentReview({ fixture }: { fixture?: AdminPaymentReviewFi
   const query = searchParams.get("q") ?? "";
   const [page, setPage] = useState(1);
   const [reasons, setReasons] = useState<Record<string, string>>({});
+  const attachmentInFlight = useRef(false);
   const [busyPayment, setBusyPayment] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [loading, setLoading] = useState(!fixture);
@@ -371,7 +372,7 @@ export function AdminPaymentReview({ fixture }: { fixture?: AdminPaymentReviewFi
 
   async function attachReceipt(event: FormEvent<HTMLFormElement>, payment: PaymentReviewRow) {
     event.preventDefault();
-    if (busyPayment) return;
+    if (busyPayment || attachmentInFlight.current) return;
     const form = event.currentTarget;
     const file = new FormData(form).get("receipt");
     const extension = file instanceof File ? ({
@@ -385,6 +386,7 @@ export function AdminPaymentReview({ fixture }: { fixture?: AdminPaymentReviewFi
       return;
     }
 
+    attachmentInFlight.current = true;
     setBusyPayment(payment.id);
     setError("");
     try {
@@ -400,15 +402,19 @@ export function AdminPaymentReview({ fixture }: { fixture?: AdminPaymentReviewFi
         p_receipt_path: path,
       });
       if (attachmentError) {
-        // The bucket policy only permits deleting unlinked objects.
-        await bucket.remove([path]);
-        throw new Error(attachmentError.message);
+        const { data: persisted, error: readError } = await supabase.from("payments")
+          .select("receipt_path").eq("id", payment.id).maybeSingle();
+        if (persisted?.receipt_path !== path) {
+          if (!readError && attachmentError.code) await bucket.remove([path]);
+          throw new Error(attachmentError.message);
+        }
       }
       form.reset();
       await load();
     } catch (attachError) {
       setError(attachError instanceof Error ? attachError.message : "Receipt could not be attached.");
     } finally {
+      attachmentInFlight.current = false;
       setBusyPayment(null);
     }
   }

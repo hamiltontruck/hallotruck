@@ -1,0 +1,33 @@
+# HALLO Admin technical audit and repair
+
+Baseline: `main` at `2fd7005a78c42a4bb2928b12baa59c3bd2a1e524`. The root web app uses Vite 8.2.2 and React 19.2.8, with Supabase JS 2.112.0 and MapLibre GL JS 4.7.1 from the lockfile. Database tests use disposable PGlite 0.5.8 fixtures. The hosted PostgreSQL version was not queried. This branch contains changes to the root Admin application and forward SQL migrations. Customer V4 and Driver V4 app sources were left untouched.
+
+## Findings and repairs
+
+| Area | Finding | Repair and verification |
+| --- | --- | --- |
+| Authentication and authorization | Admin sign-in and auth subscription issued independent profile checks. A delayed response for a previous session could reopen the Admin UI. Existing server policies and RPCs use the current Admin/CEO profile and reject suspended leadership. | Use a single auth subscription with revision checks, clear access on identity change, and retain the database role/status check. Real application route QA used an intercepted auth API. Disposable RPC tests cover anonymous and suspended denial. |
+| Fleet | Fleet assignment and status checks preceded the truck update with no explicit lock. The driver conflict check could race with a second Fleet assignment. UI drafts could drift after a server refresh, and standalone Partner records offered controls requiring a canonical truck. | Lock the canonical truck before checks and serialize Admin Fleet linking for the same driver. Guard Assigned status without a driver. Synchronize drafts to refreshed values and explain blocked controls. The disposable DB test covers link, existing assignment rejection, inactive/available transitions and active-trip locks. |
+| GPS registration | Merged [PR #550](https://github.com/hamiltontruck/hallotruck/pull/550) added the Traccar-only unique normalized identifier index, truck row locking and an audit event written in the same transaction. The forward migration masks the IMEI to its last four digits for new events. | Retained the existing RPC and index. Its disposable DB suite verifies validation, duplicate rejection, authorization, same-vehicle replay and actor-attributed masked audit. Earlier event rows were not inspected. GPS registration and telemetry arrival are separate. |
+| Partner Dispatch | A retry with a new operation key failed after an assignment had committed. A reused key could identify a different request. | Return the locked request if it is already confirmed, reject cross-request key reuse and prevent duplicate UI submits. The isolated test verifies three submissions produce one canonical order assignment and one audit event. |
+| Finance | Collection totals could omit older events and corrections because they read only the latest 500 globally. Collection search omitted customer phone and provider reference. A lost receipt RPC response could leave the UI reporting failure after the attachment committed. Cleanup depended on the uploader retaining payment row read access. | Page ledger rows for the displayed orders, search phone and provider reference, and reconcile attachment errors against the saved row before cleanup. Check linked evidence across ledger RLS inside a narrowly scoped function. The test verifies a hidden linked receipt survives storage cleanup while an unlinked upload can still be removed. Existing money-recording and provider-reference constraints stay in place. |
+| Live GPS | Map freshness used a trip telemetry timestamp with coordinates from driver presence. Offline linked vehicles without a point could disappear from map search. Fixed map dimensions crowded small screens. | Classify the marker from the coordinate timestamp, retain offline search entries, resize the map with its container and keep the trip detail non-sticky on mobile. Preserve existing tracking/plate normalization, navigation controls and gesture-aware follow. Chromium fixtures exercise movement, zoom, stale/offline transitions and search. |
+| Admin layout | The tool menu omitted Partner Dispatch. Narrow overview cards and dashboard columns could crowd their content. | Add the route and current-page state to the sidebar. Adjust tablet sidebar width, narrow dashboard grid, form labels and accessible feedback. |
+
+## QA and release state
+
+- The authenticated preview exercised the real root Admin app with intercepted Supabase responses at 320, 390, 768, 1024 and 1440 CSS pixels. It covered Dispatch, Fleet and Operations, with denied customer and suspended Admin access and allowed Admin and CEO access.
+- Focused Chromium tests use synthetic external I/O for Fleet map search and follow, GPS/IMEI registration, payment recording and receipt attachment. No live map tiles, Traccar devices or hosted auth users were used.
+- Finance Payment Collection still opens the dashboard's latest 100 orders. Full-history reporting and review remain separate. The existing payment review client loads the latest 1,000 payment rows, and unselected map scope uses the fleet preview. Global search across every historic collection order or offline vehicle outside that preview was not verified.
+- The repository-wide Chromium smoke command stopped at the first legacy dump-DOM test after Chromium timeouts and TLS errors. The Admin Playwright checks provide separate evidence.
+- No production database access, migration application, merge or deployment occurred. Before release, run the migrations and end-to-end checks against a disposable hosted Supabase project with Admin, CEO, suspended Admin, Customer and Driver accounts, exercise concurrent writes with separate connections, and verify live device telemetry. The production migration marker was not advanced.
+
+To reproduce the intercepted authenticated preview, start Vite with `VITE_SUPABASE_URL=https://hallo-audit.invalid VITE_SUPABASE_ANON_KEY=fixture-anon npm run dev -- --host 0.0.0.0 --port 3000`, then run `node scripts/admin-authenticated-preview-test.mjs`.
+
+## Documentation consulted through Context7
+
+- [Supabase RLS and authorization](https://supabase.com/docs/guides/database/postgres/row-level-security)
+- [PostgreSQL partial indexes](https://www.postgresql.org/docs/current/indexes-partial.html) and [row-level locks](https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS)
+- [MapLibre map API](https://maplibre.org/maplibre-gl-js/docs/API/classes/Map/) and [navigation controls](https://maplibre.org/maplibre-gl-js/docs/API/classes/NavigationControl/)
+
+Context7 returned current documentation when it did not have an exact index for the locked Supabase JS and MapLibre versions. The implementation was checked against the installed dependencies.

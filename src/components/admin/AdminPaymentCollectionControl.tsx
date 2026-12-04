@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { AdminOrder, Payment } from "../../services/admin.service";
 import { supabase } from "../../services/supabase.client";
@@ -19,6 +19,7 @@ type LegacyRestorationCorrection = {
 };
 
 type OrderFinancialRow = {
+  references: Array<string | null>;
   order: AdminOrder;
   summary: PaymentSummary;
   state: PaymentState;
@@ -39,33 +40,41 @@ export function AdminPaymentCollectionControl({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  async function loadLedger() {
-    const [paymentResult, restorationResult] = await Promise.all([
-      supabase
-        .from("payments")
-        .select("id,order_id,provider,provider_ref,amount_etb,event,receipt_path,raw_payload,created_at")
-        .order("created_at", { ascending: false })
-        .limit(500),
-      supabase
-        .from("financial_corrections")
-        .select("id,order_id,source_payment_id,correction_type,amount_etb,external_evidence_reference,created_at")
-        .eq("correction_type", "legacy_refund_restoration")
-        .order("created_at", { ascending: false })
-        .limit(500),
-    ]);
-
-    const loadError = paymentResult.error || restorationResult.error;
-    if (loadError) {
-      setError(loadError.message);
-      setLoading(false);
-      return;
+  const orderKey = [...new Set(orders.map(order => order.id))].sort().join(",");
+  const ledgerRequest = useRef(0);
+  const loadLedger = useCallback(async () => {
+    const request = ++ledgerRequest.current;
+    setLoading(true);
+    const ids = orderKey ? orderKey.split(",") : [];
+    const pageSize = 500;
+    const nextPayments: Payment[] = [];
+    const nextRestorations: LegacyRestorationCorrection[] = [];
+    for (let start = 0; ids.length; start += pageSize) {
+      const [paymentsPage, restorationsPage] = await Promise.all([
+        supabase.from("payments")
+          .select("id,order_id,provider,provider_ref,amount_etb,event,receipt_path,raw_payload,created_at")
+          .in("order_id", ids).order("id").range(start, start + pageSize - 1),
+        supabase.from("financial_corrections")
+          .select("id,order_id,source_payment_id,correction_type,amount_etb,external_evidence_reference,created_at")
+          .eq("correction_type", "legacy_refund_restoration").in("order_id", ids)
+          .order("id").range(start, start + pageSize - 1),
+      ]);
+      if (request !== ledgerRequest.current) return;
+      const loadError = paymentsPage.error || restorationsPage.error;
+      if (loadError) {
+        setError(loadError.message);
+        setLoading(false);
+        return;
+      }
+      nextPayments.push(...(paymentsPage.data ?? []) as Payment[]);
+      nextRestorations.push(...(restorationsPage.data ?? []) as LegacyRestorationCorrection[]);
+      if ((paymentsPage.data?.length ?? 0) < pageSize && (restorationsPage.data?.length ?? 0) < pageSize) break;
     }
-
-    setPayments((paymentResult.data ?? []) as Payment[]);
-    setRestorations((restorationResult.data ?? []) as LegacyRestorationCorrection[]);
+    setPayments(nextPayments);
+    setRestorations(nextRestorations);
     setError("");
     setLoading(false);
-  }
+  }, [orderKey]);
 
   useEffect(() => {
     void loadLedger();
@@ -76,8 +85,8 @@ export function AdminPaymentCollectionControl({
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "financial_corrections" }, () => { void loadLedger(); })
       .subscribe();
 
-    return () => { void supabase.removeChannel(channel); };
-  }, []);
+    return () => { ledgerRequest.current++; void supabase.removeChannel(channel); };
+  }, [loadLedger]);
 
   const rows = useMemo<OrderFinancialRow[]>(() => {
     return orders
@@ -89,7 +98,7 @@ export function AdminPaymentCollectionControl({
         const summary = calculatePaymentSummary(order.price_etb, orderPayments, restoredEtb);
         const state = financialState(summary);
         const deliveredAction = order.status === "delivered" && summary.balanceToPay > 0 && summary.ledgerAnomaly <= 0;
-        return { order, summary, state, deliveredAction };
+        return { order, summary, state, deliveredAction, references: orderPayments.map((payment) => payment.provider_ref) };
       })
       .sort((a, b) => {
         if ((a.state === "anomaly") !== (b.state === "anomaly")) return a.state === "anomaly" ? -1 : 1;
@@ -113,7 +122,7 @@ export function AdminPaymentCollectionControl({
 
   const query = search.trim().toLowerCase();
   const visibleRows = rows.filter((row) => {
-    if (query && ![row.order.tracking_id, row.order.customer_name].some((value) => value?.toLowerCase().includes(query))) {
+    if (query && ![row.order.tracking_id, row.order.customer_name, row.order.customer_phone, ...row.references].some((value) => value?.toLowerCase().includes(query))) {
       return false;
     }
     if (filter === "all") return true;
@@ -174,7 +183,7 @@ export function AdminPaymentCollectionControl({
             if (!query && value.trim()) setFilter("all");
             setSearch(value);
           }}
-          placeholder="Tracking number or customer name"
+          placeholder="Tracking number, customer, phone or reference"
           className="mt-2 block min-h-11 w-full min-w-0 rounded-xl border border-asphalt/20 bg-white px-3 text-base font-normal focus:border-asphalt"
         />
       </label>

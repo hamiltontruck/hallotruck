@@ -20,7 +20,7 @@ window.updateFleet();
   b.onLoad({filter:/.*/,namespace:'fixture'},({path})=>({loader:'js',contents:path==='supabase'?`
 export const supabase={async rpc(){return {data:[]}},from(){const q={select(){return q},order(){return Promise.resolve({data:[]})},not(){return Promise.resolve({data:[]})}};return q}};
 `:`
-class Map { constructor(options){this.zoom=10;this.cameras=[];this.fits=0;this.handlers={};this.container=options.container;window.fixtureMap=this}addControl(){}on(name,fn){(this.handlers[name]??=[]).push(fn);return this}emit(name,event){for(const fn of this.handlers[name]??[])fn(event)}getZoom(){return this.zoom}easeTo(camera){this.cameras.push(camera);this.zoom=camera.zoom;this.emit('movestart',{});}fitBounds(){this.fits++;this.zoom=12}stop(){this.stopped=true}remove(){} }
+class Map { constructor(options){this.zoom=10;this.cameras=[];this.fits=0;this.handlers={};this.container=options.container;window.fixtureMap=this}addControl(){}resize(){}on(name,fn){(this.handlers[name]??=[]).push(fn);return this}emit(name,event){for(const fn of this.handlers[name]??[])fn(event)}getZoom(){return this.zoom}easeTo(camera){this.cameras.push(camera);this.zoom=camera.zoom;this.emit('movestart',{});}fitBounds(){this.fits++;this.zoom=12}stop(){this.stopped=true}remove(){} }
 class Marker {constructor({element}){this.element=element}setLngLat(coords){this.coords=coords;return this}getLngLat(){return {lng:this.coords[0],lat:this.coords[1]}}setPopup(popup){this.popup=popup;return this}getPopup(){return this.popup}getElement(){return this.element}addTo(map){map.container.appendChild(this.element);return this}remove(){this.element.remove()}}
 class Popup {setDOMContent(content){this.content=content;return this}}
 class LngLatBounds {extend(){return this}}

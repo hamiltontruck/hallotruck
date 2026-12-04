@@ -38,6 +38,7 @@ export function AdminLiveTripsPanel({ orders, trucks, drivers, selectionOnly = f
   const [storedTelemetry, setTelemetry] = useState<LiveTelemetry & { orderId: string }>({ orderId: "", recordedAt: null, speedKmh: null, heading: null, freshness: "OFFLINE" });
   useEffect(() => { if (!activeOrders.length) { setSelectedId(""); return; } if (!activeOrders.some((order) => order.id === selectedId)) setSelectedId(activeOrders[0].id); }, [activeOrders, selectedId]);
   const selected = activeOrders.find((order) => order.id === selectedId) ?? activeOrders[0] ?? null;
+  const selectedOrderId = selected?.id;
   const phoneTelemetry: LiveTelemetry = storedTelemetry.orderId === selected?.id ? storedTelemetry : { recordedAt: null, speedKmh: null, heading: null, freshness: "OFFLINE" };
   const hardware = useAdminHardwareGps([...(selected?.truck_id ? [selected.truck_id] : []), ...activeOrders.flatMap(order => order.truck_id ? [order.truck_id] : []), ...trucks.filter(truck => (!selectionOnly || !selected) && truck.gps_provider === "traccar").map(truck => truck.id)]);
   const selectedHardware = hardware.positions.find(position => position.truck_id === selected?.truck_id);
@@ -49,22 +50,22 @@ export function AdminLiveTripsPanel({ orders, trucks, drivers, selectionOnly = f
   useEffect(() => {
     let cancelled = false;
     async function loadOperationalData() {
-      if (!selected) { setTotalDistanceKm(null); setTelemetry({ orderId: "", recordedAt: null, speedKmh: null, heading: null, freshness: "OFFLINE" }); return; }
+      if (!selectedOrderId) { setTotalDistanceKm(null); setTelemetry({ orderId: "", recordedAt: null, speedKmh: null, heading: null, freshness: "OFFLINE" }); return; }
       const [distanceResult, tripResult] = await Promise.all([
-        supabase.from("orders").select("distance_km").eq("id", selected.id).single(),
-        supabase.rpc("customer_get_live_trip", { p_order_id: selected.id }),
+        supabase.from("orders").select("distance_km").eq("id", selectedOrderId).single(),
+        supabase.rpc("customer_get_live_trip", { p_order_id: selectedOrderId }),
       ]);
       if (cancelled) return;
       const distance = Number(distanceResult.data?.distance_km ?? 0);
       setTotalDistanceKm(!distanceResult.error && distance > 0 ? distance : null);
       const row = (tripResult.data?.[0] ?? null) as { recorded_at?: string | null; speed_kmh?: number | null; heading?: number | null } | null;
       const recordedAt = tripResult.error ? null : row?.recorded_at ?? null;
-      setTelemetry({ orderId: selected.id, recordedAt, speedKmh: row?.speed_kmh == null ? null : Number(row.speed_kmh), heading: row?.heading == null ? null : Number(row.heading), freshness: classifyTrackingFreshness(recordedAt) });
+      setTelemetry({ orderId: selectedOrderId, recordedAt, speedKmh: row?.speed_kmh == null ? null : Number(row.speed_kmh), heading: row?.heading == null ? null : Number(row.heading), freshness: classifyTrackingFreshness(recordedAt) });
     }
     void loadOperationalData();
     const interval = window.setInterval(() => void loadOperationalData(), 8000);
     return () => { cancelled = true; window.clearInterval(interval); };
-  }, [selected]);
+  }, [selectedOrderId]);
 
   const selectedTruck = selected?.truck_id ? trucks.find((truck) => truck.id === selected.truck_id) : undefined;
   const selectedDriver = selected?.driver_id ? drivers.find((driver) => driver.id === selected.driver_id) : undefined;

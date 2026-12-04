@@ -1,6 +1,6 @@
 import { AdminVehicleHistory } from "../components/admin/AdminVehicleHistory";
 import { fleetOrigin, type FleetOrigin } from "../domain/admin-fleet-ownership";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { filterFleetVehicles } from "../domain/fleet-management";
 import {
   assignFleetDriver,
@@ -51,6 +51,7 @@ export function AdminFleetMaintenance({ fixture, executeAction = (action) => act
   const [modal, setModal] = useState<"vehicle" | "branch" | "maintenance" | "profile" | "gps" | null>(null);
   const [selected, setSelected] = useState<FleetVehicle | null>(null);
   const [loading, setLoading] = useState(true);
+  const mutationInFlight = useRef(false);
   const [activeAction, setActiveAction] = useState<null | { key: string; message: string }>(null);
   const saving = activeAction !== null;
   const busyMessage = activeAction?.message ?? "";
@@ -82,11 +83,12 @@ export function AdminFleetMaintenance({ fixture, executeAction = (action) => act
   const visible = useMemo(() => filterFleetVehicles(data.vehicles, { query, status, health, branchId: branch, origin }), [branch, data.vehicles, health, query, status, origin]);
 
   async function run(actionKey: string, message: string, action: () => Promise<unknown>, success: string) {
-    if (activeAction) return;
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
     setActiveAction({ key: actionKey, message }); setError(""); setNotice("");
     try { await executeAction(action); setNotice(success); setModal(null); setSelected(null); await load(); }
     catch (actionError) { setError(actionError instanceof Error ? actionError.message : "Fleet action could not be completed."); }
-    finally { setActiveAction(null); }
+    finally { mutationInFlight.current = false; setActiveAction(null); }
   }
 
   function openProfile(vehicle: FleetVehicle) { setSelected(vehicle); setModal("profile"); }
@@ -189,19 +191,25 @@ function VehicleCard({ vehicle, drivers, activeAction, busyMessage, records, onP
   const [nextStatus, setNextStatus] = useState<TruckOperationalStatus>(vehicle.status);
   const [driver, setDriver] = useState(vehicle.assigned_driver_id ?? "");
   const [reason, setReason] = useState("");
+  useEffect(() => { setNextStatus(vehicle.status); }, [vehicle.status]);
+  useEffect(() => { setDriver(vehicle.assigned_driver_id ?? ""); }, [vehicle.assigned_driver_id]);
   const latest = records[0];
   const reasonReady = reason.trim().length >= 3;
   const activeTripLocked = Boolean(vehicle.active_trip_id);
+  const standalonePartner = vehicle.has_truck_record === false && Boolean(vehicle.partner_vehicle_id);
   const sharedDisabledReason = saving
     ? busyMessage
+    : standalonePartner
+      ? "Link the Partner fleet record to a registered truck before changing its status or driver."
     : activeTripLocked
       ? "Active trip locks status and driver changes until the trip closes."
       : !reasonReady
         ? "Enter an audit reason with at least 3 characters to unlock fleet changes."
         : "";
   const currentDriver = vehicle.assigned_driver_id ?? "";
-  const statusDisabledReason = sharedDisabledReason || (nextStatus === vehicle.status ? `Status is already ${label(vehicle.status)}.` : "");
-  const driverDisabledReason = sharedDisabledReason || (driver === currentDriver ? "Driver assignment is unchanged." : "");
+  const statusDisabledReason = sharedDisabledReason || (nextStatus === vehicle.status ? `Status is already ${label(vehicle.status)}.` : nextStatus === "assigned" && !currentDriver ? "Assign a driver first." : nextStatus === "on_trip" ? "Start a trip to set On Trip status." : "");
+  const driverChangeBlocked = ["maintenance", "suspended", "inactive"].includes(vehicle.status);
+  const driverDisabledReason = sharedDisabledReason || (driverChangeBlocked ? "Set this vehicle to Available before changing its driver." : driver === currentDriver ? "Driver assignment is unchanged." : "");
   const guidanceId = `fleet-action-guidance-${vehicle.vehicle_id}`;
   return <article className={`min-w-0 rounded-2xl border p-4 sm:p-5 ${vehicle.health_status === "critical" ? "border-route/35 bg-route/5" : vehicle.health_status === "attention" ? "border-amber/45 bg-amber/5" : "border-asphalt/10 bg-bone/35"}`} data-testid="fleet-vehicle-card">
     <div className="flex min-w-0 items-start justify-between gap-3"><div className="min-w-0"><p className="break-all font-mono text-sm font-bold">{vehicle.plate_number}</p><p className="mt-1 break-words text-xs text-steel">{vehicle.vehicle_type} · {vehicle.capacity_tons ?? "—"} ton</p></div><div className="flex shrink-0 flex-col items-end gap-2"><Pill value={vehicle.status} /><Pill value={vehicle.health_status} /></div></div>
@@ -214,7 +222,7 @@ function VehicleCard({ vehicle, drivers, activeAction, busyMessage, records, onP
     {vehicle.gps_external_id && <p className="mt-1 break-all font-mono text-xs text-steel">Device identifier: {vehicle.gps_external_id}</p>}
     {!vehicle.gps_provider && !vehicle.gps_external_id && (vehicle.has_truck_record ?? !vehicle.partner_vehicle_id) && <button type="button" onClick={onGps} disabled={saving} className="mt-3 min-h-11 border border-asphalt px-3 text-xs font-semibold disabled:opacity-40" aria-label={`Link GPS for ${vehicle.plate_number}`}>Link GPS</button>}
     <div className="mt-4 grid grid-cols-2 gap-2"><button onClick={onProfile} disabled={saving} aria-describedby={saving ? "admin-fleet-action-guidance" : undefined} title={saving ? busyMessage : "Edit compliance profile"} className="min-h-11 border border-asphalt px-3 text-xs font-semibold disabled:opacity-40">Edit profile</button><button onClick={onMaintenance} disabled={saving} aria-describedby={saving ? "admin-fleet-action-guidance" : undefined} title={saving ? busyMessage : "Add maintenance record"} className="min-h-11 bg-asphalt px-3 text-xs font-semibold text-white disabled:opacity-40">Maintenance</button></div>
-    <div className="mt-4 border-t border-asphalt/10 pt-4"><label className="text-[10px] font-semibold uppercase tracking-wide text-steel">Reason<input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} disabled={saving} title={saving ? busyMessage : "Required audit reason"} aria-describedby={guidanceId} className="mt-2 min-h-11 w-full rounded-xl border border-asphalt/15 bg-white px-3 text-xs normal-case tracking-normal" placeholder="Required for audited changes" /></label><p id={guidanceId} className={`mt-2 text-[11px] leading-5 ${sharedDisabledReason ? "text-route" : "text-steel"}`}>{sharedDisabledReason || "Reason ready. Choose a changed status or driver assignment before applying."}</p><div className="mt-2 grid gap-2 sm:grid-cols-2"><select value={nextStatus} onChange={(event) => setNextStatus(event.target.value as TruckOperationalStatus)} disabled={saving} title={saving ? busyMessage : "Choose operational status"} aria-describedby={guidanceId} className="min-h-11 min-w-0 rounded-xl border border-asphalt/15 bg-white px-2 text-xs">{statuses.map((item) => <option key={item} value={item}>{label(item)}</option>)}</select><button disabled={Boolean(statusDisabledReason)} title={statusDisabledReason || "Apply audited status change"} aria-describedby={guidanceId} onClick={() => void onStatus(nextStatus, reason)} className="min-h-11 bg-emerald-700 px-3 text-xs font-semibold text-white disabled:opacity-35">{activeAction?.key === `status:${vehicle.vehicle_id}` ? "Updating status…" : "Apply status"}</button><select value={driver} onChange={(event) => setDriver(event.target.value)} disabled={saving} title={saving ? busyMessage : "Choose assigned driver"} aria-describedby={guidanceId} className="min-h-11 min-w-0 rounded-xl border border-asphalt/15 bg-white px-2 text-xs"><option value="">No driver</option>{drivers.map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select><button disabled={Boolean(driverDisabledReason)} title={driverDisabledReason || "Apply audited driver assignment"} aria-describedby={guidanceId} onClick={() => void onAssign(driver || null, reason)} className="min-h-11 border border-emerald-700 px-3 text-xs font-semibold text-emerald-800 disabled:opacity-35">{activeAction?.key === `driver:${vehicle.vehicle_id}` ? "Updating driver…" : "Apply driver"}</button></div></div>
+    <div className="mt-4 border-t border-asphalt/10 pt-4"><label className="text-[10px] font-semibold uppercase tracking-wide text-steel">Reason<input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} disabled={saving} title={saving ? busyMessage : "Required audit reason"} aria-describedby={guidanceId} className="mt-2 min-h-11 w-full rounded-xl border border-asphalt/15 bg-white px-3 text-xs normal-case tracking-normal" placeholder="Required for audited changes" /></label><p id={guidanceId} className={`mt-2 text-[11px] leading-5 ${sharedDisabledReason ? "text-route" : "text-steel"}`}>{sharedDisabledReason || "Reason ready. Choose a changed status or driver assignment before applying."}</p><div className="mt-2 grid gap-2 sm:grid-cols-2"><select aria-label="Operational status" value={nextStatus} onChange={(event) => setNextStatus(event.target.value as TruckOperationalStatus)} disabled={saving} title={saving ? busyMessage : "Choose operational status"} aria-describedby={guidanceId} className="min-h-11 min-w-0 rounded-xl border border-asphalt/15 bg-white px-2 text-xs">{statuses.map((item) => <option key={item} value={item}>{label(item)}</option>)}</select><button disabled={Boolean(statusDisabledReason)} title={statusDisabledReason || "Apply audited status change"} aria-describedby={guidanceId} onClick={() => void onStatus(nextStatus, reason)} className="min-h-11 bg-emerald-700 px-3 text-xs font-semibold text-white disabled:opacity-35">{activeAction?.key === `status:${vehicle.vehicle_id}` ? "Updating status…" : "Apply status"}</button><select aria-label="Assigned driver" value={driver} onChange={(event) => setDriver(event.target.value)} disabled={saving} title={saving ? busyMessage : "Choose assigned driver"} aria-describedby={guidanceId} className="min-h-11 min-w-0 rounded-xl border border-asphalt/15 bg-white px-2 text-xs"><option value="">No driver</option>{drivers.map((item) => <option key={item.id} value={item.id}>{item.full_name || item.phone || "Approved driver"}</option>)}</select><button disabled={Boolean(driverDisabledReason)} title={driverDisabledReason || "Apply audited driver assignment"} aria-describedby={guidanceId} onClick={() => void onAssign(driver || null, reason)} className="min-h-11 border border-emerald-700 px-3 text-xs font-semibold text-emerald-800 disabled:opacity-35">{activeAction?.key === `driver:${vehicle.vehicle_id}` ? "Updating driver…" : "Apply driver"}</button></div></div>
     {latest && <p className="mt-3 text-[11px] text-steel">Latest record: {label(latest.maintenance_type)} · {date(latest.service_date)} · {money(latest.cost_etb)}</p>}
   </article>;
 }
