@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import './HALLOWebV2PremiumLogisticsLanding.css';
 type Lang = 'EN' | 'OR' | 'AM';
 type Role = 'Shippers' | 'Drivers' | 'Partners';
@@ -27,6 +27,17 @@ const words = {
     cta: 'አገልግሎቶችን ይመልከቱ',
     secondary: 'እንዴት እንደሚሰራ'
   }
+};
+const portals = {
+  Shippers: 'https://hamiltontruck.github.io/hallotruck/customer-mobile/',
+  Drivers: 'https://hamiltontruck.github.io/hallotruck/driver-mobile/',
+  Partners: 'https://hamiltontruck.github.io/hallotruck/#/partner/login',
+  Tracking: 'https://hamiltontruck.github.io/hallotruck/#/customer/track',
+};
+const portalText = {
+  EN: { title: 'Open your HALLO app', Shippers: 'Customer app', Drivers: 'Driver app', Partners: 'Partner portal', Tracking: 'Track a shipment', signIn: 'Sign in', menu: 'Menu' },
+  OR: { title: 'App HALLO kee bani', Shippers: 'App maamilaa', Drivers: 'App konkolaachisaa', Partners: 'Poortaalii michootaa', Tracking: 'Fe’umsa hordofi', signIn: 'Seeni', menu: 'Menu' },
+  AM: { title: 'የHALLO መተግበሪያዎን ይክፈቱ', Shippers: 'የደንበኛ መተግበሪያ', Drivers: 'የአሽከርካሪ መተግበሪያ', Partners: 'የአጋር መግቢያ', Tracking: 'ጭነት ይከታተሉ', signIn: 'ይግቡ', menu: 'ማውጫ' },
 };
 const roles: Record<Role, {
   label: string;
@@ -79,6 +90,8 @@ export const HALLOWebV2PremiumLogisticsLanding = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [role, setRole] = useState<Role>('Shippers');
   const t = words[lang];
+  const access = portalText[lang];
+  useEffect(() => { document.documentElement.lang = lang.toLowerCase(); }, [lang]);
   const scroll = (id: string) => {
     document.getElementById(id)?.scrollIntoView({
       behavior: 'smooth'
@@ -86,13 +99,13 @@ export const HALLOWebV2PremiumLogisticsLanding = () => {
     setMenuOpen(false);
   };
   return <div className="hallo-v2">
-   <div className="hallo-topline"><div className="hallo-wrap"><span><span className="hallo-pulse" /> A connected freight experience for Ethiopia</span><span className="hallo-top-right">DESIGN CONCEPT <span className="hallo-sep">/</span> WEB V2</span></div></div>
+   <div className="hallo-topline"><div className="hallo-wrap"><span><span className="hallo-pulse" /> A connected freight experience for Ethiopia</span></div></div>
    <header className="hallo-header"><div className="hallo-wrap hallo-header-inner">
     <button className="hallo-brand" onClick={() => scroll('top')} aria-label="HALLO home"><span className="hallo-mark"><span>H</span><i /></span><span className="hallo-brand-name"><b>HALLO<span>TRUCK</span></b><small>SMART LOGISTICS</small></span></button>
     <nav className={'hallo-nav ' + (menuOpen ? 'hallo-nav-open' : '')} aria-label="Main navigation">
-     <button onClick={() => scroll('services')}>Solutions</button><button onClick={() => scroll('how')}>How it works</button><button onClick={() => scroll('network')}>Our network</button><button onClick={() => scroll('contact')}>Contact</button>
+     <button onClick={() => scroll('services')}>Solutions</button><button onClick={() => scroll('how')}>How it works</button><button onClick={() => scroll('network')}>Our network</button><button onClick={() => scroll('contact')}>{access.signIn}</button>
     </nav>
-    <div className="hallo-actions"><label className="hallo-language"><Icon name="globe" size={17} /><select value={lang} onChange={e => setLang(e.target.value as Lang)} aria-label="Language"><option value="EN">EN</option><option value="OR">OR</option><option value="AM">አማ</option></select></label><button className="hallo-header-cta" onClick={() => scroll('services')}>Get started <Icon name="arrow" size={17} /></button><button className="hallo-menu" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Icon name={menuOpen ? 'close' : 'menu'} size={23} /></button></div>
+    <div className="hallo-actions"><label className="hallo-language"><Icon name="globe" size={17} /><select value={lang} onChange={e => setLang(e.target.value as Lang)} aria-label="Language"><option value="EN">EN</option><option value="OR">OR</option><option value="AM">አማ</option></select></label><button className="hallo-header-cta" onClick={() => scroll('services')}>Get started <Icon name="arrow" size={17} /></button><button className="hallo-menu" aria-label={access.menu} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Icon name={menuOpen ? 'close' : 'menu'} size={23} /></button></div>
    </div></header>
    <main id="top">
     <section className="hallo-hero"><div className="hallo-wrap hallo-hero-grid">
@@ -105,7 +118,7 @@ export const HALLOWebV2PremiumLogisticsLanding = () => {
        <div className="hallo-visual-foot"><span>01 / PLAN</span><span>02 / DISPATCH</span><span>03 / TRACK</span></div>
      </div>
     </div><div className="hallo-wrap hallo-hero-bottom"><span>ONE PLATFORM. MULTIPLE POSSIBILITIES.</span><span className="hallo-scroll-indicator">EXPLORE BELOW <span>↓</span></span></div></section>
-    <section className="hallo-features" id="services"><div className="hallo-wrap"><div className="hallo-section-heading"><div><div className="hallo-kicker">THE HALLO ECOSYSTEM</div><h2>Made for every move.<br /><span>Built for every role.</span></h2></div><p>One connected experience designed for the people who keep freight moving.</p></div><div className="hallo-role-tabs" role="tablist" aria-label="Choose logistics role">{(Object.keys(roles) as Role[]).map((r, i) => <button key={r} role="tab" aria-selected={role === r} className={role === r ? 'selected' : ''} onClick={() => setRole(r)}><span>0{i + 1}</span>{r}<Icon name="arrow" size={18} /></button>)}</div><div className="hallo-role-panel" role="tabpanel"><div className="hallo-role-art"><div className="hallo-role-art-ring" /><span className="hallo-role-art-index">{roles[role].number}</span><span className="hallo-role-art-symbol"><Icon name={role === 'Shippers' ? 'truck' : role === 'Drivers' ? 'pin' : 'chart'} size={65} /></span><div className="hallo-role-art-caption">HALLO / {role.toUpperCase()}</div></div><div className="hallo-role-detail"><span className="hallo-kicker">TAILORED EXPERIENCE — {role.toUpperCase()}</span><h3>{roles[role].label}</h3><p>{roles[role].desc}</p><ul>{roles[role].points.map(x => <li key={x}><span><Icon name="check" size={15} /></span>{x}</li>)}</ul><button className="hallo-link" onClick={() => scroll('contact')}>Discover the possibilities <Icon name="arrow" size={19} /></button></div></div></div></section>
+    <section className="hallo-features" id="services"><div className="hallo-wrap"><div className="hallo-section-heading"><div><div className="hallo-kicker">THE HALLO ECOSYSTEM</div><h2>Made for every move.<br /><span>Built for every role.</span></h2></div><p>One connected experience designed for the people who keep freight moving.</p></div><div className="hallo-role-tabs" role="tablist" aria-label="Choose logistics role">{(Object.keys(roles) as Role[]).map((r, i) => <button key={r} role="tab" aria-selected={role === r} className={role === r ? 'selected' : ''} onClick={() => setRole(r)}><span>0{i + 1}</span>{r}<Icon name="arrow" size={18} /></button>)}</div><div className="hallo-role-panel" role="tabpanel"><div className="hallo-role-art"><div className="hallo-role-art-ring" /><span className="hallo-role-art-index">{roles[role].number}</span><span className="hallo-role-art-symbol"><Icon name={role === 'Shippers' ? 'truck' : role === 'Drivers' ? 'pin' : 'chart'} size={65} /></span><div className="hallo-role-art-caption">HALLO / {role.toUpperCase()}</div></div><div className="hallo-role-detail"><span className="hallo-kicker">TAILORED EXPERIENCE — {role.toUpperCase()}</span><h3>{roles[role].label}</h3><p>{roles[role].desc}</p><ul>{roles[role].points.map(x => <li key={x}><span><Icon name="check" size={15} /></span>{x}</li>)}</ul><a className="hallo-link" href={portals[role]}>{access[role]} <Icon name="arrow" size={19} /></a></div></div></div></section>
     <section className="hallo-process" id="how"><div className="hallo-wrap"><div className="hallo-kicker">HOW IT COMES TOGETHER</div><div className="hallo-process-head"><h2>From first mile<br />to final delivery.</h2><p>A clear operational journey, designed to reduce complexity at every step.</p></div><div className="hallo-steps">{[{
               n: '01',
               t: 'Plan your shipment',
@@ -128,7 +141,9 @@ export const HALLOWebV2PremiumLogisticsLanding = () => {
               icon: 'shield'
             }].map(s => <div className="hallo-step" key={s.n}><span className="hallo-step-num">{s.n}</span><div className="hallo-step-icon"><Icon name={s.icon} size={30} /></div><h3>{s.t}</h3><p>{s.d}</p></div>)}</div></div></section>
     <section className="hallo-network" id="network"><div className="hallo-wrap hallo-network-inner"><div><span className="hallo-kicker">A BETTER CONNECTED NETWORK</span><h2>Technology with<br /><em>the road in mind.</em></h2><p>Purpose-built workflows for freight bookings, driver operations, fleet coordination and delivery visibility.</p><button className="hallo-primary hallo-primary-light" onClick={() => scroll('contact')}>Explore HALLO <Icon name="arrow" size={19} /></button></div><div className="hallo-network-cards"><div><Icon name="route" size={27} /><b>Smart planning</b><span>Route and cargo workflows</span></div><div><Icon name="shield" size={27} /><b>Trusted operations</b><span>Role-based access and review</span></div><div><Icon name="pin" size={27} /><b>Live visibility</b><span>GPS-backed tracking workflows</span></div><div><Icon name="chart" size={27} /><b>Clear oversight</b><span>Operational and finance views</span></div></div></div></section>
-    <section className="hallo-contact" id="contact"><div className="hallo-wrap hallo-contact-inner"><div><span className="hallo-kicker">LET'S MOVE FORWARD</span><h2>Ready for a smarter<br />way to move?</h2><p>Discover a logistics experience built around your business.</p></div><button className="hallo-primary" onClick={() => scroll('top')}>Back to top <Icon name="arrow" size={19} /></button></div></section>
-   </main><footer className="hallo-footer"><div className="hallo-wrap hallo-footer-inner"><div className="hallo-footer-brand">HALLO<span>TRUCK</span><small>SMART LOGISTICS</small></div><span>© HALLO Smart Logistics · Web V2 design concept</span><span>EN · OR · AM</span></div></footer>
+    <section className="hallo-contact" id="contact"><div className="hallo-wrap hallo-contact-inner"><div><span className="hallo-kicker">LET'S MOVE FORWARD</span><h2>{access.title}</h2></div><div className="hallo-portal-links">{(Object.keys(portals) as (keyof typeof portals)[]).map(key =>
+      <a key={key} href={portals[key]} className={key === 'Shippers' ? 'hallo-primary' : 'hallo-ghost'}>{access[key]}<Icon name="arrow" size={19} /></a>
+    )}</div></div></section>
+   </main><footer className="hallo-footer"><div className="hallo-wrap hallo-footer-inner"><div className="hallo-footer-brand">HALLO<span>TRUCK</span><small>SMART LOGISTICS</small></div><span>© HALLO Smart Logistics</span><span>EN · OR · AM</span></div></footer>
  </div>;
 };
