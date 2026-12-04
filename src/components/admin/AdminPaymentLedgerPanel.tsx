@@ -1,3 +1,4 @@
+import { AdminCompleteDelivery } from "./AdminCompleteDelivery";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PaymentCorrectionForm } from "./PaymentCorrectionForm";
 import { openDeliveryProof, openPaymentReceipt, type AdminOrder, type DeliveryProof, type Payment } from "../../services/admin.service";
@@ -142,6 +143,7 @@ function LedgerRow({ item, onManage, onRefresh }: { item: AdminPaymentLedgerItem
         {canCorrect && <button type="button" disabled={saving} onClick={() => setCorrecting((value) => !value)} className="min-h-11 bg-route px-3 py-2 text-xs font-semibold text-white disabled:opacity-35">{correcting ? "Cancel correction" : "Correct / refund"}</button>}
       </div>
     </div>
+    {order && <AdminCompleteDelivery orderId={order.id} status={order.status ?? ""} disabled={saving} onBusyChange={setSaving} onCompleted={onRefresh} />}
     {showEvidence && <div className="mt-4 border border-asphalt/10 bg-[#f5f3ed] p-4">
       <p className="font-mono text-[10px] uppercase tracking-wide text-steel">Order-specific evidence</p>
       {detailsLoading && <p role="status" className="mt-3 text-xs text-steel">Loading this order's payment history and delivery proof…</p>}
@@ -207,10 +209,12 @@ export function AdminPaymentLedgerPanel({
 
   useEffect(() => { void load(); }, [load]);
 
+  const currentLoad = useRef(load), currentParentReload = useRef(onParentReload);
+  currentLoad.current = load; currentParentReload.current = onParentReload;
   const refresh = useCallback(async () => {
-    await load();
-    await onParentReload();
-  }, [load, onParentReload]);
+    await currentLoad.current();
+    await currentParentReload.current();
+  }, []);
 
   return <>
     <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4"><SummaryCard label="Released customer funds" value={data.summary.releasedNet}/><SummaryCard label="Held in escrow" value={data.summary.heldEscrow}/><SummaryCard label="Needs verification" value={data.summary.initiated}/><SummaryCard label="Payment records" value={data.summary.paymentCount} money={false}/></div>

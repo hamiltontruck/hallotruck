@@ -1,3 +1,4 @@
+import { AdminCompleteDelivery } from "./AdminCompleteDelivery";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { CustomerLiveTripMap } from "../tracking/CustomerLiveTripMap";
 import {
@@ -20,6 +21,7 @@ interface Props {
   trucks: Truck[];
   drivers: Driver[];
   onClose: () => void;
+  onDelivered?: () => void | Promise<void>;
   view?: "all" | "operations" | "payments";
 }
 
@@ -37,7 +39,7 @@ function dateTime(value?: string | null) {
   return value ? new Date(value).toLocaleString() : "—";
 }
 
-export function AdminOperationsControl({ order, allOrders, trucks, drivers, onClose, view = "all" }: Props) {
+export function AdminOperationsControl({ order, allOrders, trucks, drivers, onClose, onDelivered, view = "all" }: Props) {
   const showOperations = view !== "payments";
   const showPayments = view !== "operations";
   const [payments, setPayments] = useState<PaymentWithReceipt[]>([]);
@@ -189,6 +191,7 @@ export function AdminOperationsControl({ order, allOrders, trucks, drivers, onCl
             <div className="py-16 text-center font-mono text-sm text-steel">Loading operation…</div>
           ) : (
             <div className="space-y-5">
+              {showPayments && <AdminCompleteDelivery orderId={order.id} status={order.status} disabled={saving} onBusyChange={setSaving} onCompleted={async () => { if (onDelivered) await onDelivered(); }} onCloseAfterCompletion={onClose} />}
               <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <Metric label="Trip status" value={label(order.status)} />
                 {showPayments && <Metric label="Payment" value={label(order.payment_status)} />}

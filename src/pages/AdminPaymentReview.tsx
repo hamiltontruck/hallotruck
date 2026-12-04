@@ -1,3 +1,4 @@
+import { AdminCompleteDelivery } from "../components/admin/AdminCompleteDelivery";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -563,6 +564,7 @@ export function AdminPaymentReview({ fixture }: { fixture?: AdminPaymentReviewFi
               <div className="grid gap-3 text-xs sm:grid-cols-3"><Info label="Transaction ID" value={payment.provider_ref ?? (cashCollection ? "Cash · no bank reference" : "Not supplied")} mono /><Info label="Order status" value={order?.status?.replace(/_/g, " ") ?? "—"} /><Info label="Reviewed" value={payment.reviewed_at ? new Date(payment.reviewed_at).toLocaleString() : "Not reviewed"} /></div>
               {payment.raw_payload?.note && <p className="mt-4 border-l-4 border-amber bg-white p-3 text-xs [overflow-wrap:anywhere]"><strong>Driver note:</strong> {payment.raw_payload.note}</p>}
               {payment.event === "failed" && <p className="mt-4 border-l-4 border-route bg-route/5 p-3 text-xs [overflow-wrap:anywhere]"><strong>Rejection reason:</strong> {payment.rejection_reason ?? "No reason recorded"}</p>}
+              {order && <AdminCompleteDelivery orderId={payment.order_id} status={order.status} disabled={Boolean(busyPayment)} onBusyChange={busy => setBusyPayment(current => busy ? payment.id : current === payment.id ? null : current)} onCompleted={load} />}
               <AuditHistory entries={auditEntries} />
               <ConfirmationHistory entries={confirmationEntries} />
               <CorrectionHistory entries={correctionEntries} />
