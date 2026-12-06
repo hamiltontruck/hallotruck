@@ -13,3 +13,9 @@ No live order is rescheduled, paid or assigned as part of implementation/testing
 ## Verification
 
 PGlite tests exercise authorization including suspended/non-leadership users, past dates, assigned/completed status, stale updates, committed retries, audit RLS/immutability, and unchanged money/assignment. Browser tests run the real component/service with external I/O mocked, cover error/input retention and refresh, and check built CSS at 320/390/430/768px. Actual Orders integration tests cover save then assign when payment permits, and save while assignment remains blocked for unpaid Bank/Telebirr. Existing delivery entrypoints and full business regression are also run.
+
+## Permission correction
+
+Production kept `order_payment_ready_for_dispatch` revoked from direct authenticated calls. The first UI incorrectly called that internal helper, so its mocked browser tests missed the actual grant boundary. The correction adds `admin_order_dispatch_ready`, guarded by the existing authoritative active-leadership check, and leaves the internal helper inaccessible. The regression now executes as the authenticated database role with the internal helper revoked, verifies Admin success/non-leadership denial, and has browser I/O explicitly deny the old call.
+
+HT-2026-7FE1EF is a different, cash order with a null service date. Legacy available loads can show it; V4 deliberately requires a service date. Manage Order now explains this and its existing audited reschedule action accepts a previously null date. No service date or assignment is invented for either live order.

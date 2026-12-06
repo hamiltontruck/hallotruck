@@ -3,7 +3,7 @@ export type ScheduleHistory = { id:string; old_service_date:string|null;new_serv
 export async function loadOrderSchedule(orderId:string) {
  const [order,ready,history]=await Promise.all([
   supabase.from('orders').select('service_date,selected_payment_method,status,driver_id,truck_id').eq('id',orderId).single(),
-  supabase.rpc('order_payment_ready_for_dispatch',{p_order_id:orderId}),
+  supabase.rpc('admin_order_dispatch_ready',{p_order_id:orderId}),
   supabase.from('admin_order_schedule_history').select('id,old_service_date,new_service_date,reason,created_at').eq('order_id',orderId).order('created_at',{ascending:false}).limit(20),
  ]);
  if(order.error||ready.error||history.error)throw new Error(order.error?.message||ready.error?.message||history.error?.message||'Could not load schedule and dispatch eligibility.');
