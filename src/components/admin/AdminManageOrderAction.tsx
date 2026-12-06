@@ -1,8 +1,9 @@
 import type { ButtonHTMLAttributes } from "react";
 
-export type ManageOrderAction = "transit" | "cancel" | "delete" | "assign" | "delivery";
+export type ManageOrderAction = "transit" | "cancel" | "delete" | "assign" | "delivery" | "schedule";
 
 const actionMessages: Record<ManageOrderAction, string> = {
+  schedule: "Saving service date. Other order actions are temporarily locked until this update finishes.",
   transit: "Starting transit. Other order actions are temporarily locked until this update finishes.",
   cancel: "Cancelling this order. Other order actions are temporarily locked until this update finishes.",
   delete: "Deleting this order. Other order actions are temporarily locked until this update finishes.",
