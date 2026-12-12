@@ -17,6 +17,7 @@ import "./customer-v4-cancel.css";
 import "./customer-final-ui.css";
 import "./auth/customer-entry.css";
 import "./customer-android-responsive.css";
+import "./customer-information.css";
 
 function syncAndroidViewport() {
   const viewport = window.visualViewport;
