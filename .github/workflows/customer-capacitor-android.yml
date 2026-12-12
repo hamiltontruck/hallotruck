@@ -37,6 +37,8 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Validate production runtime configuration
         run: |
           test -n "$VITE_SUPABASE_URL" || { echo '::error::Missing VITE_SUPABASE_URL'; exit 1; }
