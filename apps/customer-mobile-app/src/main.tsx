@@ -1,3 +1,6 @@
+import { initializeCustomerNative } from './native/customer-native';
+import { customerSupabase } from './auth/customer-supabase';
+import { nativeAuthRelayTarget } from './native/auth-callback';
 import { CustomerInformationPage, publicInformationDocument } from "./CustomerInformation";
 import { StrictMode } from "react";
 import * as Sentry from "@sentry/react";
@@ -25,6 +28,9 @@ function syncAndroidViewport() {
   document.documentElement.style.setProperty("--customer-app-height", `${height}px`);
 }
 
+const nativeRelay = nativeAuthRelayTarget(new URL(window.location.href));
+if (nativeRelay) window.location.replace(nativeRelay);
+void initializeCustomerNative(customerSupabase);
 initializeCustomerSentry();
 initializeAnalytics();
 syncAndroidViewport();
@@ -38,7 +44,7 @@ const informationDocument=publicInformationDocument(window.location.search);
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Sentry.ErrorBoundary fallback={<main role="alert">Customer V4 is temporarily unavailable. Please reload the page.</main>}>
-      {informationDocument ? <CustomerInformationPage documentId={informationDocument}/> : <CustomerAuthBoundary>
+      {nativeRelay ? <main><p>Return to HALLO Shipper to finish signing in.</p><a href={nativeRelay}>Open HALLO Shipper</a></main> : informationDocument ? <CustomerInformationPage documentId={informationDocument}/> : <CustomerAuthBoundary>
         {(identity) => <App identity={identity} />}
       </CustomerAuthBoundary>}
     </Sentry.ErrorBoundary>

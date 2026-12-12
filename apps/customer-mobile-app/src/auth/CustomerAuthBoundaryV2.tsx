@@ -1,3 +1,4 @@
+import { isCustomerNative, openNativeGoogleSignIn } from '../native/customer-native';
 import { CustomerInformationLinks } from "../CustomerInformation";
 import { customerIdleSessionKey, startCustomerIdleSession } from "./customer-idle-session";
 import { Mail, LockKeyhole, Eye, EyeOff } from "lucide-react";
@@ -380,7 +381,7 @@ function AuthForm({ busy, error, notice, language, setLanguage, onSignIn, onSign
     setResetBusy(true);
     try {
       const { error: resetError } = await customerSupabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: new URL("../", window.location.href).href,
+        redirectTo: isCustomerNative() ? "https://hamiltontruck.github.io/hallotruck/customer-mobile/" : new URL("../", window.location.href).href,
       });
       if (resetError) throw resetError;
       setResetFeedback({ message: language === "en" ? "If an account exists for this email, a reset link will arrive shortly." : language === "om" ? "Imeelii kanaan akkaawuntiin yoo jiraate, linkiin haaromsuu siif ergama." : "በዚህ ኢሜይል መለያ ካለ፣ የማደሻ አገናኝ ይደርሳል።", kind: "success" });
@@ -599,6 +600,12 @@ export function CustomerAuthBoundary({ children }: CustomerAuthBoundaryProps) {
     return () => { active = false; ++requestIdRef.current; listener.subscription.unsubscribe(); };
   }, [language, resolveSession]);
 
+  useEffect(() => {
+    const failed = () => { loginLockRef.current = false; setAuthenticating(false); setState({kind:'signed-out',error:friendlyAuthError(undefined,language),notice:null}); };
+    window.addEventListener('hallo-native-auth-error', failed);
+    return () => window.removeEventListener('hallo-native-auth-error', failed);
+  }, [language]);
+
   const idleEnabled = state.kind === "allowed";
   useEffect(() => {
     if (!idleEnabled || !idleKey) return;
@@ -680,6 +687,7 @@ export function CustomerAuthBoundary({ children }: CustomerAuthBoundaryProps) {
     setAuthenticating(true);
     setState({ kind: "signed-out", error: null, notice: null });
     try {
+      if (await openNativeGoogleSignIn(client)) { setAuthenticating(false); loginLockRef.current = false; return; }
       const redirectTo = `${window.location.origin}${window.location.pathname}`;
       const url = await beginCustomerGoogleSignIn(client, redirectTo);
       window.location.assign(url);

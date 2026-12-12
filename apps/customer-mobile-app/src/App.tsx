@@ -65,6 +65,14 @@ export default function App({ identity }: { identity: CustomerIdentity }) {
   const previousAnalyticsView = useRef("home");
 
   const truck = customerTruckByKey(selectedTruck);
+  useEffect(() => {
+    const back = (event: Event) => {
+      if (page !== 'home') { event.preventDefault(); setBookingOpen(false); setPage('home'); }
+    };
+    window.addEventListener('hallo-native-back', back);
+    return () => window.removeEventListener('hallo-native-back', back);
+  }, [page]);
+
 
   useEffect(() => {
     const view = bookingOpen ? "book" : page;
