@@ -1,0 +1,85 @@
+name: Customer Capacitor Android
+
+on:
+  pull_request:
+    paths: ["apps/customer-mobile-app/**", "assets/branding/hallo-shipper-1024.png", ".github/workflows/customer-capacitor-android.yml"]
+  push:
+    branches: [main]
+    paths: ["apps/customer-mobile-app/**", "assets/branding/hallo-shipper-1024.png", ".github/workflows/customer-capacitor-android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  customer-capacitor-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/customer-mobile-app
+    env:
+      CUSTOMER_ANDROID_BUILD: "1"
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      VITE_SUPABASE_FUNCTIONS_URL: ${{ secrets.VITE_SUPABASE_FUNCTIONS_URL }}
+      VITE_MAPTILER_KEY: ${{ secrets.VITE_MAPTILER_KEY }}
+      VITE_RELEASE_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/customer-mobile-app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Validate production runtime configuration
+        run: |
+          test -n "$VITE_SUPABASE_URL" || { echo '::error::Missing VITE_SUPABASE_URL'; exit 1; }
+          test -n "$VITE_SUPABASE_ANON_KEY" || { echo '::error::Missing VITE_SUPABASE_ANON_KEY'; exit 1; }
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Customer tests
+        run: npm run typecheck && npm test
+      - name: Build bundled app and sync native plugins
+        run: npm run android:sync
+      - name: Install Android build SDK
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+      - name: Native tests, lint and APK
+        working-directory: apps/customer-mobile-app/android
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon --stacktrace
+      - name: Upload installable HALLO Shipper APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hallo-shipper-capacitor-debug
+          path: apps/customer-mobile-app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Enable KVM for Android smoke test
+        working-directory: .
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android emulator login, information and Back smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: cd apps/customer-mobile-app/android && ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace
+      - name: Upload native test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hallo-shipper-android-test-reports
+          path: |
+            apps/customer-mobile-app/android/app/build/reports
+            apps/customer-mobile-app/android/app/build/outputs/androidTest-results
+          retention-days: 14
