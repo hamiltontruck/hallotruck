@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "HALLO Shipper",
+  "short_name": "HALLO Shipper",
+  "description": "HALLO Shipper customer transport booking and tracking",
+  "lang": "om",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f8f7",
+  "theme_color": "#272276",
+  "icons": [
+    {"src": "icons/hallo-shipper-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/hallo-shipper-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}

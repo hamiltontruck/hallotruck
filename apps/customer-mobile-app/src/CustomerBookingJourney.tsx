@@ -1,3 +1,4 @@
+import { CustomerInformationLinks } from "./CustomerInformation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cargoToTons, type CargoUnit } from "../../../src/domain/cargo-load";
 import { CustomerBookingMap } from "./CustomerBookingMap";
@@ -401,6 +402,7 @@ export function CustomerBookingJourney({
             <label className={paymentMethod === "bank_telebirr" ? "selected" : ""}><input type="radio" checked={paymentMethod === "bank_telebirr"} onChange={() => setPaymentMethod("bank_telebirr")} />{c.bankTelebirr}</label>
           </fieldset>
           <label className="customer-final-terms"><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} /><span>{c.termsAgree}</span></label>
+          <CustomerInformationLinks/>
           {!termsAccepted && <small className="customer-final-muted">{c.termsRequired}</small>}
           {!serviceDateReady && <p className="customer-final-error" role="alert">{c.invalidServiceDate}</p>}
           {serviceDateReady && submitError && <p className="customer-final-error" role="alert">{submitError}</p>}

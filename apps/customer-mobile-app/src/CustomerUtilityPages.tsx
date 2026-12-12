@@ -1,3 +1,5 @@
+import { CustomerInformationLink } from "./CustomerInformation";
+import type { InformationDocument } from "./customer-information-copy";
 import { useEffect, useState } from "react";
 import { loadCustomerMobileData, type CustomerMobileProfile } from "./customer-data.service";
 import { CustomerLanguageSwitcher, useCustomerLanguage } from "./customer-language";
@@ -7,8 +9,9 @@ function Header({ title, onBack }: { title: string; onBack: () => void }) {
   return <header className="customer-final-page-title"><button type="button" onClick={onBack} aria-label="Back">‹</button><h1>{title}</h1><span aria-hidden="true" /></header>;
 }
 
-function MenuRow({ icon, title, body, onClick }: { icon: string; title: string; body?: string; onClick?: () => void }) {
+function MenuRow({ icon, title, body, onClick, documentId }: { icon: string; title: string; body?: string; onClick?: () => void; documentId?: InformationDocument }) {
   const contents = <><span className="customer-final-menu-icon" aria-hidden="true">{icon}</span><span><strong>{title}</strong>{body && <small>{body}</small>}</span><b aria-hidden="true">›</b></>;
+  if(documentId)return <CustomerInformationLink documentId={documentId} className="customer-final-menu-row">{contents}</CustomerInformationLink>;
   return onClick
     ? <button type="button" className="customer-final-menu-row" onClick={onClick}>{contents}</button>
     : <div className="customer-final-menu-row is-static">{contents}</div>;
@@ -47,11 +50,12 @@ export function CustomerHelpPage({ onBack, onOrders }: { onBack: () => void; onO
   return <main className="customer-final-page">
     <Header title={c.helpTitle} onBack={onBack}/>
     <section className="customer-final-menu-card">
-      <MenuRow icon="?" title={c.faq} body={c.faqHelp}/>
-      <MenuRow icon="◌" title={c.contactUs} body={c.contactHelp} onClick={onOrders}/>
-      <MenuRow icon="△" title={c.reportIssue} body={c.reportHelp} onClick={onOrders}/>
-      <MenuRow icon="◇" title={c.safetyTips} body={c.safetyHelp}/>
-      <MenuRow icon="▤" title={c.termsPrivacy} body={c.termsHelp}/>
+      <MenuRow icon="▤" title={c.myOrders} onClick={onOrders}/>
+      <MenuRow icon="?" title={c.faq} body={c.faqHelp} documentId="faq"/>
+      <MenuRow icon="◌" title={c.contactUs} body={c.contactHelp} documentId="support"/>
+      <MenuRow icon="△" title={c.reportIssue} body={c.reportHelp} documentId="support"/>
+      <MenuRow icon="◇" title={c.safetyTips} body={c.safetyHelp} documentId="safety"/>
+      <MenuRow icon="▤" title={c.termsPrivacy} body={c.termsHelp} documentId="terms"/>
     </section>
   </main>;
 }
@@ -74,8 +78,8 @@ export function CustomerSettingsPage({ onBack }: { onBack: () => void }) {
     <section className="customer-final-menu-card">
       <MenuRow icon="●" title={c.notifications} body={c.notificationsHelp}/>
       <MenuRow icon="◐" title={c.appearance} body={c.appearanceHelp}/>
-      <MenuRow icon="◉" title={c.privacy} body={c.privacyHelp}/>
-      <MenuRow icon="i" title={c.about} body={c.aboutHelp}/>
+      <MenuRow icon="◉" title={c.privacy} body={c.privacyHelp} documentId="privacy"/>
+      <MenuRow icon="i" title={c.about} body={c.aboutHelp} documentId="about"/>
     </section>
   </main>;
 }
