@@ -495,7 +495,7 @@ function ManageOrderModal({ order, trucks, drivers, payments, proof, onClose, on
   const busyReason=manageOrderBusyMessage(activeAction);
   const assignmentGuidanceId=`manage-order-assignment-guidance-${order.id}`;
   const assignmentDisabledReason=!dispatchReady
-    ? "Assignment is locked until payment eligibility is confirmed. Review the service date and Finance payment above."
+    ? "Assignment is locked until dispatch eligibility is confirmed. Review the service date and dispatch details above."
     : !availableTrucks.length
     ? "Assignment is locked because no available truck is eligible for this order."
     : !drivers.length
