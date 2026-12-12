@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   customer-capacitor-android:
@@ -54,13 +55,18 @@ jobs:
       - name: Native tests, lint and APK
         working-directory: apps/customer-mobile-app/android
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon --stacktrace
-      - name: Upload installable HALLO Shipper APK
+      - name: Upload preview CI candidate for operator signing
         uses: actions/upload-artifact@v4
         with:
-          name: hallo-shipper-capacitor-debug
+          name: hallo-shipper-preview-ci-candidate
           path: apps/customer-mobile-app/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Download legacy app for coexistence smoke
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 49027034549 --repo hamiltontruck/hallotruck --name hallo-shipper-capacitor-debug --dir "$RUNNER_TEMP/hallo-customer-legacy"
       - name: Enable KVM for Android smoke test
         working-directory: .
         run: |
@@ -75,7 +81,9 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: cd apps/customer-mobile-app/android && ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
+          script: |
+            adb install -r "$RUNNER_TEMP/hallo-customer-legacy/app-debug.apk"
+            cd apps/customer-mobile-app/android && ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
       - name: Upload native test reports
         if: always()
         uses: actions/upload-artifact@v4

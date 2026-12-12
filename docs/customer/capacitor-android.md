@@ -2,7 +2,7 @@
 
 The current `apps/customer-mobile-app` customer experience is bundled inside an Android WebView. It is separate from the older Kotlin project in `mobile/customer/android`, and from HALLO Driver. No live website is configured as `server.url`.
 
-- Application: HALLO Shipper, `com.hallotruck.customer`, version 1.0.0 (1).
+- Release namespace: `com.hallotruck.customer`. Debug/testing uses **HALLO Shipper Test**, `com.hallotruck.customer.preview`, version 1.0.1 (2), so a legacy app with another signing certificate cannot prevent a fresh test installation.
 - Android 8.0/API 26 and newer. Capacitor 8.7.1; Java 21; Node 24.
 - The HALLO Shipper branding master supplies adaptive, round and legacy launcher icons and the Android splash.
 - Optional foreground location is requested only when the customer chooses My Location. Manual address search remains available. There is no background location permission.
@@ -28,6 +28,8 @@ Native sign-in opens a browser Custom Tab, with PKCE enabled in the native Supab
 
 `https://hamiltontruck.github.io/hallotruck/customer-mobile/?native_auth=1`
 
+The isolated Test app uses `?native_auth=preview` and the fixed `com.hallotruck.customer.preview://auth/callback` intent. `App.getInfo()` chooses the proper return URL; arbitrary destinations are rejected.
+
 The published Customer page relays only a bounded authorization code to the fixed `com.hallotruck.customer://auth/callback` Android intent. The native client exchanges the code using its own stored verifier; implicit access/refresh tokens and arbitrary redirect destinations are never relayed. The HTTPS return URL must be allowed in Supabase Auth redirect URLs, alongside the existing Customer web return URLs. Publishing this web callback is required before distributing an APK with Google sign-in.
 
 PIN/email sign-in and registration continue to use the existing Customer role boundary. Password recovery opens the hosted Customer recovery flow so email links never point at Android localhost. Google account consent needs a real account and is not exercised by the automated unauthenticated startup test.
@@ -36,4 +38,17 @@ PIN/email sign-in and registration continue to use the existing Customer role bo
 
 `Customer Capacitor Android` validates production configuration, runs Customer tests, syncs all native plugins, runs Android lint/unit tests, assembles the installable debug APK, and runs an Android emulator startup test. That test checks the bundled localhost origin, Android platform, login, information dialog, native Back, and absence of an unsolicited location grant.
 
-The workflow artifact `hallo-shipper-capacitor-debug` contains the APK for device testing. This is a debug-signed build, not a Play Store release. Publishing to Google Play needs a release signing identity and Play Console configuration. Do not ship a private API key or commit signing secrets.
+The workflow artifact `hallo-shipper-preview-ci-candidate` contains a temporary CI candidate. Its default debug key is ephemeral: do not distribute it for updates. The emulator installs the old canonical APK first, then launches the new preview APK to prove they coexist. This is a debug-signed build, not a Play Store release. Publishing to Google Play needs a release signing identity and Play Console configuration. Do not ship a private API key or commit signing secrets.
+
+## Persistent test signing
+
+Delivered preview APKs must be re-signed with the same operator-owned private testing key. It stays outside Git; keystores are ignored and must never be committed, cached publicly or attached to public workflow artifacts. The current GitHub connector cannot administer repository signing secrets, so CI candidates are signed privately after download. Release signing and developer identity verification remain owner-controlled.
+
+`tools/android/CustomerPreviewSigner.java` uses Google's `com.android.tools.build:apksig:8.13.0` library. With Java 21 and that official JAR, run:
+
+```sh
+java --class-path /secure/tools/apksig-8.13.0.jar tools/android/CustomerPreviewSigner.java candidate.apk HALLO-Shipper-Test-1.0.1.apk /secure/preview.p12 /secure/password-file hallo-customer-preview
+java --class-path /secure/tools/apksig-8.13.0.jar tools/android/CustomerPreviewSigner.java --verify HALLO-Shipper-Test-1.0.1.apk
+```
+
+Passwords are read from private files and never command-line values. The signer replaces previous signatures, verifies the output, and prints only the public certificate fingerprint. Two independent CI APKs were re-signed and verified with the same certificate during this fix. Keep a secure backup of the private key before relying on preview updates; a lost key cannot update an already installed app. The production release key must be separate.

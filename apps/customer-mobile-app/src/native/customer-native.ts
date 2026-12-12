@@ -1,12 +1,14 @@
 import { Capacitor } from '@capacitor/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { beginCustomerGoogleSignIn } from '../auth/google-sign-in';
-import { CUSTOMER_NATIVE_AUTH_REDIRECT, nativeAuthCode } from './auth-callback';
+import { customerNativeAuthRedirect, nativeAuthCode } from './auth-callback';
 export const isCustomerNative = () => Capacitor.isNativePlatform();
 export async function openNativeGoogleSignIn(client: SupabaseClient): Promise<boolean> {
   if (!isCustomerNative()) return false;
   const { Browser } = await import('@capacitor/browser');
-  const url = await beginCustomerGoogleSignIn(client, CUSTOMER_NATIVE_AUTH_REDIRECT);
+  const { App } = await import('@capacitor/app');
+  const info = await App.getInfo();
+  const url = await beginCustomerGoogleSignIn(client, customerNativeAuthRedirect(info.id));
   await Browser.open({ url });
   return true;
 }
