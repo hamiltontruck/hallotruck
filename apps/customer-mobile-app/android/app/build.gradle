@@ -26,7 +26,9 @@ android {
     }
     buildTypes {
         debug {
-            applicationIdSuffix ".preview"
+            if (!project.hasProperty("customerCanonicalFixture")) {
+                applicationIdSuffix ".preview"
+            }
             manifestPlaceholders = [appLabel: "HALLO Shipper Test"]
         }
         release {

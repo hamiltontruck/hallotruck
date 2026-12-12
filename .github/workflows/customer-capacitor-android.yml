@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   customer-capacitor-android:
@@ -52,6 +51,16 @@ jobs:
         run: npm run android:sync
       - name: Install Android build SDK
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Build legacy signature fixture
+        working-directory: apps/customer-mobile-app/android
+        run: |
+          ./gradlew :app:assembleDebug -PcustomerCanonicalFixture=true --no-daemon --stacktrace
+          mkdir -p "$RUNNER_TEMP/hallo-customer-legacy"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/hallo-customer-legacy/canonical-ci.apk"
+          export LEGACY_FIXTURE_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$LEGACY_FIXTURE_PASSWORD"
+          keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/legacy-fixture.p12" -storepass:env LEGACY_FIXTURE_PASSWORD -keypass:env LEGACY_FIXTURE_PASSWORD -alias legacy-fixture -keyalg RSA -validity 2 -dname "CN=Ephemeral Legacy Test Fixture"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/legacy-fixture.p12" --ks-pass env:LEGACY_FIXTURE_PASSWORD --key-pass env:LEGACY_FIXTURE_PASSWORD --ks-key-alias legacy-fixture --out "$RUNNER_TEMP/hallo-customer-legacy/legacy.apk" "$RUNNER_TEMP/hallo-customer-legacy/canonical-ci.apk"
       - name: Native tests, lint and APK
         working-directory: apps/customer-mobile-app/android
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon --stacktrace
@@ -62,11 +71,6 @@ jobs:
           path: apps/customer-mobile-app/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Download legacy app for coexistence smoke
-        working-directory: .
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run download 49027034549 --repo hamiltontruck/hallotruck --name hallo-shipper-capacitor-debug --dir "$RUNNER_TEMP/hallo-customer-legacy"
       - name: Enable KVM for Android smoke test
         working-directory: .
         run: |
@@ -82,7 +86,9 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            adb install -r "$RUNNER_TEMP/hallo-customer-legacy/app-debug.apk"
+            adb install -r "$RUNNER_TEMP/hallo-customer-legacy/legacy.apk"
+            if adb install -r "$RUNNER_TEMP/hallo-customer-legacy/canonical-ci.apk" > "$RUNNER_TEMP/signature-repro.log" 2>&1; then echo 'Expected conflicting canonical signature to be rejected'; exit 1; fi
+            python -c "import os,pathlib; data=(pathlib.Path(os.environ['RUNNER_TEMP'])/'signature-repro.log').read_text(); assert 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' in data,data"
             cd apps/customer-mobile-app/android && ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
       - name: Upload native test reports
         if: always()

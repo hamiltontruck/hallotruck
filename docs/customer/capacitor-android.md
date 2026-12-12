@@ -38,7 +38,7 @@ PIN/email sign-in and registration continue to use the existing Customer role bo
 
 `Customer Capacitor Android` validates production configuration, runs Customer tests, syncs all native plugins, runs Android lint/unit tests, assembles the installable debug APK, and runs an Android emulator startup test. That test checks the bundled localhost origin, Android platform, login, information dialog, native Back, and absence of an unsolicited location grant.
 
-The workflow artifact `hallo-shipper-preview-ci-candidate` contains a temporary CI candidate. Its default debug key is ephemeral: do not distribute it for updates. The emulator installs the old canonical APK first, then launches the new preview APK to prove they coexist. This is a debug-signed build, not a Play Store release. Publishing to Google Play needs a release signing identity and Play Console configuration. Do not ship a private API key or commit signing secrets.
+The workflow artifact `hallo-shipper-preview-ci-candidate` contains a temporary CI candidate. Its default debug key is ephemeral: do not distribute it for updates. The emulator installs a canonical fixture with an independent signing certificate, confirms a second canonical certificate produces `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, then launches the preview app alongside the fixture. Both fixtures are built in the same job, so no expiring artifact is required. This is a debug-signed build, not a Play Store release. Publishing to Google Play needs a release signing identity and Play Console configuration. Do not ship a private API key or commit signing secrets.
 
 ## Persistent test signing
 
