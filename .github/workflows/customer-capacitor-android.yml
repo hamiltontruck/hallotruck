@@ -50,7 +50,7 @@ jobs:
       - name: Build bundled app and sync native plugins
         run: npm run android:sync
       - name: Install Android build SDK
-        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Native tests, lint and APK
         working-directory: apps/customer-mobile-app/android
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon --stacktrace
