@@ -1,3 +1,4 @@
+import { CustomerInformationPage, publicInformationDocument } from "./CustomerInformation";
 import { StrictMode } from "react";
 import * as Sentry from "@sentry/react";
 import { createRoot } from "react-dom/client";
@@ -31,12 +32,14 @@ window.addEventListener("orientationchange", syncAndroidViewport, { passive: tru
 window.visualViewport?.addEventListener("resize", syncAndroidViewport, { passive: true });
 window.visualViewport?.addEventListener("scroll", syncAndroidViewport, { passive: true });
 
+const informationDocument=publicInformationDocument(window.location.search);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Sentry.ErrorBoundary fallback={<main role="alert">Customer V4 is temporarily unavailable. Please reload the page.</main>}>
-      <CustomerAuthBoundary>
+      {informationDocument ? <CustomerInformationPage documentId={informationDocument}/> : <CustomerAuthBoundary>
         {(identity) => <App identity={identity} />}
-      </CustomerAuthBoundary>
+      </CustomerAuthBoundary>}
     </Sentry.ErrorBoundary>
   </StrictMode>,
 );

@@ -1,3 +1,4 @@
+import { CustomerInformationLinks } from "../CustomerInformation";
 import { customerIdleSessionKey, startCustomerIdleSession } from "./customer-idle-session";
 import { Mail, LockKeyhole, Eye, EyeOff } from "lucide-react";
 import wordmark from "./assets/wordmark.webp";
@@ -429,6 +430,7 @@ function AuthForm({ busy, error, notice, language, setLanguage, onSignIn, onSign
             {mode === "signup" && <label className="customer-entry-terms"><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} disabled={busy}/><span>{language === "om" ? "Ulaagaa fi Haala irratti walii gala" : language === "am" ? "በውሎች እና ሁኔታዎች እስማማለሁ" : "I agree to the Terms & Conditions"}</span></label>}
             <button className="customer-entry-primary" type="submit" disabled={busy || !formReady}>{busy ? (mode === "signup" ? text.creating : text.verifying) : (mode === "signup" ? text.createAccount : text.signIn)}</button>
           </form>
+          <CustomerInformationLinks/>
           {mode === "login" && <>
             <div className="customer-entry-divider">{language === "om" ? "ykn" : language === "am" ? "ወይም" : "or"}</div>
             <button type="button" className="customer-entry-google" disabled={busy} onClick={() => void onGoogleSignIn()}><img src={googleMark} width="20" height="20" alt=""/>{text.continueWithGoogle}</button>
@@ -548,8 +550,16 @@ export function CustomerAuthBoundary({ children }: CustomerAuthBoundaryProps) {
   const text = COPY[language];
 
   useEffect(() => {
+    const syncLanguage = () => setLanguage(storedLanguage());
+    window.addEventListener("hallo-customer-language-change", syncLanguage);
+    window.addEventListener("storage", syncLanguage);
+    return () => { window.removeEventListener("hallo-customer-language-change", syncLanguage); window.removeEventListener("storage", syncLanguage); };
+  }, []);
+
+  useEffect(() => {
     document.documentElement.lang = language;
     window.localStorage.setItem(LANGUAGE_KEY, language);
+    window.dispatchEvent(new Event("hallo-customer-language-change"));
     setState((current) => current.kind === "signed-out" ? { kind: "signed-out", error: null, notice: null } : current);
   }, [language]);
 
