@@ -35,6 +35,7 @@ public class CustomerStartupTest {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             untilTrue(scenario,"!!document.querySelector('.customer-entry-google')");
             assertEquals("\"HALLO Shipper\"", js(scenario,"document.title"));
+            scenario.onActivity(activity -> assertEquals("com.hallotruck.customer.preview", activity.getPackageName()));
             assertEquals("\"android\"", js(scenario,"window.Capacitor.getPlatform()"));
             assertEquals("\"https://localhost\"", js(scenario,"location.origin"));
             scenario.onActivity(activity -> assertEquals("Location is requested only on user action", PackageManager.PERMISSION_DENIED,

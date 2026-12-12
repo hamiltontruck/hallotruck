@@ -9,3 +9,9 @@ dist/
 .DS_Store
 
 dist-partner-platform/
+
+# Android signing material stays outside the repository.
+*.jks
+*.keystore
+*.p12
+*.pfx
