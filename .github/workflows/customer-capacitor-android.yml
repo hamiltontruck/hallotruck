@@ -2,10 +2,10 @@ name: Customer Capacitor Android
 
 on:
   pull_request:
-    paths: ["apps/customer-mobile-app/**", "assets/branding/hallo-shipper-1024.png", ".github/workflows/customer-capacitor-android.yml"]
+    paths: ["apps/customer-mobile-app/**", "assets/branding/hallo-shipper-1024.png", "scripts/customer-native-emulator-smoke.sh", ".github/workflows/customer-capacitor-android.yml"]
   push:
     branches: [main]
-    paths: ["apps/customer-mobile-app/**", "assets/branding/hallo-shipper-1024.png", ".github/workflows/customer-capacitor-android.yml"]
+    paths: ["apps/customer-mobile-app/**", "assets/branding/hallo-shipper-1024.png", "scripts/customer-native-emulator-smoke.sh", ".github/workflows/customer-capacitor-android.yml"]
   workflow_dispatch:
 
 permissions:
@@ -85,11 +85,15 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: |
-            adb install -r "$RUNNER_TEMP/hallo-customer-legacy/legacy.apk"
-            if adb install -r "$RUNNER_TEMP/hallo-customer-legacy/canonical-ci.apk" > "$RUNNER_TEMP/signature-repro.log" 2>&1; then echo 'Expected conflicting canonical signature to be rejected'; exit 1; fi
-            python -c "import os,pathlib; data=(pathlib.Path(os.environ['RUNNER_TEMP'])/'signature-repro.log').read_text(); assert 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' in data,data"
-            cd apps/customer-mobile-app/android && ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
+          script: bash scripts/customer-native-emulator-smoke.sh
+      - name: Upload native keyboard screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hallo-shipper-native-keyboard
+          path: verification/customer-native-keyboard
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload native test reports
         if: always()
         uses: actions/upload-artifact@v4
