@@ -17,6 +17,8 @@ const links = [
   { to: "/admin/payment-review", label: "Payment review", icon: "PAY" },
   { to: "/admin/driver-finance-search", label: "Driver finance", icon: "ETB" },
   { to: "/admin/driver-compliance", label: "Driver control", icon: "DRV" },
+  { to: "/admin/fleet-drivers", label: "Fleet drivers", icon: "DRV" },
+  { to: "/admin/fleet-vehicle-history", label: "Vehicle history", icon: "VH" },
   { to: "/admin/fleet-maintenance", label: "Fleet maintenance", icon: "MNT" },
   { to: "/admin/driver-commission", label: "Commission control", icon: "%" },
   { to: "/admin/quote-pricing", label: "Quote pricing", icon: "QTE" },
