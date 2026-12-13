@@ -2,7 +2,7 @@
 
 The current `apps/customer-mobile-app` customer experience is bundled inside an Android WebView. It is separate from the older Kotlin project in `mobile/customer/android`, and from HALLO Driver. No live website is configured as `server.url`.
 
-- Release namespace: `com.hallotruck.customer`. Debug/testing uses **HALLO Shipper Test**, `com.hallotruck.customer.preview`, version 1.0.1 (2), so a legacy app with another signing certificate cannot prevent a fresh test installation.
+- Release namespace: `com.hallotruck.customer`. Debug/testing uses **HALLO Shipper Test**, `com.hallotruck.customer.preview`, version 1.0.2 (3), so a legacy app with another signing certificate cannot prevent a fresh test installation.
 - Android 8.0/API 26 and newer. Capacitor 8.7.1; Java 21; Node 24.
 - The HALLO Shipper branding master supplies adaptive, round and legacy launcher icons and the Android splash.
 - Optional foreground location is requested only when the customer chooses My Location. Manual address search remains available. There is no background location permission.
@@ -47,8 +47,16 @@ Delivered preview APKs must be re-signed with the same operator-owned private te
 `tools/android/CustomerPreviewSigner.java` uses Google's `com.android.tools.build:apksig:8.13.0` library. With Java 21 and that official JAR, run:
 
 ```sh
-java --class-path /secure/tools/apksig-8.13.0.jar tools/android/CustomerPreviewSigner.java candidate.apk HALLO-Shipper-Test-1.0.1.apk /secure/preview.p12 /secure/password-file hallo-customer-preview
-java --class-path /secure/tools/apksig-8.13.0.jar tools/android/CustomerPreviewSigner.java --verify HALLO-Shipper-Test-1.0.1.apk
+java --class-path /secure/tools/apksig-8.13.0.jar tools/android/CustomerPreviewSigner.java candidate.apk HALLO-Shipper-Test-1.0.2.apk /secure/preview.p12 /secure/password-file hallo-customer-preview
+java --class-path /secure/tools/apksig-8.13.0.jar tools/android/CustomerPreviewSigner.java --verify HALLO-Shipper-Test-1.0.2.apk
 ```
 
 Passwords are read from private files and never command-line values. The signer replaces previous signatures, verifies the output, and prints only the public certificate fingerprint. Two independent CI APKs were re-signed and verified with the same certificate during this fix. Keep a secure backup of the private key before relying on preview updates; a lost key cannot update an already installed app. The production release key must be separate.
+
+## Native keyboard layout
+
+Capacitor SystemBars handles system-bar and IME insets (`insetsHandling: native`). MainActivity must not add another keyboard-height margin or consume those insets on the WebView. The previous custom listener subtracted IME height a second time, leaving a large blank area above the keyboard.
+
+The native emulator suite opens real Email and numeric PIN keyboards, checks single keyboard resize and the available login scroll surface, swipes the form, reaches Sign in, and checks height restoration after hiding the keyboard. Before/open/closed screenshots are uploaded.
+
+An intentionally broken legacyKeyboardFixture MainActivity is selected only by customerCanonicalFixture and never by a distributed preview. The smoke script verifies that the old handler fails the height assertion before running the corrected app and signature coexistence checks. Test 1.0.2 uses the same operator-held certificate as 1.0.1, preserving installed app data on update.
