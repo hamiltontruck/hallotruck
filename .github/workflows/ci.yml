@@ -17,7 +17,8 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Allow the full browser suite and later mobile checks to finish on a shared runner.
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
