@@ -1,3 +1,7 @@
+import { initializeCustomerNative } from './native/customer-native';
+import { customerSupabase } from './auth/customer-supabase';
+import { nativeAuthRelayTarget } from './native/auth-callback';
+import { CustomerInformationPage, publicInformationDocument } from "./CustomerInformation";
 import { StrictMode } from "react";
 import * as Sentry from "@sentry/react";
 import { createRoot } from "react-dom/client";
@@ -16,6 +20,7 @@ import "./customer-v4-cancel.css";
 import "./customer-final-ui.css";
 import "./auth/customer-entry.css";
 import "./customer-android-responsive.css";
+import "./customer-information.css";
 
 function syncAndroidViewport() {
   const viewport = window.visualViewport;
@@ -23,6 +28,9 @@ function syncAndroidViewport() {
   document.documentElement.style.setProperty("--customer-app-height", `${height}px`);
 }
 
+const nativeRelay = nativeAuthRelayTarget(new URL(window.location.href));
+if (nativeRelay) window.location.replace(nativeRelay);
+void initializeCustomerNative(customerSupabase);
 initializeCustomerSentry();
 initializeAnalytics();
 syncAndroidViewport();
@@ -31,12 +39,14 @@ window.addEventListener("orientationchange", syncAndroidViewport, { passive: tru
 window.visualViewport?.addEventListener("resize", syncAndroidViewport, { passive: true });
 window.visualViewport?.addEventListener("scroll", syncAndroidViewport, { passive: true });
 
+const informationDocument=publicInformationDocument(window.location.search);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Sentry.ErrorBoundary fallback={<main role="alert">Customer V4 is temporarily unavailable. Please reload the page.</main>}>
-      <CustomerAuthBoundary>
+      {nativeRelay ? <main><p>Return to HALLO Shipper to finish signing in.</p><a href={nativeRelay}>Open HALLO Shipper</a></main> : informationDocument ? <CustomerInformationPage documentId={informationDocument}/> : <CustomerAuthBoundary>
         {(identity) => <App identity={identity} />}
-      </CustomerAuthBoundary>
+      </CustomerAuthBoundary>}
     </Sentry.ErrorBoundary>
   </StrictMode>,
 );
