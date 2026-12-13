@@ -10,6 +10,9 @@ export const customerSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey
 export const customerSupabase: SupabaseClient | null = customerSupabaseConfigured && !isNativeAuthRelay(new URL(window.location.href))
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
+        // Authorization Code + PKCE: the browser retains the verifier for this origin.
+        // detectSessionInUrl handles the callback; do not exchange the same code twice.
+        flowType: "pkce",
         persistSession: true,
         flowType: Capacitor.isNativePlatform() ? 'pkce' : 'implicit',
         autoRefreshToken: true,
