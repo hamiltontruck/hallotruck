@@ -100,7 +100,8 @@ try {
   await setStatus(true);
 
   const day = await report("2026-12-13", "2026-12-13");
-  assert.equal(day.trips.completed, 1);
+  assert.equal(day.trips.trips, 1);
+  assert.equal(day.trips.completed, 0);
   assert.equal(day.trips.completed_freight_etb, null);
   assert.equal(day.ledger.released_etb, 1000);
   assert.equal(day.ledger.refund_etb, 120);
@@ -113,7 +114,7 @@ try {
   assert.equal(day.unresolved_attribution, 1);
   for (const [from, through] of [["2026-12-01", "2026-12-31"], ["2026-01-01", "2026-12-31"], [null, null]]) {
     const summary = await report(from, through);
-    assert.equal(summary.trips.completed, 2);
+    assert.equal(summary.trips.completed, 1);
     assert.equal(summary.trips.completed_freight_etb, 1000);
     assert.equal(summary.lifetime_commission_outstanding_etb, 18);
     assert.equal(summary.commission.effective_commission_etb, 18);

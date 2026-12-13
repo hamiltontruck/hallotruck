@@ -2,14 +2,14 @@ begin;
 
 -- Operational employer control is independent of onboarding and driver GPS presence.
 create table private.driver_operational_state (
-  driver_id uuid primary key references public.profiles(id),
+  driver_id uuid primary key references public.profiles(id) on delete cascade,
   active boolean not null,
   updated_at timestamptz not null default now()
 );
 create table private.driver_operational_history (
   id bigint generated always as identity primary key,
-  driver_id uuid not null references public.profiles(id),
-  actor_id uuid not null references public.profiles(id),
+  driver_id uuid not null,
+  actor_id uuid not null,
   previous_active boolean not null,
   new_active boolean not null,
   reason text not null check (char_length(btrim(reason)) between 5 and 500),
