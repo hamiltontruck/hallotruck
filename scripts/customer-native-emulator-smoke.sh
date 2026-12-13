@@ -5,7 +5,7 @@ proof="$GITHUB_WORKSPACE/verification/customer-native-keyboard"
 mkdir -p "$proof/red" "$proof/green"
 adb shell settings put secure show_ime_with_hard_keyboard 1
 set +e
-(cd "$project" && ./gradlew :app:connectedDebugAndroidTest -PcustomerCanonicalFixture=true -Pandroid.testInstrumentationRunnerArguments.class=com.hallotruck.customer.CustomerKeyboardTest --no-daemon --stacktrace) > "$RUNNER_TEMP/keyboard-red.log" 2>&1
+(cd "$project" && ./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -PcustomerCanonicalFixture=true -Pandroid.testInstrumentationRunnerArguments.class=com.hallotruck.customer.CustomerKeyboardTest --no-daemon --stacktrace) > "$RUNNER_TEMP/keyboard-red.log" 2>&1
 keyboard_red_status=$?
 set -e
 if [ "$keyboard_red_status" -eq 0 ]; then
@@ -33,7 +33,7 @@ assert 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' in text,text
 print('PASS legacy signature conflict reproduced')
 PY
 set +e
-(cd "$project" && ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace)
+(cd "$project" && ./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon --stacktrace)
 keyboard_green_status=$?
 set -e
 adb pull /sdcard/Android/data/com.hallotruck.customer.preview/files/keyboard-smoke "$proof/green/" || true
