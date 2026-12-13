@@ -50,9 +50,12 @@ export async function getDispatchHistory(filters: DispatchFilters): Promise<Disp
 }
 
 export async function getDispatchOrderEvidence(orderId: string) {
-  const [proofs, payments, assignments] = await Promise.all([
+  const [proofs, adminCompletion, payments, assignments] = await Promise.all([
     supabase.from("delivery_proofs")
       .select("recipient_name,delivery_note,photo_path,signature_path,delivered_at")
+      .eq("order_id", orderId).maybeSingle(),
+    supabase.from("admin_delivery_completions")
+      .select("recipient_name,missing_evidence_reason,photo_path,signature_path,completed_at")
       .eq("order_id", orderId).maybeSingle(),
     supabase.from("payments")
       .select("id,provider,amount_etb,event,receipt_path,created_at")
@@ -61,6 +64,16 @@ export async function getDispatchOrderEvidence(orderId: string) {
       .select("id,action,created_at,old_driver_id,new_driver_id,old_truck_id,new_truck_id")
       .eq("order_id", orderId).order("created_at", { ascending: true }).order("id"),
   ]);
-  return { proof: proofs.data, payments: payments.data ?? [], assignments: assignments.data ?? [],
-    proofUnavailable: Boolean(proofs.error), paymentUnavailable: Boolean(payments.error), assignmentUnavailable: Boolean(assignments.error) };
+  const driverProof = proofs.data;
+  const completion = adminCompletion.data;
+  const proof = driverProof || completion ? {
+    recipient_name: driverProof?.recipient_name ?? completion?.recipient_name,
+    delivery_note: driverProof?.delivery_note,
+    missing_evidence_reason: completion?.missing_evidence_reason,
+    photo_path: driverProof?.photo_path || completion?.photo_path,
+    signature_path: driverProof?.signature_path || completion?.signature_path,
+  } : null;
+  return { proof, payments: payments.data ?? [], assignments: assignments.data ?? [],
+    proofUnavailable: Boolean(proofs.error || adminCompletion.error), paymentUnavailable: Boolean(payments.error),
+    assignmentUnavailable: Boolean(assignments.error) };
 }

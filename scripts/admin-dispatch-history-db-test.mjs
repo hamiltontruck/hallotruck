@@ -32,6 +32,7 @@ try {
     );
     create table partner_job_requests(id uuid primary key, partner_id uuid, order_id uuid, status text, created_at timestamptz);
     create table delivery_proofs(order_id uuid, photo_path text, signature_path text);
+    create table admin_delivery_completions(order_id uuid, photo_path text, signature_path text);
     create table order_assignment_history(order_id uuid, old_driver_id uuid, new_driver_id uuid, old_truck_id uuid, new_truck_id uuid);
     insert into profiles values ('${id(1)}','Historic Driver','0000000001'), ('${id(2)}','Current Driver','0000000002');
     insert into trucks values ('${id(10)}','OR 42 A'), ('${id(11)}','AA 42 A');
@@ -44,7 +45,8 @@ try {
     [id(100), id(2), id(11), id(101)]);
   await db.query("insert into order_assignment_history values($1,$2,$3,$4,$5)", [id(100), id(1), id(2), id(10), id(11)]);
   await db.query("insert into partner_job_requests values($1,$2,$3,'confirmed',now())", [id(30), id(20), id(100)]);
-  await db.query("insert into delivery_proofs values($1,'private-photo','private-signature')", [id(100)]);
+  await db.query("insert into delivery_proofs values($1,'private-photo',null)", [id(100)]);
+  await db.query("insert into admin_delivery_completions values($1,null,'private-signature')", [id(100)]);
   await db.exec(`insert into orders(id,tracking_id,status,created_at)
     select ('00000000-0000-4000-8000-' || lpad((8000 + n)::text,12,'0'))::uuid,
            'HT-PAGE-' || n, 'placed', '2026-12-13 00:00:00+00'::timestamptz

@@ -94,9 +94,8 @@ function DispatchEvidence({ row, labels, language }: { row: DispatchHistoryRow; 
   }
   const file = (name: string, path?: string | null) => <section className="min-w-0 border p-3">
     <h3 className="font-semibold">{name}</h3>
-    {details?.proofUnavailable ? <p>{labels.unavailable}</p> : path
-      ? <button className={button + " mt-2"} onClick={() => void openFile(path)}>{labels.open}</button>
-      : <p>{details ? labels.missing : labels.loading}</p>}
+    {path ? <button className={button + " mt-2"} onClick={() => void openFile(path)}>{labels.open}</button>
+      : <p>{details?.proofUnavailable ? labels.unavailable : details ? labels.missing : labels.loading}</p>}
   </section>;
 
   return <section className="min-w-0 space-y-4 border bg-white p-4" aria-label={row.tracking_id}>
@@ -116,6 +115,7 @@ function DispatchEvidence({ row, labels, language }: { row: DispatchHistoryRow; 
     <p>{row.payment_status.replaceAll("_", " ")} · {row.price_etb == null ? labels.unknown : Number(row.price_etb).toLocaleString(language) + " ETB"}</p>
     {(failed || fileError) && <p role="alert">{labels.unavailable}</p>}
     {details?.proof && <p className="break-words">{labels.recipient}: {details.proof.recipient_name || labels.unknown}{details.proof.delivery_note && " · " + details.proof.delivery_note}</p>}
+    {details?.proof?.missing_evidence_reason && <p className="break-words">{labels.proof}: {details.proof.missing_evidence_reason}</p>}
     <div className="grid gap-3 sm:grid-cols-2">{file(labels.photo, details?.proof?.photo_path)}{file(labels.signature, details?.proof?.signature_path)}</div>
     <section className="min-w-0 border p-3"><h3 className="font-semibold">{labels.payment}</h3>
       {details?.paymentUnavailable ? <p>{labels.unavailable}</p> : details?.payments.length ? <ul className="divide-y">

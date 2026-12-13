@@ -54,7 +54,8 @@ const bundle = await build({
             throw Error('Unexpected fixture RPC '+name);
           },
           from(table) {
-            const result = table === 'delivery_proofs' ? {data:{photo_path:'fixture-photo'}} :
+            const result = table === 'admin_delivery_completions' ? {data:{photo_path:'fixture-photo'}} :
+              table === 'delivery_proofs' ? {data:null} :
               table === 'payments' ? {data:[{id:'payment',provider:'cash',amount_etb:1000,event:'released'}]} : {data:[]};
             const query={select(){return query},eq(){return query},order(){return query},
               maybeSingle(){return Promise.resolve(result)},then(resolve,reject){return Promise.resolve(result).then(resolve,reject)}};
