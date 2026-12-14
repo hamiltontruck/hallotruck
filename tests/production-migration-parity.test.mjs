@@ -78,6 +78,10 @@ test("rejects missing credentials, a different project, HTTP failure and incompl
 });
 
 test("production credential and publishing steps are restricted to main outside PR runs", () => {
-  assert.match(workflow, /name: Block deploy when production migrations are behind\s+if: github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'\s+run: node scripts\/verify-production-migration-parity\.mjs\s+env:\s+HALLO_PAGES_SUPABASE_READ_TOKEN: \$\{\{ secrets\.HALLO_PAGES_SUPABASE_READ_TOKEN \}\}/);
-  assert.match(workflow, /deploy:\s+if: github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'[\s\S]*?needs: build/);
+  const [build, deploy] = workflow.split("\n  deploy:\n");
+  assert.doesNotMatch(build, /HALLO_PAGES_SUPABASE_READ_TOKEN/);
+  assert.match(build, /node --test tests\/production-migration-parity\.test\.mjs/);
+  assert.match(deploy, /if: github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'[\s\S]*?environment:\s+name: github-pages[\s\S]*?needs: build/);
+  assert.match(deploy, /name: Block deploy when production migrations are behind[\s\S]*?run: node scripts\/verify-production-migration-parity\.mjs\s+env:\s+HALLO_PAGES_SUPABASE_READ_TOKEN: \$\{\{ secrets\.HALLO_PAGES_SUPABASE_READ_TOKEN \}\}/);
+  assert.ok(deploy.indexOf("verify-production-migration-parity.mjs") < deploy.indexOf("uses: actions/deploy-pages"));
 });

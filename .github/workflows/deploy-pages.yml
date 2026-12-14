@@ -38,12 +38,6 @@ jobs:
         run: npm run test:regression
       - name: Test production migration gate
         run: node --test tests/production-migration-parity.test.mjs
-      - name: Block deploy when production migrations are behind
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: node scripts/verify-production-migration-parity.mjs
-        env:
-          HALLO_PAGES_SUPABASE_READ_TOKEN: ${{ secrets.HALLO_PAGES_SUPABASE_READ_TOKEN }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       - name: Build
         run: npm run build
         env:
@@ -144,6 +138,18 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
+      - name: Checkout release source
+        uses: actions/checkout@v4
+      - name: Setup Node for production schema verification
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Block deploy when production migrations are behind
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: node scripts/verify-production-migration-parity.mjs
+        env:
+          HALLO_PAGES_SUPABASE_READ_TOKEN: ${{ secrets.HALLO_PAGES_SUPABASE_READ_TOKEN }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
