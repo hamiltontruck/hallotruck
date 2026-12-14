@@ -36,7 +36,7 @@ const bundle = await build({
         export const supabase = {
           async rpc(name, input) {
             if(name === 'admin_dispatch_history_page') return {data:{total:51,page:input.p_page,rows:[{
-              id:'order',tracking_id:'HT-FIXTURE',status:'delivered',payment_status:'released',pickup_address:'Addis Ababa',
+              id:'order',tracking_id:input.p_search || 'HT-FIXTURE',status:'delivered',payment_status:'released',pickup_address:'Addis Ababa',
               dropoff_address:'Adama',driver_id:'driver',driver_name:'Fixture driver',truck_id:'truck',plate_number:'AA 123',
               created_at:'2026-12-12T21:00:00Z',delivered_at:'2026-12-13T08:00:00Z',price_etb:1000
             }]}};
@@ -117,6 +117,13 @@ try {
   await page.getByRole("button", { name: /HT-FIXTURE/ }).click();
   await page.getByRole("button", { name: "Open evidence", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "Unavailable or access denied" }).waitFor();
+  await page.goto(base + "#/admin/dispatch-history?tracking=HT-FIRST");
+  await page.getByRole("button", { name: /HT-FIRST/ }).click();
+  await page.getByRole("heading", { name: "HT-FIRST", exact: true }).waitFor();
+  await page.goto(base + "#/admin/dispatch-history?tracking=HT-SECOND");
+  await page.getByRole("button", { name: /HT-SECOND/ }).waitFor();
+  assert.equal(await page.getByRole("textbox", {name: "Tracking ID, plate, driver or Partner"}).inputValue(), "HT-SECOND");
+  assert.equal(await page.getByRole("heading", { name: "HT-FIRST", exact: true }).count(), 0);
   assert.deepEqual(errors, []);
   console.log("PASS Admin history, reports and driver rosters in EN/OR/AM across seven widths, including evidence denial and Fleet confirmation fixtures");
 } finally {
