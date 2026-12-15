@@ -1,0 +1,52 @@
+name: HALLO Pages credential preflight
+on:
+  push:
+    branches: [release/pages-readonly-preflight]
+    paths: [".github/workflows/pages-readonly-preflight.yml", ".github/pages-readonly-preflight.trigger"]
+permissions: {}
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/release/pages-readonly-preflight'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    environment:
+      name: github-pages
+      deployment: false
+    steps:
+      - name: Verify read-only credential
+        env:
+          HALLO_PAGES_SUPABASE_READ_TOKEN: ${{ secrets.HALLO_PAGES_SUPABASE_READ_TOKEN }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+        run: |
+          python3 - <<'PY'
+          import os, json, sys, urllib.request, urllib.error
+          ref = "febgayjolfrooaqenlje"
+          token = os.environ["HALLO_PAGES_SUPABASE_READ_TOKEN"]
+          if not token.strip():
+              sys.exit("FAIL: missing credential")
+          if os.environ["VITE_SUPABASE_URL"] not in (f"https://{ref}.supabase.co", f"https://{ref}.supabase.co/"):
+              sys.exit("FAIL: production URL mismatch")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect())
+          def read(path, payload=None):
+              req = urllib.request.Request(f"https://api.supabase.com/v1/projects/{ref}/database/{path}",
+                  data=None if payload is None else json.dumps(payload).encode(),
+                  headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+              try:
+                  with opener.open(req, timeout=30) as resp:
+                      data = json.load(resp)
+                      print(f"PASS: {path} HTTP {resp.status}")
+                      return data
+              except urllib.error.HTTPError as e:
+                  sys.exit(f"FAIL: {path} HTTP {e.code}")
+              except Exception:
+                  sys.exit(f"FAIL: {path} invalid response")
+          ledger = read("migrations")
+          if not isinstance(ledger,list) or not ledger or not all(isinstance(x,dict) and isinstance(x.get("version"),str) for x in ledger):
+              sys.exit("FAIL: invalid ledger")
+          if read("query/read-only", {"query":"select 1 as verified"}) != [{"verified":1}]:
+              sys.exit("FAIL: invalid read-only result")
+          print("PAGES CREDENTIAL RUNTIME PASS")
+          PY
