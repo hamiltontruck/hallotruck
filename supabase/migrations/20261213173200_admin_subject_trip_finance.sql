@@ -52,8 +52,8 @@ begin
     from linked_orders
   ), trip_totals as (
     select count(*) as trips,
-      count(*) filter (where status::text = 'delivered') as completed,
-      count(*) filter (where status::text in ('accepted', 'in_transit')) as active,
+      count(*) filter (where status::text = 'delivered' and current_match) as completed,
+      count(*) filter (where status::text in ('accepted', 'in_transit') and current_match) as active,
       count(*) filter (where status::text = 'cancelled') as cancelled,
       sum(price_etb) filter (where status::text = 'delivered' and current_match and not changed_assignment) as completed_freight_etb
     from trip_dates where p_from is null or (period_date >= v_start and period_date < v_end)
