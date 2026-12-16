@@ -55,12 +55,12 @@ const fixture = {
   {id:'p4',order_id:'o4',provider:'cbe',provider_ref:null,amount_etb:4000,event:'failed',created_at:now,reviewed_at:null},
  ],
  orders:[
-  {id:'o1',tracking_id:'HT-FIN-001',customer_id:'c1',customer_name:'Sofi Husse',driver_id:'d1',truck_id:'t1',pickup_address:'Addis Ababa',dropoff_address:'Dire Dawa',vehicle_type:'Dry Cargo',price_etb:125000,status:'delivered',payment_status:'released',created_at:now},
-  {id:'o2',tracking_id:'HT-FIN-002',customer_id:'c1',customer_name:'Sofi Husse',driver_id:'d1',truck_id:'t1',pickup_address:'Mojo',dropoff_address:'Adama',vehicle_type:'Dry Cargo',price_etb:25000,status:'in_transit',payment_status:'held_escrow',created_at:now},
-  {id:'o3',tracking_id:'HT-FIN-003',customer_id:'c1',customer_name:'Sofi Husse',driver_id:'d1',truck_id:'t1',pickup_address:'Addis Ababa',dropoff_address:'Adama',vehicle_type:'Flatbed',price_etb:5000,status:'cancelled',payment_status:'refunded',created_at:now},
-  {id:'o4',tracking_id:'HT-FIN-004',customer_id:'c1',customer_name:'Sofi Husse',driver_id:'d1',truck_id:'t1',pickup_address:'Adama',dropoff_address:'Dessie',vehicle_type:'Flatbed',price_etb:4000,status:'placed',payment_status:'unpaid',created_at:now},
+  {id:'o1',tracking_id:'HT-FIN-001',customer_id:'c1',customer_name:'Synthetic Customer',driver_id:'d1',truck_id:'t1',pickup_address:'Addis Ababa',dropoff_address:'Dire Dawa',vehicle_type:'Dry Cargo',price_etb:125000,status:'delivered',payment_status:'released',created_at:now},
+  {id:'o2',tracking_id:'HT-FIN-002',customer_id:'c1',customer_name:'Synthetic Customer',driver_id:'d1',truck_id:'t1',pickup_address:'Mojo',dropoff_address:'Adama',vehicle_type:'Dry Cargo',price_etb:25000,status:'in_transit',payment_status:'held_escrow',created_at:now},
+  {id:'o3',tracking_id:'HT-FIN-003',customer_id:'c1',customer_name:'Synthetic Customer',driver_id:'d1',truck_id:'t1',pickup_address:'Addis Ababa',dropoff_address:'Adama',vehicle_type:'Flatbed',price_etb:5000,status:'cancelled',payment_status:'refunded',created_at:now},
+  {id:'o4',tracking_id:'HT-FIN-004',customer_id:'c1',customer_name:'Synthetic Customer',driver_id:'d1',truck_id:'t1',pickup_address:'Adama',dropoff_address:'Dessie',vehicle_type:'Flatbed',price_etb:4000,status:'placed',payment_status:'unpaid',created_at:now},
  ],
- profiles:[{id:'d1',full_name:'Abiyu Nagash',phone:'+251911992609',email:'abiy@gmail.com',role:'driver'},{id:'c1',full_name:'Sofi Husse',phone:'+251913509926',email:'sofi@example.com',role:'customer'}],
+ profiles:[{id:'d1',full_name:'Synthetic Driver',phone:'0000000001',email:'driver@example.invalid',role:'driver'},{id:'c1',full_name:'Synthetic Customer',phone:'0000000002',email:'customer@example.invalid',role:'customer'}],
  deposits:[{id:'dep1',driver_id:'d1',amount_etb:10000,status:'active',created_at:now}],
  commissionCharges:[{id:'cc1',driver_id:'d1',order_id:'o1',payment_id:'p1',commission_etb:2500,status:'active',created_at:now}],
  commissionPayments:[],
@@ -69,6 +69,28 @@ const fixture = {
 };
 createRoot(document.getElementById('root')).render(React.createElement(AdminFinanceDashboardV3,{fixture}));
 await new Promise(r=>setTimeout(r,300));
+// Exercise the real React export handler without writing to disk or reaching Supabase.
+let exportedBlob, exportedName;
+const originalCreateObjectURL = URL.createObjectURL;
+const originalAnchorClick = HTMLAnchorElement.prototype.click;
+URL.createObjectURL = function(blob) { exportedBlob = blob; return originalCreateObjectURL.call(URL, blob); };
+HTMLAnchorElement.prototype.click = function() {
+  if (this.download === 'hallo-finance-v3-page.xlsx') { exportedName = this.download; return; }
+  return originalAnchorClick.call(this);
+};
+try {
+  const excelButton = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Excel page');
+  if (!excelButton || excelButton.disabled) throw new Error('Excel page export button is not available');
+  excelButton.click();
+  const bytes = new Uint8Array(await exportedBlob.arrayBuffer());
+  if (exportedName !== 'hallo-finance-v3-page.xlsx' || exportedBlob.type !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+      bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04 ||
+      !new TextDecoder().decode(bytes).includes('HT-FIN-001')) throw new Error('Invalid XLSX page download');
+  document.documentElement.dataset.xlsxExport = 'true';
+} finally {
+  URL.createObjectURL = originalCreateObjectURL;
+  HTMLAnchorElement.prototype.click = originalAnchorClick;
+}
 document.documentElement.dataset.overflow=String(document.documentElement.scrollWidth>document.documentElement.clientWidth||document.body.scrollWidth>document.body.clientWidth);
 document.documentElement.dataset.ready='true';
 `;
@@ -85,12 +107,12 @@ try {
     const profile = await mkdtemp(path.join(os.tmpdir(), "hallotruck-finance-v3-"));
     try {
       const dom = render(chrome, width, profile);
-      for (const expected of ['data-ready="true"','data-overflow="false"','Finance Dashboard V3','Today\'s revenue','Held escrow','Commission earned','SMART SIGNALS','Top routes','Payment providers','HT-FIN-001']) {
+      for (const expected of ['data-ready="true"','data-overflow="false"','data-xlsx-export="true"','Finance Dashboard V3','Today\'s revenue','Held escrow','Commission earned','SMART SIGNALS','Top routes','Payment providers','HT-FIN-001']) {
         if (!dom.includes(expected)) throw new Error(`Finance Dashboard V3 ${width}px smoke missing: ${expected}`);
       }
     } finally { await rm(profile,{recursive:true,force:true}); }
   }
-  console.log("Finance Dashboard V3 browser smoke passed at 320px, 360px, 390px and 412px with no horizontal overflow.");
+  console.log("Finance Dashboard V3 browser smoke and XLSX download passed at 320px, 360px, 390px and 412px with no horizontal overflow.");
 } finally {
   preview.kill("SIGTERM");
   await Promise.race([new Promise((resolve)=>preview.once("exit",resolve)),new Promise((resolve)=>setTimeout(resolve,2000))]);
