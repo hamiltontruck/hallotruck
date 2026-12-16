@@ -46,7 +46,11 @@ begin
     cross join lateral (
       select coalesce(bool_or(nullif(btrim(p.photo_path), '') is not null), false) as has_photo,
              coalesce(bool_or(nullif(btrim(p.signature_path), '') is not null), false) as has_signature
-      from public.delivery_proofs p where p.order_id = o.id
+      from (
+        select d.photo_path, d.signature_path from public.delivery_proofs d where d.order_id = o.id
+        union all
+        select c.photo_path, c.signature_path from public.admin_delivery_completions c where c.order_id = o.id
+      ) p
     ) proof
     where (coalesce(p_status, 'all') = 'all' or o.status::text = p_status)
       and (p_from is null or o.created_at >= p_from::timestamp at time zone 'Africa/Addis_Ababa')
