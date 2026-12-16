@@ -83,10 +83,17 @@ begin
       and (r.assigned_driver_id = p_driver_id or (p_truck_id is not null and o.current_match and not o.changed_assignment))
       and (p_from is null or (r.collected_at >= v_start and r.collected_at < v_end))
   ), accruals as (
-    select sum(a.commission_etb) as effective_commission_etb
+    select sum(a.commission_etb) filter (
+        where p_from is null or (a.commission_accrued_at >= v_start and a.commission_accrued_at < v_end)
+      ) as effective_commission_etb,
+      sum(a.driver_net_etb) filter (where a.released_at is not null and
+        (p_from is null or (a.released_at >= v_start and a.released_at < v_end))
+      ) as recorded_net_released_etb,
+      sum(a.driver_net_etb) filter (where a.released_at is null and
+        (p_from is null or (a.commission_accrued_at >= v_start and a.commission_accrued_at < v_end))
+      ) as recorded_net_awaiting_release_etb
     from public.admin_platform_commission_accruals() a join linked_orders o on o.id = a.order_id
-    where (a.driver_id = p_driver_id or (p_truck_id is not null and o.current_match and not o.changed_assignment))
-      and (p_from is null or (a.commission_accrued_at >= v_start and a.commission_accrued_at < v_end))
+    where a.driver_id = p_driver_id or (p_truck_id is not null and o.current_match and not o.changed_assignment)
   ), commission_submissions as (
     select sum(amount_etb) filter (where status = 'approved'
         and (p_from is null or (reviewed_at >= v_start and reviewed_at < v_end))) as verified_commission_paid_etb,

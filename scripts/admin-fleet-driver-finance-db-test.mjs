@@ -33,7 +33,7 @@ try {
       amount_collected numeric, driver_net_etb numeric, deposit_consumed_etb numeric, collected_at timestamptz);
     create table driver_commission_payments(driver_id uuid, amount_etb numeric, status text, reviewed_at timestamptz, submitted_at timestamptz);
     create table financial_corrections(order_id uuid, amount_etb numeric, driver_commission_reversal_etb numeric, correction_type text, created_at timestamptz);
-    create table fixture_accruals(order_id uuid, driver_id uuid, commission_etb numeric, commission_accrued_at timestamptz);
+    create table fixture_accruals(order_id uuid, driver_id uuid, commission_etb numeric, commission_accrued_at timestamptz, driver_net_etb numeric, released_at timestamptz);
     create function private.require_active_leadership(text) returns void language plpgsql security definer as $$
     begin
       if not exists (select 1 from public.profiles where id = auth.uid() and role in ('admin','ceo') and driver_status <> 'suspended')
@@ -67,7 +67,7 @@ try {
     ($3,$2,'refunded',120,'2026-12-13T05:00:00Z','2026-12-13T05:00:00Z'),
     ($4,$5,'released',600,'2026-12-13T05:00:00Z','2026-12-13T05:00:00Z')`, [id(61), order, id(62), id(63), id(51)]);
   await db.query("insert into driver_trip_payment_results values ($1,$2,$3,'cash_received',1000,980,6,'2026-12-12T21:00:00Z')", [order, driver, id(61)]);
-  await db.query("insert into fixture_accruals values ($1,$2,18,'2026-12-12T21:00:00Z')", [order, driver]);
+  await db.query("insert into fixture_accruals values ($1,$2,18,'2026-12-12T21:00:00Z',862,'2026-12-13T03:00:00Z')", [order, driver]);
   await db.query(`insert into driver_commission_payments values
     ($1,4,'approved','2026-12-13T05:00:00Z','2026-12-12T10:00:00Z'),
     ($1,3,'pending',null,'2026-12-13T05:00:00Z')`, [driver]);
@@ -108,6 +108,8 @@ try {
   assert.equal(day.driver.recorded_driver_net_etb, 980);
   assert.equal(day.commission.verified_commission_paid_etb, 4);
   assert.equal(day.commission.commission_reversals_etb, 2);
+  assert.equal(day.commission.recorded_net_released_etb, 862);
+  assert.equal(day.commission.recorded_net_awaiting_release_etb, null);
   assert.equal(day.unresolved_attribution, 1);
   for (const [from, through] of [["2026-12-01", "2026-12-31"], ["2026-01-01", "2026-12-31"], [null, null]]) {
     const summary = await report(from, through);
