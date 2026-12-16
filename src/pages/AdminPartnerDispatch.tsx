@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   cancelPartnerJob,
   confirmPartnerJob,
@@ -79,6 +80,7 @@ export function AdminPartnerDispatch() {
         <div className="min-w-0">
           <p className="font-mono text-[10px] tracking-[.2em] text-amber-dim">ADMIN / PARTNER DISPATCH</p>
           <h1 className="mt-2 break-words font-display text-3xl font-bold">Partner job requests</h1>
+          <Link to="/admin/dispatch-history" className="mt-2 inline-flex min-h-11 items-center font-semibold underline">Dispatch history</Link>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-steel">Offer an unassigned placed order to one active Partner. The Partner selects a compliant driver-bound truck; Admin or CEO performs the final assignment.</p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading || Boolean(busyKey)} className="min-h-11 shrink-0 border border-asphalt/20 px-4 py-3 text-xs font-semibold disabled:opacity-40">Refresh</button>
