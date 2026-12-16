@@ -14,8 +14,12 @@ import { AdminToolShell } from "./components/admin/AdminToolShell";
 import { SmartLogistics } from "./pages/SmartLogistics";
 import { AdminCeoOverview } from "./pages/AdminCeoOverview";
 import { AdminDriverCompliance } from "./pages/AdminDriverCompliance";
+import { AdminSubjectTripFinance } from "./pages/AdminSubjectTripFinance";
+import { AdminDispatchHistory } from "./pages/AdminDispatchHistory";
 import { AdminDriverFinanceSearch } from "./pages/AdminDriverFinanceSearch";
 import { AdminDriverCommission } from "./pages/AdminDriverCommission";
+import { AdminFleetVehicleHistory } from "./pages/AdminFleetVehicleHistory";
+import { AdminFleetDrivers } from "./pages/AdminFleetDrivers";
 import { AdminFleetMaintenance } from "./pages/AdminFleetMaintenance";
 import { AdminQuotePricing } from "./pages/AdminQuotePricing";
 import { AdminPaymentWorkspace } from "./pages/AdminPaymentWorkspace";
@@ -136,12 +140,16 @@ export default function App(){return <LanguageProvider><RuntimeLocalization /><P
 <Route path="/admin/ai-assistant" element={<AdminGate><AdminToolShell><AdminAiAssistant /></AdminToolShell></AdminGate>} />
 <Route path="/admin/finance" element={<AdminGate><AdminToolShell><AdminFinanceDashboardV3 /></AdminToolShell></AdminGate>} />
 <Route path="/admin/partner-finance" element={<AdminGate><AdminToolShell><AdminPartnerFinance /></AdminToolShell></AdminGate>} />
+<Route path="/admin/trip-finance" element={<AdminGate><AdminToolShell><AdminSubjectTripFinance /></AdminToolShell></AdminGate>} />
+<Route path="/admin/dispatch-history" element={<AdminGate><AdminToolShell><AdminDispatchHistory /></AdminToolShell></AdminGate>} />
 <Route path="/admin/partner-dispatch" element={<AdminGate><AdminToolShell><AdminPartnerDispatch /></AdminToolShell></AdminGate>} />
 <Route path="/admin/partner-orders" element={<AdminGate><AdminToolShell><AdminPartnerOrderReview /></AdminToolShell></AdminGate>} />
 <Route path="/admin/driver-compliance" element={<AdminGate><AdminToolShell><AdminDriverCompliance /></AdminToolShell></AdminGate>} />
 <Route path="/admin/partner-driver-compliance" element={<AdminGate><AdminToolShell><AdminDriverCompliance scope="partner" /></AdminToolShell></AdminGate>} />
 <Route path="/admin/driver-finance-search" element={<AdminGate><AdminToolShell><AdminDriverFinanceSearch /></AdminToolShell></AdminGate>} />
 <Route path="/admin/driver-commission" element={<AdminGate><AdminToolShell><AdminDriverCommission /></AdminToolShell></AdminGate>} />
+<Route path="/admin/fleet-vehicle-history" element={<AdminGate><AdminToolShell><AdminFleetVehicleHistory /></AdminToolShell></AdminGate>} />
+<Route path="/admin/fleet-drivers" element={<AdminGate><AdminToolShell><AdminFleetDrivers /></AdminToolShell></AdminGate>} />
 <Route path="/admin/fleet-maintenance" element={<AdminGate><AdminToolShell><div className="fleet-maintenance-mobile"><AdminFleetMaintenance /></div></AdminToolShell></AdminGate>} />
 <Route path="/admin/quote-pricing" element={<AdminGate><AdminToolShell><AdminQuotePricing /></AdminToolShell></AdminGate>} />
 <Route path="/admin/payment-review" element={<AdminGate><AdminToolShell><AdminPaymentReviewWorkspace /></AdminToolShell></AdminGate>} />
