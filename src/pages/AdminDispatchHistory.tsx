@@ -15,12 +15,26 @@ const field = "mt-1 block min-h-11 w-full min-w-0 border border-asphalt/20 bg-wh
 const button = "inline-flex min-h-11 items-center justify-center border border-asphalt/20 px-3 font-semibold disabled:opacity-40";
 
 export function AdminDispatchHistory() {
-  const { language } = useLanguage();
-  const labels = copy[language] ?? copy.en;
   const [params] = useSearchParams();
   const tracking = params.get("tracking") || "";
   const driverId = params.get("driver") || undefined;
   const truckId = params.get("truck") || undefined;
+
+  return <DispatchHistorySearch
+    key={JSON.stringify([tracking, driverId, truckId])}
+    tracking={tracking}
+    driverId={driverId}
+    truckId={truckId}
+  />;
+}
+
+function DispatchHistorySearch({ tracking, driverId, truckId }: {
+  tracking: string;
+  driverId?: string;
+  truckId?: string;
+}) {
+  const { language } = useLanguage();
+  const labels = copy[language] ?? copy.en;
   const [filters, setFilters] = useState<DispatchFilters>({ page: 1, search: tracking, driverId, truckId });
   const [query, setQuery] = useState(tracking);
   const [results, setResults] = useState<DispatchPage>();
