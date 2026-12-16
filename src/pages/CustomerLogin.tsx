@@ -225,12 +225,12 @@ export function CustomerLogin({
       </section>
 
       <section className="grid place-items-center p-5 py-10">
-        <form onSubmit={submit} className="w-full max-w-md border border-line bg-white p-7 sm:p-9">
+        <form onSubmit={submit} className="w-full min-w-0 max-w-md border border-line bg-white p-5 sm:p-9">
           <div className="relative">
             <div className="absolute right-0 top-0 lg:hidden"><LanguageSwitcher /></div>
-            <div className="px-14 text-center">
+            <div className="px-1 pt-10 text-center sm:px-14 sm:pt-0">
               <Link to="/" className="font-display text-xl font-bold">HALLO<span className="text-amber">TRUCK</span></Link>
-              <p className="mt-2 whitespace-nowrap font-mono text-[10px] tracking-[.16em] text-emerald-700">
+              <p className="mt-2 font-mono text-[10px] tracking-[.16em] text-emerald-700">
                 SHIPPERS <span className="text-amber">•</span> CUSTOMERS <span className="text-amber">•</span> ORDER
               </p>
             </div>

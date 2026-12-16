@@ -1,3 +1,4 @@
+import type { LineString } from "geojson";
 import { DRIVER_VEHICLE_TYPES } from "../domain/driver-vehicle-types";
 import { supabase } from "./supabase.client";
 import type { DriverWorkspace } from "./partner-driver.service";
@@ -350,7 +351,7 @@ export interface NavigationStep {
 }
 
 export interface NavigationRoute {
-  geometry: GeoJSON.LineString;
+  geometry: LineString;
   distanceKm: number;
   durationMin: number;
   steps: NavigationStep[];

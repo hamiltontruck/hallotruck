@@ -20,10 +20,10 @@ const bundle=await build({stdin:{contents:`
  export function recordPayment(){throw Error('Must not create another payment')};export function assignOrder(){throw Error('Must not assign')};export function openDeliveryProof(){};export function printInvoice(){};
  `:path==='map'?`export function CustomerLiveTripMap(){return null}`:`
  export const supabase={auth:{async getUser(){return {data:{user:{id:'admin'}},error:null}}},storage:{from(){return {async upload(path){window.calls.push({kind:'upload',path});return {error:null}},async remove(){return {error:null}}}}},
- async rpc(name,args){window.calls.push({name,args});if(name==='admin_attach_payment_receipt')window.fixture.payments[0].receipt_path=args.p_receipt_path;return {data:[],error:null}},
+ async rpc(name,args){if(name==='admin_payment_collection_page'){window.collectionRequest=args;return {data:{page:1,pages:1,total:1,counts:{all_count:1,paid_count:1},rows:[{order:window.fixture.orders[0],state:'paid',deliveredAction:false,summary:{invoiceTotal:30000,verifiedPaid:30000,pendingVerification:0,balanceToPay:0,customerCredit:0,ledgerAnomaly:0,legacyRefundRestored:0}}]},error:null}}window.calls.push({name,args});if(name==='admin_attach_payment_receipt'){window.fixture.payments[0].receipt_path=args.p_receipt_path;return {data:null,error:{message:'Connection interrupted'}}}return {data:[],error:null}},
  channel(){const q={on(){return q},subscribe(){return q}};return q},removeChannel(){},
  from(table){let id;const value=()=>({data:table==='profiles'?{id,full_name:'Fami Musa',driver_status:'approved'}:table==='trucks'?{id,plate_number:'ET-87665',vehicle_type:'Truck'}:table==='payments'?window.fixture.payments:[],error:null});
- const q={select(){return q},eq(k,v){id=v;if(table==='profiles'||table==='trucks')window.assignmentQueries.push({table,k,v});return q},order(){return q},limit(){return q},async maybeSingle(){return value()},then(a,b){return Promise.resolve(value()).then(a,b)}};return q;}};
+ const q={select(){return q},in(k,ids){if(k==='order_id')window.collectionScope=ids;return q},range(start){if(table==='payments'&&start===0)return Promise.resolve({data:Array.from({length:500},(_,i)=>({id:'failed-'+i,order_id:'order-1',event:'failed',amount_etb:10,provider_ref:null})),error:null});return Promise.resolve(start===0||table==='payments'?value():{data:[],error:null})},eq(k,v){id=v;if(table==='profiles'||table==='trucks')window.assignmentQueries.push({table,k,v});return q},order(){return q},limit(){return q},async maybeSingle(){return table==='payments'?{data:window.fixture.payments[0],error:null}:value()},then(a,b){return Promise.resolve(value()).then(a,b)}};return q;}};
  `}));
  }}]});
 const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end('<div id="root"></div><script>'+bundle.outputFiles[0].text+'</script>')});
@@ -54,6 +54,9 @@ try{
  await page.goto(url+'?collection');
  await page.getByRole('button',{name:'Open payment collection',exact:true}).click();
  await page.getByRole('button',{name:'All 1',exact:true}).click();
+ await page.getByRole('searchbox',{name:'Search orders'}).fill('FIXTURE');
+ await page.getByRole('button',{name:'Open control →',exact:true}).waitFor();
+ await page.waitForFunction(()=>window.collectionRequest.p_search==='FIXTURE');
  await page.getByRole('button',{name:'Open control →',exact:true}).click();
  await page.getByText('Fami Musa',{exact:true}).waitFor();
  await page.getByText('ET-87665',{exact:true}).first().waitFor();

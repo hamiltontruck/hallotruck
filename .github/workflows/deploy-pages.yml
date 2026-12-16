@@ -36,9 +36,8 @@ jobs:
         run: npm run lint
       - name: Business regression tests
         run: npm run test:regression
-      - name: Block deploy when production migrations are behind
-        if: github.event_name != 'pull_request'
-        run: node scripts/verify-production-migration-parity.mjs
+      - name: Test production migration gate
+        run: node --test tests/production-migration-parity.test.mjs
       - name: Build
         run: npm run build
         env:
@@ -122,23 +121,35 @@ jobs:
       - name: Validate combined Pages artifact
         run: node scripts/verify-pages-artifact.mjs
       - name: Configure Pages
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v5
         with:
           enablement: true
       - name: Upload site
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
     steps:
+      - name: Checkout release source
+        uses: actions/checkout@v4
+      - name: Setup Node for production schema verification
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Block deploy when production migrations are behind
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: node scripts/verify-production-migration-parity.mjs
+        env:
+          HALLO_PAGES_SUPABASE_READ_TOKEN: ${{ secrets.HALLO_PAGES_SUPABASE_READ_TOKEN }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

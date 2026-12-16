@@ -79,6 +79,20 @@ try {
   assert.equal(row.raw_payload.receipt_attached_by, admin);
   assert.ok(row.raw_payload.receipt_attached_at);
   assert.equal((await db.query("select count(*)::int as count from public.payments")).rows[0].count, 5);
+  await db.exec(`
+    grant usage on schema storage to authenticated;
+    grant select, delete on storage.objects to authenticated;
+    alter table storage.objects enable row level security;
+    alter table public.payments enable row level security;
+    create policy "fixture owner can see objects" on storage.objects for select to authenticated using (true);
+    create policy "payment receipts customer cleanup" on storage.objects for delete to authenticated using (true);
+  `);
+  await db.exec(await readFile(new URL("../supabase/migrations/20261204201200_preserve_attached_payment_evidence.sql", import.meta.url), "utf8"));
+  await db.exec("set role authenticated");
+  await assert.rejects(db.query("select receipt_path from public.payments"), {code: "42501"});
+  const remove = (path) => db.query("delete from storage.objects where name=$1 returning name", [path]);
+  assert.equal((await remove(validPath)).rows.length, 0, "linked evidence survives lost ledger access");
+  assert.equal((await remove(secondPath)).rows.length, 1, "the owner can still clean up an unlinked upload");
   console.log("Admin receipt attachment preserves the existing payment and keeps verification separate");
 } finally {
   await db.close();

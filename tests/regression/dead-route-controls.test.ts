@@ -229,7 +229,7 @@ test("Admin fleet actions explain shared workflow locks", () => {
   const smoke = readFileSync(path.join(process.cwd(), "scripts/fleet-enterprise-e2e-smoke.mjs"), "utf8");
 
   assert.match(source, /executeAction = \(action\) => action\(\)/);
-  assert.match(source, /if \(activeAction\) return;/);
+  assert.match(source, /if \(mutationInFlight\.current\) return;/);
   assert.match(source, /id="admin-fleet-action-guidance" role="status" aria-live="polite"/);
   assert.match(source, /Registering a fleet vehicle\. Other fleet actions are temporarily locked until this update finishes\./);
   assert.match(source, /Creating a fleet branch\. Other fleet actions are temporarily locked until this update finishes\./);
