@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminFinancePaymentCollection } from "../components/admin/AdminFinancePaymentCollection";
 import { formatEtb } from "../utils/currency";
+import { buildFinanceV3Xlsx, FINANCE_XLSX_FILENAME, FINANCE_XLSX_MIME } from "../utils/finance-v3-xlsx";
 import {
   computeFinanceSummary,
   dailySeries,
@@ -35,13 +36,16 @@ const EMPTY_REPORT: FinanceV3Report = {
   drilldown: { page: 1, pageSize: 50, total: 0, totalPages: 1, rows: [] },
 };
 
-function download(name: string, content: string, type: string) {
+function download(name: string, content: string | ArrayBuffer, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = name;
+  document.body.appendChild(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  anchor.remove();
+  // Give mobile browsers time to consume the download before revoking the URL.
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 function csvCell(value: unknown) { return `"${String(value ?? "").replace(/"/g, '""')}"`; }
@@ -216,9 +220,7 @@ export function AdminFinanceDashboardV3({ fixture }: Props) {
   }
 
   function exportExcel() {
-    const header = ["Tracking", "Provider", "Reference", "Event", "Amount ETB", "Driver", "Route", "Created"].join("\t");
-    const body = report.drilldown.rows.map((row) => [row.tracking_id, row.provider, row.provider_ref ?? "", row.event, row.amount_etb, row.driver_name ?? "", `${row.pickup_address} → ${row.dropoff_address}`, row.created_at].join("\t")).join("\n");
-    download("hallo-finance-v3-page.xls", `${header}\n${body}`, "application/vnd.ms-excel;charset=utf-8");
+    download(FINANCE_XLSX_FILENAME, buildFinanceV3Xlsx(report.drilldown.rows), FINANCE_XLSX_MIME);
   }
 
   return <main className="min-h-screen overflow-x-hidden bg-[#f5f3ed] p-4 text-asphalt sm:p-7 lg:p-10">
@@ -226,7 +228,7 @@ export function AdminFinanceDashboardV3({ fixture }: Props) {
       <section className="bg-asphalt p-5 text-white sm:p-8">
         <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
           <div><p className="font-mono text-[10px] tracking-[.22em] text-amber">ENTERPRISE FINANCE INTELLIGENCE</p><h1 className="mt-3 font-display text-3xl font-bold sm:text-4xl">Finance Dashboard V3</h1><p className="mt-3 max-w-3xl text-sm leading-6 text-white/60">DB-backed revenue, escrow, commission, wallet, trend and exception intelligence without bulk ledger loading.</p></div>
-          <div className="flex flex-wrap gap-2"><button type="button" onClick={exportCsv} className="min-h-11 border border-white/20 px-4 py-3 text-xs font-semibold">CSV page</button><button type="button" onClick={exportExcel} className="min-h-11 border border-white/20 px-4 py-3 text-xs font-semibold">Excel page</button><button type="button" onClick={() => window.print()} className="min-h-11 bg-amber px-4 py-3 text-xs font-semibold text-asphalt">PDF / Print</button></div>
+          <div className="flex flex-wrap gap-2"><button type="button" onClick={exportCsv} className="min-h-11 border border-white/20 px-4 py-3 text-xs font-semibold">CSV page</button><button type="button" onClick={exportExcel} disabled={loading || !!error} className="min-h-11 border border-white/20 px-4 py-3 text-xs font-semibold disabled:opacity-35">Excel page</button><button type="button" onClick={() => window.print()} className="min-h-11 bg-amber px-4 py-3 text-xs font-semibold text-asphalt">PDF / Print</button></div>
         </div>
         <p className="mt-5 font-mono text-[9px] tracking-wide text-white/35">LIVE · updated {updatedAt.toLocaleTimeString()}</p>
       </section>
