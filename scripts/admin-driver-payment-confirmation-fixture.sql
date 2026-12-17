@@ -6,54 +6,15 @@ create role authenticated;
 create schema private;
 create schema auth;
 create schema storage;
+create role service_role;
 create table auth.users (id uuid primary key);
 create function auth.uid() returns uuid language sql stable as
   $$ select current_setting('fixture.actor', true)::uuid $$;
-create function private.is_admin_or_ceo() returns boolean language sql stable as
-  $$ select auth.uid() = '00000000-0000-0000-0000-000000000001'::uuid $$;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-create table storage.objects (bucket_id text, name text, metadata jsonb);
-create table public.profiles (id uuid primary key, role text, full_name text, driver_status text);
-create function private.require_active_leadership(text) returns void language plpgsql as
-  $$ begin
-    if private.is_admin_or_ceo() is not true then
-      raise exception 'Active leadership required' using errcode = '42501';
-    end if;
-  end $$;
-create table public.trucks (id uuid primary key, status text, updated_at timestamptz, maintenance_status text);
-create table public.delivery_proofs (order_id uuid, recipient_name text, photo_path text, signature_path text);
-create table public.orders (id uuid primary key, driver_id uuid, status text, price_etb numeric, payment_status text, truck_id uuid, delivered_at timestamptz);
-create type public.payment_event as enum ('initiated', 'held_escrow', 'released', 'refunded', 'failed');
-create type public.order_status as enum ('delivered', 'in_transit');
-alter table public.orders alter column status type public.order_status using status::public.order_status;
-create table public.payments (
-  id uuid primary key default gen_random_uuid(), order_id uuid not null references public.orders,
-  provider text, provider_ref text, amount_etb numeric, event public.payment_event, raw_payload jsonb
-);
-create table public.driver_payment_confirmations (
-  payment_id uuid primary key, order_id uuid, driver_id uuid, confirmed_at timestamptz,
-  released_at timestamptz, gross_etb numeric, commission_percent numeric, commission_etb numeric,
-  driver_net_etb numeric, commission_accrued_at timestamptz
-);
-create table public.driver_trip_payment_results (order_id uuid, result_type text, commission_etb numeric);
-create table public.driver_payment_confirmation_events (payment_id uuid, actor_id uuid);
-create table public.driver_commission_charges (
-  payment_id uuid primary key, driver_id uuid, order_id uuid, gross_etb numeric, commission_etb numeric,
-  source text, status text default 'active'
-);
-create table public.driver_commission_payments (
-  driver_id uuid, provider text, transaction_id text unique, amount_etb numeric, receipt_path text,
-  status text, reviewed_by uuid, reviewed_at timestamptz
-);
-create table public.financial_corrections (
-  source_payment_id uuid references public.payments,
-  refund_payment_id uuid references public.payments,
-  amount_etb numeric not null check (amount_etb > 0)
-);
-create function private.payment_reference_key(text) returns text language sql immutable
-  as $$ select lower(btrim(coalesce($1, ''))) $$;
-create function public.recompute_order_payment_status(uuid) returns void language sql
-  as $$ update public.orders set payment_status = 'released' where id = $1 $$;
+create table storage.objects (bucket_id text, name text, metadata jsonb,
+  id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now());
+create function auth.role() returns text language sql stable as $$ select 'authenticated'::text $$;
+\ir admin-driver-payment-confirmation-schema.sql
 
 -- The fixture runner loads the existing transition and financial trigger before
 -- loading the candidate migration and executing the cases below.
@@ -65,6 +26,7 @@ begin
 end;
 $$;
 \ir ../supabase/migrations/20261215190000_admin_driver_payment_confirmation.sql
+\ir ../supabase/migrations/20261215190100_admin_driver_payment_reconciliation.sql
 do $$
 begin
   assert not has_function_privilege('anon', 'private.effective_payment_amount(uuid)', 'execute');
@@ -96,7 +58,7 @@ declare
   direct_receipt text := actor || '/admin-driver-payment/' || direct_order || '/10000000-0000-0000-0000-000000000007.pdf';
   direct_payment uuid;
 begin
-  insert into storage.objects values ('driver-commission-receipts', held_receipt, '{"mimetype":"application/pdf","size":100}'), ('driver-commission-receipts', direct_receipt, '{"mimetype":"application/pdf","size":100}');
+  insert into storage.objects (bucket_id,name,metadata) values ('driver-commission-receipts', held_receipt, '{"mimetype":"application/pdf","size":100}'), ('driver-commission-receipts', direct_receipt, '{"mimetype":"application/pdf","size":100}');
   perform set_config('fixture.actor', driver::text, false);
   begin
     perform public.admin_confirm_driver_payment(held_order, driver, held_payment, 'hallo', 1000,
@@ -149,7 +111,7 @@ declare
 begin
   assert private.effective_payment_amount(payment) = 800;
   assert private.effective_payment_amount('00000000-0000-0000-0000-000000000099') is null;
-  insert into storage.objects values ('driver-commission-receipts', receipt, '{"mimetype":"application/pdf","size":100}');
+  insert into storage.objects (bucket_id,name,metadata) values ('driver-commission-receipts', receipt, '{"mimetype":"application/pdf","size":100}');
   begin
     perform public.admin_confirm_driver_payment(order_id, '00000000-0000-0000-0000-000000000002',
       payment, 'hallo', 800, 'bank', 'payout-corrected', receipt, 'Fixture refund reconciliation required');
@@ -161,5 +123,35 @@ begin
   assert not exists (select 1 from public.driver_payment_confirmations where payment_id = payment);
   assert not exists (select 1 from public.admin_driver_payment_confirmation_events where payment_id = payment);
   assert (select count(*) = 1 from public.driver_commission_payments);
+end;
+$$;
+
+do $$
+declare
+  driver constant uuid := '00000000-0000-0000-0000-000000000002';
+  escrow constant uuid := '00000000-0000-0000-0000-000000000005';
+  held_order constant uuid := '00000000-0000-0000-0000-000000000003';
+begin
+  perform set_config('fixture.actor', driver::text, false);
+  assert (select balance_etb = 20 and charged_etb = 40 and approved_paid_etb = 20
+    from public.my_driver_commission_summary());
+  assert (select commission_due_etb = 20 from public.driver_financial_summary(driver));
+  perform public.driver_record_trip_payment_result(held_order, 'payment_not_received', null, 'Separate dispute');
+  assert (select payment_status = 'released' from public.orders where id = held_order);
+  assert (select count(*) = 1 and sum(commission_etb) = 0 from public.driver_trip_payment_results where order_id = held_order);
+
+  perform set_config('fixture.actor', '00000000-0000-0000-0000-000000000001', false);
+  perform public.admin_reverse_payment(escrow, 500, 'Fixture partial refund', 'partial_refund', gen_random_uuid());
+  assert (select earned = 30 and retained_withholding = 10 and refund_credit = 10
+    from private.driver_commission_position(driver));
+  assert (select commission_due_etb = 20 from public.driver_financial_summary(driver));
+  perform public.admin_reverse_payment(escrow, 500, 'Fixture remaining refund', 'full_refund', gen_random_uuid());
+  assert (select earned = 20 and retained_withholding = 0 and refund_credit = 20
+    from private.driver_commission_position(driver));
+  assert (select count(*) = 2 from public.driver_commission_withholding_credits where source_payment_id = escrow);
+  assert (select commission_due_etb = 20 from public.driver_financial_summary(driver));
+  assert (public.admin_finance_v3_report()->'summary'->>'commissionCredited')::numeric = 20;
+  assert (select amount_etb = 20 from public.driver_commission_payments where withholding_payment_id = escrow);
+  assert (select amount_etb = 1000 from public.payments where id = escrow);
 end;
 $$;

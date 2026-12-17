@@ -1,0 +1,218 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { spawn, execFileSync } from "node:child_process";
+
+const { API_URL: origin, ANON_KEY: anon, SERVICE_ROLE_KEY: service, DB_URL: db } = process.env;
+assert.ok(origin && anon && service && db, "Missing runner-local Supabase bindings");
+assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
+
+function sql(query) {
+  return execFileSync("psql", [db, "-XqAt", "-v", "ON_ERROR_STOP=1", "-c", query], { encoding: "utf8" }).trim();
+}
+
+async function request(path, { token = anon, key = anon, method = "GET", body, raw = false } = {}) {
+  const response = await fetch(origin + path, {
+    method,
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${token}`,
+      ...(body === undefined ? {} : { "Content-Type": raw ? "application/pdf" : "application/json" }),
+    },
+    body: body === undefined || raw ? body : JSON.stringify(body),
+  });
+  const text = await response.text();
+  let data;
+  try { data = JSON.parse(text); } catch { data = text; }
+  return { status: response.status, data };
+}
+
+const rpc = (name, token, body = {}) => request(`/rest/v1/rpc/${name}`, { token, body, method: "POST" });
+const uuid = value => {
+  assert.match(value, /^[0-9a-f-]{36}$/i);
+  return `'${value}'::uuid`;
+};
+function isOk(response, operation) {
+  assert.ok(response.status >= 200 && response.status < 300,
+    `${operation} failed with HTTP ${response.status} and code ${response.data?.code ?? "none"}`);
+  return response.data;
+}
+async function account(role, status) {
+  const email = `qa-${role}-${randomUUID()}@example.test`;
+  const password = `A!1-${randomUUID()}`;
+  const user = isOk(await request("/auth/v1/admin/users", {
+    method: "POST", token: service, key: service,
+    body: { email, password, email_confirm: true, app_metadata: { role } },
+  }), "create synthetic account");
+  sql(`insert into public.profiles values (${uuid(user.id)},'${role}','Fixture ${role}','${status}')`);
+  const signIn = isOk(await request("/auth/v1/token?grant_type=password", {
+    method: "POST", body: { email, password },
+  }), "password sign-in");
+  return { id: user.id, token: signIn.access_token };
+}
+const admin = await account("admin", "active");
+const driver = await account("driver", "approved");
+const suspended = await account("admin", "suspended");
+const bucket = "driver-commission-receipts";
+const pdf = "%PDF-1.4\nSynthetic PR592 receipt\n%%EOF\n";
+const upload = (actor, path) => request(`/storage/v1/object/${bucket}/${path}`, {
+  token: actor.token, method: "POST", raw: true, body: pdf,
+});
+const sign = (actor, path) => request(`/storage/v1/object/sign/${bucket}/${path}`, {
+  token: actor.token, method: "POST", body: { expiresIn: 60 },
+});
+const receiptFor = order => `${admin.id}/admin-driver-payment/${order}/${randomUUID()}.pdf`;
+const order = () => {
+  const id = randomUUID();
+  sql(`insert into public.orders(id,driver_id,status,price_etb,delivered_at,payment_status)
+      values (${uuid(id)},${uuid(driver.id)},'delivered',1000,now(),'held_escrow')`);
+  return id;
+};
+const callFor = (id, payment, custody, method, reference, receipt) => ({
+  p_order_id: id, p_driver_id: driver.id, p_payment_id: payment,
+  p_custody: custody, p_amount_etb: 1000, p_method: method, p_transaction_id: reference,
+  p_receipt_path: receipt, p_reason: "Synthetic verified evidence",
+});
+const confirm = (actor, body) => rpc("admin_confirm_driver_payment", actor.token, body);
+const heldOrder = order();
+const heldPayment = randomUUID();
+sql(`insert into public.payments (id,order_id,provider,provider_ref,amount_etb,event)
+  values (${uuid(heldPayment)},${uuid(heldOrder)},'telebirr','qa-customer',1000,'held_escrow')`);
+const receipt = receiptFor(heldOrder);
+isOk(await upload(admin, receipt), "private receipt upload");
+assert.ok((await upload(driver, `${driver.id}/admin-driver-payment/${heldOrder}/${randomUUID()}.pdf`)).status >= 400);
+assert.ok((await sign(driver, receipt)).status >= 400);
+const signed = isOk(await sign(admin, receipt), "Admin signed receipt URL");
+assert.match(signed.signedURL, /^\/object\/sign\//);
+const downloaded = await fetch(origin + "/storage/v1" + signed.signedURL);
+assert.equal(downloaded.status, 200);
+assert.equal(await downloaded.text(), pdf);
+
+const held = callFor(heldOrder, heldPayment, "hallo", "telebirr", "qa-hallo", receipt);
+for (const actor of [driver, suspended, { token: anon }]) {
+  assert.ok((await confirm(actor, held)).status >= 400, "Unauthorized confirmation");
+}
+assert.equal(isOk(await confirm(admin, held), "escrow confirmation"), heldPayment);
+assert.equal(isOk(await confirm(admin, held), "lost-response confirmation retry"), heldPayment);
+assert.equal(sql(`select commission_etb || ':' || driver_net_etb from public.admin_driver_payment_confirmation_events where payment_id=${uuid(heldPayment)}`), "20.00:980.00");
+assert.equal(sql(`select amount_etb from public.payments where id=${uuid(heldPayment)}`), "1000");
+
+const directOrder = order();
+const directReceipt = receiptFor(directOrder);
+isOk(await upload(admin, directReceipt), "direct receipt");
+const direct = callFor(directOrder, null, "driver", "awash_bank", "qa-direct", directReceipt);
+const directIds = await Promise.all([confirm(admin, direct), confirm(admin, direct)]);
+assert.equal(isOk(directIds[0], "first concurrent confirmation"), isOk(directIds[1], "concurrent retry"));
+assert.equal(sql(`select count(*) from public.payments where order_id=${uuid(directOrder)}`), "1");
+assert.equal(sql(`select count(*) from public.driver_commission_charges where order_id=${uuid(directOrder)}`), "1");
+
+const duplicateOrder = order();
+const duplicateReceipt = receiptFor(duplicateOrder);
+isOk(await upload(admin, duplicateReceipt), "duplicate case receipt");
+const duplicate = await confirm(admin, callFor(duplicateOrder, null, "driver", "telebirr", "QA-CUSTOMER", duplicateReceipt));
+assert.equal(duplicate.data.code, "23505");
+assert.equal(sql(`select count(*) from public.payments where order_id=${uuid(duplicateOrder)}`), "0");
+
+const cashOrder = order();
+const cashPayment = randomUUID();
+sql(`insert into public.payments (id,order_id,provider,amount_etb,event)
+  values (${uuid(cashPayment)},${uuid(cashOrder)},'cash_to_driver',1000,'released');
+  insert into public.driver_commission_charges(payment_id,driver_id,order_id,gross_etb,commission_etb,source)
+  values (${uuid(cashPayment)},${uuid(driver.id)},${uuid(cashOrder)},1000,20,'cash_to_driver')`);
+const cashReceipt = receiptFor(cashOrder);
+isOk(await upload(admin, cashReceipt), "cash receipt");
+isOk(await confirm(admin, callFor(cashOrder, cashPayment, "driver", "cash", "qa-cash-evidence", cashReceipt)), "cash confirmation without provider reference");
+assert.equal(sql(`select original_provider_reference is null from public.admin_driver_payment_confirmation_events where payment_id=${uuid(cashPayment)}`), "t");
+
+const walletDue = async () => Number(isOk(await rpc("my_driver_commission_summary", driver.token), "Driver wallet")[0].balance_etb);
+assert.equal(await walletDue(), 40);
+const driverSummary = isOk(await rpc("driver_financial_summary", driver.token, { p_driver_id: driver.id }), "Driver financial summary");
+assert.equal(Number(driverSummary[0].commission_due_etb), 40);
+isOk(await rpc("driver_record_trip_payment_result", driver.token, {
+  p_order_id: heldOrder, p_result_type: "payment_not_received", p_note: "Synthetic dispute",
+}), "post-confirmation Driver dispute");
+assert.equal(sql(`select payment_status from public.orders where id=${uuid(heldOrder)}`), "released");
+assert.equal(await walletDue(), 40);
+assert.equal(sql(`select count(*) from public.driver_trip_payment_results where order_id=${uuid(heldOrder)} and commission_etb=0`), "1");
+
+const reverse = (amount, type) => rpc("admin_reverse_payment", admin.token, {
+  p_payment_id: heldPayment, p_amount_etb: amount, p_reason: "Synthetic customer refund",
+  p_correction_type: type, p_request_key: randomUUID(),
+});
+isOk(await reverse(500, "partial_refund"), "partial refund");
+const finance = async () => isOk(await rpc("admin_finance_v3_report", admin.token), "Finance totals").summary;
+assert.equal(Number((await finance()).commissionCredited), 10);
+assert.equal(Number((await finance()).commissionPaid), 10);
+assert.equal(await walletDue(), 40);
+isOk(await reverse(500, "full_refund"), "remaining full refund");
+assert.equal(Number((await finance()).commissionCredited), 20);
+assert.equal(Number((await finance()).commissionPaid), 0);
+assert.equal(Number((await finance()).outstandingCommission), 40);
+assert.equal(await walletDue(), 40);
+assert.equal(sql(`select count(*) from public.driver_commission_withholding_credits where source_payment_id=${uuid(heldPayment)}`), "2");
+
+const remove = path => request(`/storage/v1/object/${bucket}`, {
+  token: admin.token, method: "DELETE", body: { prefixes: [path] },
+});
+sql(`update storage.objects set created_at=now()-interval '8 days'
+ where bucket_id='driver-commission-receipts' and name like '%/admin-driver-payment/%'`);
+await remove(receipt);
+assert.equal((await sign(admin, receipt)).status, 200, "Linked receipt must survive cleanup");
+isOk(await remove(duplicateReceipt), "expired unlinked receipt cleanup");
+assert.ok((await sign(admin, duplicateReceipt)).status >= 400, "Expired orphan still accessible");
+
+const audit = await request("/rest/v1/admin_driver_payment_confirmation_events?select=payment_id,actor_id,confirmed_at", { token: admin.token });
+assert.equal(isOk(audit, "Admin audit read").length, 3);
+assert.deepEqual(isOk(await request("/rest/v1/admin_driver_payment_confirmation_events?select=payment_id", { token: driver.token }), "Driver RLS read"), []);
+
+// Hold an actual payment writer's order lock, then observe the competing RPC wait.
+async function waitFor(query, operation) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (sql(query) === "t") return;
+    await new Promise(resolve => setTimeout(resolve, 30));
+  }
+  throw new Error(operation + " was not observed");
+}
+function holdPaymentTransaction(query) {
+  const claims = JSON.stringify({ sub: admin.id, role: "authenticated", app_metadata: { role: "admin" } });
+  const transaction = "begin; select set_config('request.jwt.claims', '" + claims + "', true);" + query;
+  const child = spawn("psql", [db, "-Xq", "-v", "ON_ERROR_STOP=1", "-c", transaction,
+    "-c", "select pg_sleep(5)", "-c", "commit"], {
+    env: { ...process.env, PGAPPNAME: "pr592_lock_holder" }, stdio: ["ignore", "ignore", "pipe"],
+  });
+  return new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("exit", code => code === 0 ? resolve() : reject(new Error("Synthetic payment writer failed")));
+  });
+}
+const mixedOrder = order();
+const mixedPayment = randomUUID();
+sql(`insert into public.payments (id,order_id,provider,provider_ref,amount_etb,event)
+  values (${uuid(mixedPayment)},${uuid(mixedOrder)},'telebirr','qa-mixed-source',1000,'held_escrow')`);
+const mixedReceipt = receiptFor(mixedOrder);
+isOk(await upload(admin, mixedReceipt), "mixed-operation receipt");
+const mixed = callFor(mixedOrder, mixedPayment, "hallo", "telebirr", "qa-mixed-evidence", mixedReceipt);
+const recorded = holdPaymentTransaction(`select public.admin_record_payment(${uuid(mixedOrder)},'telebirr','qa-mixed-source',1000,'held_escrow')`);
+const holderSleeping = "select exists(select 1 from pg_stat_activity where application_name='pr592_lock_holder' and query like '%pg_sleep%')";
+const paymentBlocked = "select exists(select 1 from pg_stat_activity where cardinality(pg_blocking_pids(pid))>0)";
+await waitFor(holderSleeping, "record-payment transaction");
+const confirming = confirm(admin, mixed);
+await waitFor(paymentBlocked, "confirmation waiting for recording");
+await recorded;
+assert.equal(isOk(await confirming, "confirmation after recording"), mixedPayment);
+
+const confirmingAgain = holdPaymentTransaction(`select public.admin_confirm_driver_payment(
+  ${uuid(mixedOrder)}, ${uuid(driver.id)}, ${uuid(mixedPayment)}, 'hallo', 1000, 'telebirr',
+  'qa-mixed-evidence', '${mixedReceipt}', 'Synthetic verified evidence')`);
+await waitFor(holderSleeping, "confirmation retry transaction");
+const reversing = rpc("admin_reverse_payment", admin.token, {
+  p_payment_id: mixedPayment, p_amount_etb: 100, p_reason: "Synthetic mixed-operation refund",
+  p_correction_type: "partial_refund", p_request_key: randomUUID(),
+});
+await waitFor(paymentBlocked, "correction waiting for confirmation");
+await confirmingAgain;
+isOk(await reversing, "correction after confirmation");
+assert.equal(sql(`select count(*) from public.admin_driver_payment_confirmation_events where payment_id=${uuid(mixedPayment)}`), "1");
+assert.equal(sql(`select count(*) from public.driver_commission_withholding_credits where source_payment_id=${uuid(mixedPayment)}`), "1");
+
+console.log("PASS mixed recording, confirmation and correction locks");
+console.log("PASS local Supabase Auth, receipt access, duplicate and concurrent confirmations, dispute, refund credits, wallet and audit");

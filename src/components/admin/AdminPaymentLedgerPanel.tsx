@@ -33,6 +33,10 @@ const EMPTY_PAGE: AdminPaymentLedgerPage = {
   },
 };
 
+function dateTime(value: string) {
+  return new Date(value).toLocaleString();
+}
+
 function compactMoney(value: number) {
   return value >= 1_000_000 ? `${(value / 1_000_000).toFixed(1)}M` : value >= 1_000 ? `${(value / 1_000).toFixed(1)}K` : value.toLocaleString();
 }
@@ -47,7 +51,35 @@ function Pagination({ page, totalPages, onPage }: { page: number; totalPages: nu
   return <nav aria-label="Payment ledger pagination" className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-asphalt/10 bg-white p-3"><button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)} className="min-h-11 border border-asphalt/15 px-4 text-xs font-semibold disabled:opacity-35">Previous</button><div className="flex flex-wrap justify-center gap-2">{pages.map((value) => <button key={value} type="button" aria-current={value === page ? "page" : undefined} onClick={() => onPage(value)} className={`min-h-11 min-w-11 px-3 text-xs font-semibold ${value === page ? "bg-asphalt text-white" : "border border-asphalt/15 bg-white"}`}>{value}</button>)}</div><button type="button" disabled={page >= totalPages} onClick={() => onPage(page + 1)} className="min-h-11 border border-asphalt/15 px-4 text-xs font-semibold disabled:opacity-35">Next</button></nav>;
 }
 
-function LedgerRow({ item, onManage, onRefresh }: { item: AdminPaymentLedgerItem; onManage: (order: AdminOrder) => void; onRefresh: () => Promise<void> }) {
+type AdminConfirmation = {
+  payment_id: string;
+  actor_id: string;
+  confirmed_at: string;
+  reason: string;
+  receipt_path: string;
+};
+
+type DriverDispute = { order_id: string; completed_at: string; note: string | null };
+type WithholdingCredit = { source_payment_id: string; amount_etb: number | string };
+
+type DriverConfirmation = {
+  payment_id: string;
+  confirmation_type: string;
+  confirmed_at: string;
+  reason: string | null;
+};
+
+function LedgerRow({ item, onManage, onRefresh, adminConfirmation, adminName, driverConfirmations, driverDisputes, withholdingCredits, auditAvailable }: {
+  item: AdminPaymentLedgerItem;
+  onManage: (order: AdminOrder) => void;
+  onRefresh: () => Promise<void>;
+  adminConfirmation?: AdminConfirmation;
+  adminName?: string;
+  driverConfirmations: DriverConfirmation[];
+  driverDisputes: DriverDispute[];
+  withholdingCredits: number;
+  auditAvailable: boolean;
+}) {
   const { payment, order, driver } = item;
   const confirmationCopy = useDriverPaymentConfirmationLabels();
   const [confirmationOrder, setConfirmationOrder] = useState<AdminOrder | null>(null);
@@ -70,7 +102,7 @@ function LedgerRow({ item, onManage, onRefresh }: { item: AdminPaymentLedgerItem
   const cashPayment = ["cash", "cash_to_driver", "driver_cash"].includes(payment.provider.trim().toLowerCase().replaceAll(" ", "_"));
   const source = payment.raw_payload?.source;
   const directPayment = cashPayment || source === "driver_collection" || source === "admin_driver_collection";
-  const canConfirm = Boolean(order?.driver_id) && order?.status === "delivered" && paymentAmount > 0
+  const canConfirm = auditAvailable && !adminConfirmation && Boolean(order?.driver_id) && order?.status === "delivered" && paymentAmount > 0
     && ((payment.event === "held_escrow" && !directPayment) || (payment.event === "released" && directPayment));
   const confirmationActive = loadingConfirmation || Boolean(confirmationOrder);
 
@@ -102,6 +134,16 @@ function LedgerRow({ item, onManage, onRefresh }: { item: AdminPaymentLedgerItem
     }
     await onRefresh();
     setSaving(false);
+  }
+
+  async function openAdminReceipt(path: string) {
+    setError("");
+    const { data, error: signedError } = await supabase.storage.from("driver-commission-receipts").createSignedUrl(path, 300);
+    if (signedError || !data) {
+      setError("Could not read the private Admin confirmation receipt.");
+      return;
+    }
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   }
 
   async function receipt() {
@@ -190,6 +232,22 @@ function LedgerRow({ item, onManage, onRefresh }: { item: AdminPaymentLedgerItem
       />
     </div>}
     {order && <AdminCompleteDelivery orderId={order.id} status={order.status ?? ""} disabled={saving} onBusyChange={setSaving} onCompleted={onRefresh} />}
+    {adminConfirmation && <section className="mt-4 min-w-0 border border-asphalt/10 bg-white p-3" aria-label="Admin payment confirmation">
+      <h3 className="text-xs font-semibold">Admin payment confirmation</h3>
+      <p className="mt-1 break-words text-xs">{adminName ?? adminConfirmation.actor_id} · {dateTime(adminConfirmation.confirmed_at)}</p>
+      <p className="mt-1 break-words text-xs">{adminConfirmation.reason}</p>
+      {withholdingCredits > 0 && <p className="mt-1 text-xs">Refund credits · ETB {withholdingCredits.toLocaleString()}</p>}
+      <button type="button" className="mt-1 min-h-11 text-xs font-semibold text-emerald-800" onClick={() => void openAdminReceipt(adminConfirmation.receipt_path)}>Open Admin confirmation receipt</button>
+    </section>}
+    {(driverConfirmations.length > 0 || driverDisputes.length > 0) && <section className="mt-4 min-w-0 border border-asphalt/10 bg-white p-3" aria-label="Driver payment confirmations">
+      <h3 className="text-xs font-semibold">Driver payment confirmations</h3>
+      {driverConfirmations.map(entry => <p key={entry.confirmation_type} className="mt-1 break-words text-xs">
+        {entry.confirmation_type.replaceAll("_", " ")} · {dateTime(entry.confirmed_at)}{entry.reason ? ` · ${entry.reason}` : ""}
+      </p>)}
+      {driverDisputes.map((entry, index) => <p key={`dispute-${index}`} className="mt-1 break-words text-xs">
+        Payment dispute · {dateTime(entry.completed_at)}{entry.note ? ` · ${entry.note}` : ""}
+      </p>)}
+    </section>}
     {showEvidence && <div className="mt-4 border border-asphalt/10 bg-[#f5f3ed] p-4">
       <p className="font-mono text-[10px] uppercase tracking-wide text-steel">Order-specific evidence</p>
       {detailsLoading && <p role="status" className="mt-3 text-xs text-steel">Loading this order's payment history and delivery proof…</p>}
@@ -227,6 +285,9 @@ export function AdminPaymentLedgerPanel({
   onParentReload: () => Promise<void>;
 }) {
   const [data, setData] = useState<AdminPaymentLedgerPage>(EMPTY_PAGE);
+  const [audit, setAudit] = useState<{
+    admin: AdminConfirmation[]; driver: DriverConfirmation[]; disputes: DriverDispute[]; credits: WithholdingCredit[]; names: Map<string, string>; available: boolean;
+  }>({ admin: [], driver: [], disputes: [], credits: [], names: new Map(), available: false });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(searchQuery);
@@ -244,7 +305,34 @@ export function AdminPaymentLedgerPanel({
     try {
       const result = await getAdminPaymentLedgerPage({ page, pageSize, event: paymentStatus, search: debouncedSearchQuery });
       if (requestId !== requestSequence.current) return;
+      const ids = result.items.map(item => item.payment.id);
+      if (!ids.length) {
+        setData(result);
+        setAudit({ admin: [], driver: [], disputes: [], credits: [], names: new Map(), available: true });
+        return;
+      }
+      const orderIds = [...new Set(result.items.map(item => item.payment.order_id))];
+      const [adminHistory, driverHistory, disputes, credits] = await Promise.all([
+        supabase.from("admin_driver_payment_confirmation_events").select("payment_id,actor_id,confirmed_at,reason,receipt_path").in("payment_id", ids),
+        supabase.from("driver_payment_confirmation_events").select("payment_id,confirmation_type,confirmed_at,reason").in("payment_id", ids),
+        supabase.from("driver_trip_payment_results").select("order_id,completed_at,note").in("order_id", orderIds).eq("result_type", "payment_not_received"),
+        supabase.from("driver_commission_withholding_credits").select("source_payment_id,amount_etb").in("source_payment_id", ids),
+      ]);
+      const admin = (adminHistory.data ?? []) as AdminConfirmation[];
+      const actorIds = [...new Set(admin.map(entry => entry.actor_id))];
+      const namesResult = actorIds.length
+        ? await supabase.from("profiles").select("id,full_name").in("id", actorIds)
+        : { data: [] };
+      if (requestId !== requestSequence.current) return;
       setData(result);
+      setAudit({
+        admin,
+        driver: (driverHistory.data ?? []) as DriverConfirmation[],
+        disputes: (disputes.data ?? []) as DriverDispute[],
+        credits: (credits.data ?? []) as WithholdingCredit[],
+        names: new Map((namesResult.data ?? []).flatMap((row: { id: string; full_name: string | null }): [string, string][] => row.full_name ? [[row.id, row.full_name]] : [])),
+        available: !adminHistory.error && !driverHistory.error && !disputes.error && !credits.error,
+      });
     } catch (err) {
       if (requestId !== requestSequence.current) return;
       setError(err instanceof Error ? err.message : "Could not load payment ledger.");
@@ -263,6 +351,7 @@ export function AdminPaymentLedgerPanel({
   }, []);
 
   return <>
+    {!loading && !audit.available && <p role="status" className="mb-3 text-sm text-route">Payment confirmation history is unavailable.</p>}
     <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4"><SummaryCard label="Released customer funds" value={data.summary.releasedNet}/><SummaryCard label="Held in escrow" value={data.summary.heldEscrow}/><SummaryCard label="Needs verification" value={data.summary.initiated}/><SummaryCard label="Payment records" value={data.summary.paymentCount} money={false}/></div>
 
     <fieldset className="mb-4 min-w-0 border border-asphalt/10 bg-white p-3 min-[360px]:p-4"><legend className="px-1 text-[10px] font-semibold uppercase tracking-wide text-steel">Payment status</legend><div className="flex min-w-0 flex-wrap gap-2" aria-label="Payment status">{ADMIN_PAYMENT_EVENTS.map((event) => <button key={event} type="button" aria-pressed={paymentStatus === event} onClick={() => onStatus(event)} className={`min-h-11 min-w-[5rem] flex-1 border px-3 py-2 text-[11px] font-semibold capitalize focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber min-[430px]:flex-none ${paymentStatus === event ? "border-asphalt bg-asphalt text-white" : "border-asphalt/10 bg-white text-steel"}`}>{event === "all" ? `All ${data.statusCounts.all ?? 0}` : `${event.replace(/_/g, " ")} ${data.statusCounts[event] ?? 0}`}</button>)}</div></fieldset>
@@ -272,7 +361,15 @@ export function AdminPaymentLedgerPanel({
     <div className="mb-4 flex flex-col gap-3 border border-asphalt/10 bg-white p-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between"><div className="text-xs text-steel"><span className="font-semibold text-asphalt">{data.total.toLocaleString()}</span> matching payments · Page {data.page} of {data.totalPages}</div><label className="flex items-center gap-2 text-xs font-semibold text-asphalt">Rows<select aria-label="Payments per page" value={data.pageSize} onChange={(event) => onPageSize(Number(event.target.value))} className="min-h-11 border border-asphalt/15 bg-white px-3">{ADMIN_PAYMENT_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}</select></label></div>
 
     {error && <p role="alert" className="mb-4 border border-route/30 bg-route/10 p-3 text-sm text-route">{error}</p>}
-    {loading ? <div role="status" className="border border-asphalt/10 bg-white p-10 text-center text-sm text-steel">Loading payment ledger…</div> : <div className="min-w-0 overflow-hidden border border-asphalt/10 bg-white"><div className="flex flex-wrap items-center justify-between gap-2 border-b border-asphalt/10 p-4 min-[360px]:p-5 sm:px-6"><h2 className="min-w-0 break-words font-display text-lg font-semibold">{searchQuery || paymentStatus !== "all" ? "Matching payments" : "Payment ledger"}</h2><span className="shrink-0 font-mono text-xs text-steel">{data.items.length} on page</span></div>{data.items.length ? data.items.map((item) => <LedgerRow key={item.payment.id} item={item} onManage={onManage} onRefresh={refresh}/>) : <p className="p-8 text-center text-sm text-steel">No matching payments.</p>}</div>}
+    {loading ? <div role="status" className="border border-asphalt/10 bg-white p-10 text-center text-sm text-steel">Loading payment ledger…</div> : <div className="min-w-0 overflow-hidden border border-asphalt/10 bg-white"><div className="flex flex-wrap items-center justify-between gap-2 border-b border-asphalt/10 p-4 min-[360px]:p-5 sm:px-6"><h2 className="min-w-0 break-words font-display text-lg font-semibold">{searchQuery || paymentStatus !== "all" ? "Matching payments" : "Payment ledger"}</h2><span className="shrink-0 font-mono text-xs text-steel">{data.items.length} on page</span></div>{data.items.length ? data.items.map((item) => {
+      const confirmation = audit.admin.find(entry => entry.payment_id === item.payment.id);
+      return <LedgerRow key={item.payment.id} item={item} onManage={onManage} onRefresh={refresh}
+        adminConfirmation={confirmation} adminName={confirmation ? audit.names.get(confirmation.actor_id) : undefined}
+        driverConfirmations={audit.driver.filter(entry => entry.payment_id === item.payment.id)}
+        driverDisputes={audit.disputes.filter(entry => entry.order_id === item.payment.order_id)}
+        withholdingCredits={audit.credits.filter(entry => entry.source_payment_id === item.payment.id).reduce((total, entry) => total + Number(entry.amount_etb), 0)}
+        auditAvailable={audit.available} />;
+    }) : <p className="p-8 text-center text-sm text-steel">No matching payments.</p>}</div>}
 
     {data.totalPages > 1 && <Pagination page={data.page} totalPages={data.totalPages} onPage={onPage}/>}
   </>;

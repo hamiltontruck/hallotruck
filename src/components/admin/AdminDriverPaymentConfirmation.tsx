@@ -1,16 +1,33 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "../../i18n/LanguageProvider";
 import { supabase } from "../../services/supabase.client";
 
 const copy = {
-  en: ["Confirm Driver Payment", "Driver", "Plate number", "Order ID", "Payment held by", "HALLO", "Driver received full payment", "Existing payment", "New direct payment", "Gross payment", "Method", "Cash", "Bank", "Telebirr", "Transaction ID", "Receipt", "Admin confirmation reason", "Net payment to driver", "Commission due", "Confirmation recorded.", "Could not confirm payment. Check the payment details and receipt.", "Use a JPG, PNG, WebP or PDF receipt up to 5 MB.", "Saving…", "HALLO commission (2%)", "Upload payment receipt", "Cancel", "Loading order assignment…", "Could not load the current order assignment."],
-  om: ["Kaffaltii konkolaachisaa mirkaneessi", "Konkolaachisaa", "Lakkoofsa gabatee", "ID ajajaa", "Kaffaltii kan qabate", "HALLO", "Konkolaachisaan kaffaltii guutuu fudhate", "Kaffaltii jiru", "Kaffaltii kallattii haaraa", "Maallaqa waliigalaa (ETB)", "Mala kaffaltii", "Maallaqa callaa", "Baankii", "Telebirr", "ID daldalaa", "Nagahee", "Sababa mirkaneessa bulchaa", "Maallaqa qulqulluu konkolaachisaa", "Komishinii kaffalamuu qabu", "Mirkaneessi galmaa’eera.", "Kaffaltiin hin mirkanoofne. Odeeffannoo fi nagahee ilaali.", "Nagahee JPG, PNG, WebP ykn PDF hanga 5 MB fayyadami.", "Galmeessaa jira…", "Komishinii HALLO (2%)", "Nagahee kaffaltii olkaa’i", "Haqi", "Ramaddii ajajaa fe’aa jira…", "Ramaddii ajajaa ammaa fe’uun hin danda’amne."],
-  am: ["የአሽከርካሪ ክፍያ አረጋግጥ", "አሽከርካሪ", "የሰሌዳ ቁጥር", "የትዕዛዝ መለያ", "ክፍያውን የያዘው", "HALLO", "አሽከርካሪው ሙሉ ክፍያ ተቀብሏል", "ነባር ክፍያ", "አዲስ ቀጥታ ክፍያ", "ጠቅላላ መጠን (ብር)", "የክፍያ ዘዴ", "ጥሬ ገንዘብ", "ባንክ", "ቴሌብር", "የግብይት መለያ", "ደረሰኝ", "የአስተዳዳሪ ማረጋገጫ ምክንያት", "የአሽከርካሪው የተጣራ ክፍያ", "የሚከፈል ኮሚሽን", "ማረጋገጫው ተመዝግቧል።", "ክፍያውን ማረጋገጥ አልተቻለም። ዝርዝሩንና ደረሰኙን ያረጋግጡ።", "እስከ 5 MB የሆነ JPG፣ PNG፣ WebP ወይም PDF ደረሰኝ ይጠቀሙ።", "በመመዝገብ ላይ…", "የHALLO ኮሚሽን (2%)", "የክፍያ ደረሰኝ ያስገቡ", "ሰርዝ", "የትዕዛዙ ምደባ በመጫን ላይ…", "የአሁኑን የትዕዛዝ ምደባ መጫን አልተቻለም።"],
+  en: ["Confirm Driver Payment", "Driver", "Plate number", "Order ID", "Payment held by", "HALLO", "Driver received full payment", "Existing payment", "New direct payment", "Gross payment", "Method", "Cash", "Bank", "Telebirr", "Transaction ID", "Receipt", "Admin confirmation reason", "Net payment to driver", "Commission due", "Confirmation recorded.", "Could not confirm payment. Check the payment details and receipt.", "Use a JPG, PNG, WebP or PDF receipt up to 5 MB.", "Saving…", "HALLO commission (2%)", "Upload payment receipt", "Cancel", "Loading order assignment…", "Could not load the current order assignment.", "Bank provider", "Previously uploaded receipt", "Choose a receipt to continue."],
+  om: ["Kaffaltii konkolaachisaa mirkaneessi", "Konkolaachisaa", "Lakkoofsa gabatee", "ID ajajaa", "Kaffaltii kan qabate", "HALLO", "Konkolaachisaan kaffaltii guutuu fudhate", "Kaffaltii jiru", "Kaffaltii kallattii haaraa", "Maallaqa waliigalaa (ETB)", "Mala kaffaltii", "Maallaqa callaa", "Baankii", "Telebirr", "ID daldalaa", "Nagahee", "Sababa mirkaneessa bulchaa", "Maallaqa qulqulluu konkolaachisaa", "Komishinii kaffalamuu qabu", "Mirkaneessi galmaa’eera.", "Kaffaltiin hin mirkanoofne. Odeeffannoo fi nagahee ilaali.", "Nagahee JPG, PNG, WebP ykn PDF hanga 5 MB fayyadami.", "Galmeessaa jira…", "Komishinii HALLO (2%)", "Nagahee kaffaltii olkaa’i", "Haqi", "Ramaddii ajajaa fe’aa jira…", "Ramaddii ajajaa ammaa fe’uun hin danda’amne.", "Baankii", "Nagahee duraan olkaa’ame", "Itti fufuuf nagahee filadhu."],
+  am: ["የአሽከርካሪ ክፍያ አረጋግጥ", "አሽከርካሪ", "የሰሌዳ ቁጥር", "የትዕዛዝ መለያ", "ክፍያውን የያዘው", "HALLO", "አሽከርካሪው ሙሉ ክፍያ ተቀብሏል", "ነባር ክፍያ", "አዲስ ቀጥታ ክፍያ", "ጠቅላላ መጠን (ብር)", "የክፍያ ዘዴ", "ጥሬ ገንዘብ", "ባንክ", "ቴሌብር", "የግብይት መለያ", "ደረሰኝ", "የአስተዳዳሪ ማረጋገጫ ምክንያት", "የአሽከርካሪው የተጣራ ክፍያ", "የሚከፈል ኮሚሽን", "ማረጋገጫው ተመዝግቧል።", "ክፍያውን ማረጋገጥ አልተቻለም። ዝርዝሩንና ደረሰኙን ያረጋግጡ።", "እስከ 5 MB የሆነ JPG፣ PNG፣ WebP ወይም PDF ደረሰኝ ይጠቀሙ።", "በመመዝገብ ላይ…", "የHALLO ኮሚሽን (2%)", "የክፍያ ደረሰኝ ያስገቡ", "ሰርዝ", "የትዕዛዙ ምደባ በመጫን ላይ…", "የአሁኑን የትዕዛዝ ምደባ መጫን አልተቻለም።", "የባንክ አቅራቢ", "ቀድሞ የተጫነ ደረሰኝ", "ለመቀጠል ደረሰኝ ይምረጡ።"],
 } as const;
 
 const extensions: Record<string, string> = {
   "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf",
 };
+
+const receiptBucket = "driver-commission-receipts";
+const bankProviders = [
+  ["cbe", "CBE"], ["awash_bank", "Awash Bank"], ["bank_of_abyssinia", "Bank of Abyssinia"],
+  ["dashen_bank", "Dashen Bank"], ["coop_bank_oromia", "Cooperative Bank of Oromia"],
+] as const;
+
+function getDraft(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function setDraft(key: string, path: string | null) {
+  try {
+    if (path) localStorage.setItem(key, path);
+    else localStorage.removeItem(key);
+  } catch { /* The open form retains the request in memory if storage is unavailable. */ }
+}
 
 type ConfirmationPayment = { id: string; provider: string; provider_ref?: string | null; event: string; amount_etb: number | string };
 
@@ -45,17 +62,50 @@ interface Props {
 export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plate, payments = [], ledgerPayment, trackingId, onCancel, onConfirmed }: Props) {
   const [title, driverLabel, plateLabel, orderLabel, custodyLabel, hallo, direct, existing,
     newPayment, gross, method, cash, bank, telebirr, transaction, receipt, reason, net,
-    due, success, failure, fileError, savingLabel, commissionLabel, uploadLabel, cancel] = useDriverPaymentConfirmationCopy();
+    due, success, failure, fileError, savingLabel, commissionLabel, uploadLabel, cancel, , , bankProvider, previousReceipt, missingReceipt] = useDriverPaymentConfirmationCopy();
   const [open, setOpen] = useState(false);
   const [custody, setCustody] = useState(ledgerPayment?.event === "released" ? "driver" : "hallo");
   const [paymentId, setPaymentId] = useState(ledgerPayment?.id ?? "");
   const [amount, setAmount] = useState(ledgerPayment ? String(ledgerPayment.amount_etb) : "");
+  const [paymentMethod, setPaymentMethod] = useState(ledgerPayment ? defaultMethod(ledgerPayment.provider) : "bank");
+  const [bankCode, setBankCode] = useState<string>(() => {
+    const provider = ledgerPayment?.provider.trim().toLowerCase();
+    return bankProviders.find(([code]) => code === provider)?.[0] ?? "";
+  });
   const [reference, setReference] = useState(ledgerPayment?.event === "released" ? ledgerPayment.provider_ref ?? "" : "");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const busy = useRef(false);
-  const uploaded = useRef<{ path: string } | null>(null);
+  const pending = useRef<{ key: string; path: string } | null>(null);
+  const [pendingPath, setPendingPath] = useState<string | null>(null);
+  const showingForm = open || Boolean(ledgerPayment);
+  const draftKey = (actor: string) => `hallo:admin-payment:${actor}:${orderId}:${paymentId || "new"}:${custody}`;
+
+  useEffect(() => {
+    if (!showingForm) return;
+    let current = true;
+    setPendingPath(null);
+    void supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!current || !user) return;
+      const key = `hallo:admin-payment:${user.id}:${orderId}:${paymentId || "new"}:${custody}`;
+      const folder = `${user.id}/admin-driver-payment/${orderId}`;
+      const saved = getDraft(key);
+      if (saved?.startsWith(`${folder}/`)) {
+        pending.current = { key, path: saved };
+        setPendingPath(saved);
+      }
+      // Storage RLS and the receipt FK recheck expiry and linkage at deletion.
+      const bucket = supabase.storage.from(receiptBucket);
+      const { data } = await bucket.list(folder, { limit: 50, sortBy: { column: "created_at", order: "asc" } });
+      if (!current || !data) return;
+      const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const expired = data.filter(file => file.id && Date.parse(file.created_at) < cutoff
+        && `${folder}/${file.name}` !== saved).map(file => `${folder}/${file.name}`);
+      if (expired.length) await bucket.remove(expired);
+    }).catch(() => { /* Receipt validation still runs on submit. */ });
+    return () => { current = false; };
+  }, [showingForm, orderId, paymentId, custody]);
   const candidates = payments.filter(payment => payment.event === (custody === "hallo" ? "held_escrow" : "released"));
   const cents = Math.round(Number(amount) * 100);
   const commission = Math.round(cents * 0.02);
@@ -66,7 +116,8 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
     if (busy.current) return;
     const form = new FormData(event.currentTarget);
     const file = form.get("receipt");
-    if (!(file instanceof File) || !extensions[file.type] || file.size === 0 || file.size > 5 * 1024 * 1024) {
+    const selected = file instanceof File && file.size > 0 ? file : null;
+    if (selected && (!extensions[selected.type] || selected.size > 5 * 1024 * 1024)) {
       setFeedback(fileError);
       return;
     }
@@ -78,22 +129,58 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
     try {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError || !user) throw authError ?? new Error("Sign-in required");
-      if (!uploaded.current) {
-        const path = `${user.id}/admin-driver-payment/${orderId}/${crypto.randomUUID()}.${extensions[file.type]}`;
-        const { error } = await supabase.storage.from("driver-commission-receipts").upload(path, file);
+      const key = draftKey(user.id);
+      const folder = `${user.id}/admin-driver-payment/${orderId}`;
+      const saved = pending.current?.key === key ? pending.current.path : getDraft(key);
+      let path = saved?.startsWith(`${folder}/`) ? saved : null;
+      const bucket = supabase.storage.from(receiptBucket);
+
+      if (path) {
+        const filename = path.slice(folder.length + 1);
+        const requestId = filename.split(".")[0];
+        const { data: committed, error } = await supabase.from("admin_driver_payment_confirmation_events")
+          .select("payment_id").eq("request_id", requestId).maybeSingle();
         if (error) throw error;
-        uploaded.current = { path };
+        if (committed) {
+          setDraft(key, null);
+          pending.current = null;
+          setPendingPath(null);
+          setConfirmed(true);
+          setFeedback(success);
+          setOpen(false);
+          onConfirmed();
+          return;
+        }
+        const { data: files, error: listError } = await bucket.list(folder, { search: filename });
+        if (listError) throw listError;
+        if (!files?.some(item => item.name === filename)) path = null;
       }
+
+      if (!path) {
+        if (!selected) {
+          setFeedback(missingReceipt);
+          return;
+        }
+        path = `${folder}/${crypto.randomUUID()}.${extensions[selected.type]}`;
+        pending.current = { key, path };
+        setDraft(key, path);
+        const { error } = await bucket.upload(path, selected, { contentType: selected.type, upsert: false });
+        if (error) throw error;
+        setPendingPath(path);
+      }
+
       const { error } = await supabase.rpc("admin_confirm_driver_payment", {
         p_order_id: orderId, p_driver_id: driverId, p_payment_id: paymentId || null,
-        p_custody: custody, p_amount_etb: Number(amount), p_method: form.get("method"),
-        p_transaction_id: reference, p_receipt_path: uploaded.current.path, p_reason: form.get("reason"),
+        p_custody: custody, p_amount_etb: Number(amount), p_method: paymentMethod === "bank" ? bankCode : paymentMethod,
+        p_transaction_id: reference, p_receipt_path: path, p_reason: form.get("reason"),
       });
       if (error) throw error;
+      setDraft(key, null);
+      pending.current = null;
+      setPendingPath(null);
       setConfirmed(true);
       setFeedback(success);
       setOpen(false);
-      uploaded.current = null;
       onConfirmed();
     } catch {
       setFeedback(failure);
@@ -142,12 +229,17 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
         <label>{gross}<input className={field} type="number" min="0.25" step="0.01" value={amount}
           onChange={event => setAmount(event.target.value)} required /></label>
         </>}
-        <label>{method}<select className={field} name="method" defaultValue={ledgerPayment ? defaultMethod(ledgerPayment.provider) : "bank"} required>
+        <label>{method}<select className={field} name="method" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)} required>
           <option value="cash">{cash}</option>
           <option value="bank">{bank}</option><option value="telebirr">{telebirr}</option>
         </select></label>
+        {paymentMethod === "bank" && <label>{bankProvider}<select className={field} value={bankCode} onChange={event => setBankCode(event.target.value)} required>
+          <option value="">—</option>
+          {bankProviders.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </select></label>}
         <label>{transaction}<input className={field} value={reference} onChange={event => setReference(event.target.value)} maxLength={120} required /></label>
-        <label>{ledgerPayment ? uploadLabel : receipt}<input className={field} name="receipt" type="file" onChange={() => { uploaded.current = null; }} accept="image/jpeg,image/png,image/webp,application/pdf" required /></label>
+        <label>{ledgerPayment ? uploadLabel : receipt}<input className={field} name="receipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required={!pendingPath} /></label>
+        {pendingPath && <p className="text-xs text-steel">{previousReceipt}</p>}
         <label>{reason}<textarea className={field} name="reason" minLength={3} maxLength={500} required /></label>
         {!ledgerPayment && breakdown}
         <button className={button} type="submit">{saving ? savingLabel : title}</button>
