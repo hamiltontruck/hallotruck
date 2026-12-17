@@ -137,6 +137,13 @@ begin
   if private.has_generic_bank_reference_conflict(v_bank, v_reference, new.id) then
     raise exception 'Reference conflicts with a legacy Bank transaction' using errcode = '23505';
   end if;
+  if exists (
+    select 1 from public.admin_driver_payment_confirmation_events a
+    where a.custody = 'hallo' and a.transaction_id = v_reference
+      and (a.method = v_bank or (v_bank = 'bank' and a.method = any(v_banks)))
+  ) then
+    raise exception 'Reference already used for a driver payout' using errcode = '23505';
+  end if;
   return new;
 end;
 $$;
@@ -170,7 +177,7 @@ begin
   if p_custody is null or p_custody not in ('hallo', 'driver')
      or p_amount_etb is null or p_amount_etb not between 0.25 and 999999999999.99
      or p_amount_etb <> round(p_amount_etb, 2)
-     or v_method is null or v_method not in ('cash', 'bank', 'telebirr', 'cbe', 'awash_bank',
+     or v_method is null or v_method not in ('cash', 'telebirr', 'cbe', 'awash_bank',
        'bank_of_abyssinia', 'dashen_bank', 'coop_bank_oromia', 'mpesa')
      or coalesce(char_length(v_reference), 0) not between 1 and 120
      or coalesce(char_length(v_reason), 0) not between 3 and 500 then
@@ -258,6 +265,16 @@ begin
   end if;
 
   if p_custody = 'hallo' then
+    if v_method not in ('cash', 'telebirr', 'mpesa') then
+      perform pg_advisory_xact_lock(hashtextextended('hallo:bank-reference:' || v_reference, 0));
+    end if;
+    if v_method <> 'cash' and (exists (
+      select 1 from private.payment_reference_registry registry
+      where registry.provider_key = v_method and registry.reference_key = v_reference
+    ) or private.has_generic_bank_reference_conflict(v_method, v_reference, null)) then
+      raise exception 'Payout reference already registered for a payment' using errcode = '23505';
+    end if;
+
     if p_payment_id is null or v_payment.event <> 'held_escrow'
        or lower(replace(btrim(v_payment.provider), ' ', '_')) in ('cash', 'driver_cash', 'cash_to_driver')
        or coalesce(v_payment.raw_payload->>'source', '') = 'driver_collection'
@@ -291,9 +308,6 @@ begin
       v_commission, p_receipt_path, 'approved', v_actor, now(), p_payment_id);
   else
     if p_payment_id is null then
-      if v_method = 'bank' then
-        raise exception 'Select the bank that issued the transaction reference' using errcode = '22023';
-      end if;
       if p_amount_etb is distinct from v_order.price_etb or exists (
         select 1 from public.payments where order_id = p_order_id
       ) then
@@ -318,7 +332,7 @@ begin
          when lower(replace(btrim(v_payment.provider), ' ', '_')) in ('cash','cash_to_driver','driver_cash')
            then v_method = 'cash'
          when private.payment_reference_provider_key(v_payment.provider) = 'bank'
-           then v_method in ('bank','cbe','awash_bank','bank_of_abyssinia','dashen_bank','coop_bank_oromia')
+           then v_method in ('cbe','awash_bank','bank_of_abyssinia','dashen_bank','coop_bank_oromia')
          else v_method = private.payment_reference_provider_key(v_payment.provider)
        end)
        or (v_method <> 'cash' and private.payment_reference_key(v_payment.provider_ref) is distinct from v_reference)

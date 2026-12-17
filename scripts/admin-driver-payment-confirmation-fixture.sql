@@ -62,7 +62,7 @@ begin
   perform set_config('fixture.actor', driver::text, false);
   begin
     perform public.admin_confirm_driver_payment(held_order, driver, held_payment, 'hallo', 1000,
-      'bank', 'payout-qa', held_receipt, 'Bank evidence verified');
+      'cbe', 'payout-qa', held_receipt, 'Bank evidence verified');
     raise exception 'Driver was authorized';
   exception when insufficient_privilege then null;
   end;
@@ -76,7 +76,7 @@ begin
   assert not exists (select 1 from public.driver_payment_confirmation_events);
   for attempt in 1..2 loop
     perform public.admin_confirm_driver_payment(held_order, driver, held_payment, 'hallo', 1000,
-      'bank', 'payout-qa', held_receipt, 'Bank evidence verified');
+      'cbe', 'payout-qa', held_receipt, 'Bank evidence verified');
     direct_payment := public.admin_confirm_driver_payment(direct_order, driver, null, 'driver', 1000,
       'telebirr', 'direct-qa', direct_receipt, 'Direct evidence verified');
   end loop;
@@ -114,7 +114,7 @@ begin
   insert into storage.objects (bucket_id,name,metadata) values ('driver-commission-receipts', receipt, '{"mimetype":"application/pdf","size":100}');
   begin
     perform public.admin_confirm_driver_payment(order_id, '00000000-0000-0000-0000-000000000002',
-      payment, 'hallo', 800, 'bank', 'payout-corrected', receipt, 'Fixture refund reconciliation required');
+      payment, 'hallo', 800, 'cbe', 'payout-corrected', receipt, 'Fixture refund reconciliation required');
     raise exception 'Corrected escrow was incorrectly released';
   exception when raise_exception then
     if sqlerrm <> 'Reconcile refunds before confirming this escrow payment' then raise; end if;

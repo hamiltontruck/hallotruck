@@ -95,6 +95,10 @@ const held = callFor(heldOrder, heldPayment, "hallo", "telebirr", "qa-hallo", re
 for (const actor of [driver, suspended, { token: anon }]) {
   assert.ok((await confirm(actor, held)).status >= 400, "Unauthorized confirmation");
 }
+const ambiguousPayout = await confirm(admin, { ...held, p_method: "bank" });
+assert.equal(ambiguousPayout.data.code, "22023", "An escrow payout must identify the issuing bank");
+const reusedCollection = await confirm(admin, { ...held, p_transaction_id: "qa-customer" });
+assert.equal(reusedCollection.data.code, "23505", "Incoming payment reference accepted as payout evidence");
 assert.equal(isOk(await confirm(admin, held), "escrow confirmation"), heldPayment);
 assert.equal(isOk(await confirm(admin, held), "lost-response confirmation retry"), heldPayment);
 assert.equal(sql(`select commission_etb || ':' || driver_net_etb from public.admin_driver_payment_confirmation_events where payment_id=${uuid(heldPayment)}`), "20.00:980.00");
