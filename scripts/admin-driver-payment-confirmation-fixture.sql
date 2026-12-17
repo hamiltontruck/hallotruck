@@ -13,8 +13,16 @@ create function private.is_admin_or_ceo() returns boolean language sql stable as
   $$ select auth.uid() = '00000000-0000-0000-0000-000000000001'::uuid $$;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (bucket_id text, name text, metadata jsonb);
-create table public.profiles (id uuid primary key);
-create table public.orders (id uuid primary key, driver_id uuid, status text, price_etb numeric, payment_status text);
+create table public.profiles (id uuid primary key, role text, full_name text, driver_status text);
+create function private.require_active_leadership(text) returns void language plpgsql as
+  $$ begin
+    if private.is_admin_or_ceo() is not true then
+      raise exception 'Active leadership required' using errcode = '42501';
+    end if;
+  end $$;
+create table public.trucks (id uuid primary key, status text, updated_at timestamptz, maintenance_status text);
+create table public.delivery_proofs (order_id uuid, recipient_name text, photo_path text, signature_path text);
+create table public.orders (id uuid primary key, driver_id uuid, status text, price_etb numeric, payment_status text, truck_id uuid, delivered_at timestamptz);
 create type public.payment_event as enum ('initiated', 'held_escrow', 'released', 'refunded', 'failed');
 create type public.order_status as enum ('delivered', 'in_transit');
 alter table public.orders alter column status type public.order_status using status::public.order_status;
@@ -48,13 +56,19 @@ create function public.recompute_order_payment_status(uuid) returns void languag
 -- The fixture runner loads the existing transition and financial trigger before
 -- loading the candidate migration and executing the cases below.
 \i :transition_sql
+\ir ../supabase/migrations/20261203211722_admin_delivery_completion_exception.sql
 \ir ../supabase/migrations/20261215190000_admin_driver_payment_confirmation.sql
 \set ON_ERROR_STOP on
 insert into auth.users values ('00000000-0000-0000-0000-000000000001');
-insert into public.profiles values ('00000000-0000-0000-0000-000000000002');
+insert into public.profiles values
+ ('00000000-0000-0000-0000-000000000001', 'admin', 'Fixture Admin', 'active'),
+ ('00000000-0000-0000-0000-000000000002', 'driver', 'Fixture Driver', 'approved');
+insert into public.trucks (id, status) values ('00000000-0000-0000-0000-000000000008', 'on_trip');
 insert into public.orders (id, driver_id, status, price_etb) values
- ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 'delivered', 1000),
+ ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 'in_transit', 1000),
  ('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000002', 'delivered', 1000);
+update public.orders set truck_id = '00000000-0000-0000-0000-000000000008'
+where id = '00000000-0000-0000-0000-000000000003';
 insert into public.payments (id, order_id, provider, provider_ref, amount_etb, event)
 values ('00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000003', 'telebirr', 'customer-qa', 1000, 'held_escrow');
 
@@ -79,6 +93,12 @@ begin
   end;
 
   perform set_config('fixture.actor', actor::text, false);
+  perform public.admin_complete_delivery(held_order, 'Fixture recipient', 'Driver app unavailable at delivery',
+    'Recipient could not provide photo or signature', null, null, true,
+    '10000000-0000-0000-0000-000000000009');
+  assert (select status = 'delivered' from public.orders where id = held_order);
+  assert (select event = 'held_escrow' from public.payments where id = held_payment);
+  assert not exists (select 1 from public.driver_payment_confirmation_events);
   for attempt in 1..2 loop
     perform public.admin_confirm_driver_payment(held_order, driver, held_payment, 'hallo', 1000,
       'bank', 'payout-qa', held_receipt, 'Bank evidence verified');

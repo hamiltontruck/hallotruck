@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { chromium } from "playwright-core";
 import path from "node:path";
 
 const root = process.cwd();
@@ -29,15 +29,6 @@ async function waitForServer(url, timeoutMs = 30000) {
   }
   throw new Error("Preview server did not start in time.");
 }
-function render(chrome, width, profile, language) {
-  const args = ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--hide-scrollbars", `--window-size=${width},915`, "--virtual-time-budget=7000", `--user-data-dir=${profile}`, "--dump-dom", `${baseUrl}finance-dashboard-v3-e2e.html?lang=${language}`];
-  for (const flag of ["--headless=new", "--headless"]) {
-    const result = spawnSync(chrome, [flag, ...args], { cwd: root, encoding: "utf8", maxBuffer: 25 * 1024 * 1024, timeout: 30000 });
-    if (!result.error && result.status === 0 && result.stdout) return result.stdout;
-  }
-  throw new Error(`Chrome could not render Finance Dashboard V3 at ${width}px.`);
-}
-
 await mkdir(testDirectory, { recursive: true });
 const assetFiles = await readdir(path.join(root, "dist", "assets"));
 const cssFile = assetFiles.find((file) => /^index-.*\.css$/.test(file));
@@ -98,9 +89,10 @@ if (bundled.status !== 0) throw new Error(bundled.stderr || "Finance Dashboard V
 await writeFile(htmlFile, `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="./assets/${cssFile}"></head><body><div id="root"></div><div id="confirmation" style="max-width:100%;padding:12px"></div><script type="module" src="./finance-dashboard-v3-e2e.js"></script></body></html>`, "utf8");
 
 const preview = spawn(viteBinary, ["preview", "--host", host, "--port", String(port), "--strictPort"], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+let browser;
 try {
   await waitForServer(baseUrl);
-  const chrome = findChrome();
+  browser = await chromium.launch({ executablePath: findChrome(), args: ["--no-sandbox"] });
   const labels = {
     en: "Confirm Driver Payment",
     or: "Kaffaltii konkolaachisaa mirkaneessi",
@@ -108,9 +100,14 @@ try {
   };
   for (const width of [320,360,390,412,430]) {
     for (const [language, label] of Object.entries(labels)) {
-      const profile = await mkdtemp(path.join(os.tmpdir(), "hallotruck-finance-v3-"));
+      const page = await browser.newPage({ viewport: { width, height: 915 } });
       try {
-        const dom = render(chrome, width, profile, language);
+        await page.route("**/*", route => route.request().url().startsWith(baseUrl) ? route.continue() : route.abort());
+        await page.goto(`${baseUrl}finance-dashboard-v3-e2e.html?lang=${language}`);
+        await page.locator('html[data-ready="true"]').waitFor({ state: "attached" });
+        const actualWidth = await page.evaluate(() => window.innerWidth);
+        if (actualWidth !== width) throw new Error(`Expected viewport ${width}px, got ${actualWidth}px`);
+        const dom = await page.content();
         const expected = [
           'data-ready="true"', 'data-overflow="false"', 'Finance Dashboard V3', "Today's revenue",
           "Held escrow", "Commission earned", "SMART SIGNALS", "Top routes", "Payment providers",
@@ -120,11 +117,12 @@ try {
         for (const value of expected) {
           if (!dom.includes(value)) throw new Error(`Finance Dashboard V3 ${language} ${width}px smoke missing: ${value}`);
         }
-      } finally { await rm(profile, { recursive: true, force: true }); }
+      } finally { await page.close(); }
     }
   }
   console.log("Finance Dashboard and Driver Payment Confirmation passed at 320–430px in EN, OR and AM.");
 } finally {
+  await browser?.close();
   preview.kill("SIGTERM");
   await Promise.race([new Promise((resolve)=>preview.once("exit",resolve)),new Promise((resolve)=>setTimeout(resolve,2000))]);
   if (preview.exitCode===null) preview.kill("SIGKILL");

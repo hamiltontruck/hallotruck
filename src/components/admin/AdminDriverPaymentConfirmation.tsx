@@ -25,7 +25,7 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
   const { language } = useLanguage();
   const [title, driverLabel, plateLabel, orderLabel, custodyLabel, hallo, direct, existing,
     newPayment, gross, method, cash, bank, telebirr, transaction, receipt, reason, net,
-    due, success, failure, fileError, savingLabel] = copy[language] ?? copy.en;
+    due, success, failure, fileError, savingLabel] = copy[language === "or" || language === "am" ? language : "en"];
   const [open, setOpen] = useState(false);
   const [custody, setCustody] = useState("hallo");
   const [paymentId, setPaymentId] = useState("");
