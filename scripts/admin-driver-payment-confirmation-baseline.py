@@ -4,6 +4,8 @@ import sys
 
 root, output = map(Path, sys.argv[1:])
 sources = (
+    ("supabase/migrations/20260828120000_assigned_driver_payment_confirmation_gate.sql", "driver_report_payment_not_received"),
+    ("supabase/migrations/20260828130612_reconcile_corrected_escrow_sources.sql", "driver_confirm_verified_payment"),
     ("20260819_platform_commission_accrual.sql", "populate_driver_payment_confirmation_financials"),
     ("supabase/migrations/20260827101439_immutable_financial_corrections.sql", "admin_update_payment_event"),
     ("supabase/migrations/20260824215130_harden_and_unify_payment_financial_rules.sql", "admin_record_payment"),

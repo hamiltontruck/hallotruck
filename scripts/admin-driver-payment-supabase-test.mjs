@@ -112,6 +112,15 @@ const duplicate = await confirm(admin, callFor(duplicateOrder, null, "driver", "
 assert.equal(duplicate.data.code, "23505");
 assert.equal(sql(`select count(*) from public.payments where order_id=${uuid(duplicateOrder)}`), "0");
 
+for (const [legacyProvider, newProvider] of [["cbe", "cbe"], ["bank", "awash_bank"]]) {
+  const historicalOrder = order();
+  const reference = `qa-historical-${legacyProvider}`;
+  sql(`insert into public.payments(order_id,provider,provider_ref,amount_etb,event)
+      values (${uuid(historicalOrder)},'${legacyProvider}','${reference}',1000,'held_escrow')`);
+  const retry = await confirm(admin, callFor(duplicateOrder, null, "driver", newProvider, reference, duplicateReceipt));
+  assert.equal(retry.data.code, "23505", "Historical Bank reference was reused");
+}
+
 const cashOrder = order();
 const cashPayment = randomUUID();
 sql(`insert into public.payments (id,order_id,provider,amount_etb,event)
@@ -127,8 +136,8 @@ const walletDue = async () => Number(isOk(await rpc("my_driver_commission_summar
 assert.equal(await walletDue(), 40);
 const driverSummary = isOk(await rpc("driver_financial_summary", driver.token, { p_driver_id: driver.id }), "Driver financial summary");
 assert.equal(Number(driverSummary[0].commission_due_etb), 40);
-isOk(await rpc("driver_record_trip_payment_result", driver.token, {
-  p_order_id: heldOrder, p_result_type: "payment_not_received", p_note: "Synthetic dispute",
+isOk(await rpc("driver_report_payment_not_received", driver.token, {
+  p_payment_id: heldPayment, p_reason: "Synthetic dispute",
 }), "post-confirmation Driver dispute");
 assert.equal(sql(`select payment_status from public.orders where id=${uuid(heldOrder)}`), "released");
 assert.equal(await walletDue(), 40);

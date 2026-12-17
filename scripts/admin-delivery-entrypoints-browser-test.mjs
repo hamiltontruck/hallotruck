@@ -29,7 +29,7 @@ const result=await build({stdin:{contents:`
  }
  const language = new URL(location.href).searchParams.get('lang');
  if (language) localStorage.setItem('hallo_extended_language', language);
- window.receiptUploads = [];
+ window.receiptUploads = []; window.paymentAudit = null; window.signedReceipt = null;
  window.fixture={metrics:{totalOrders:1,activeOrders:1,deliveredOrders:0,availableTrucks:0,totalCustomers:1,revenueEtb:0},orders:view.includes('switch')?[order,secondOrder]:[order],drivers:[driver],trucks:[truck],customers:[],payments:view.includes('switch')?[payment,secondPayment]:[payment],deliveryProofs:[]};
  if(view.startsWith('orders-schedule')){window.fixture.orders=[{...order,status:'placed',driver_id:null,truck_id:null,service_date:'2026-11-24'}];window.fixture.trucks=[{...truck,status:'available'}];window.fixture.payments=[];}window.testView=view;window.calls=[];window.completion=null;window.dashboardLoads=0;window.ledgerRequests=[];window.pauseRpc=view.includes('switch');window.resumeRpc=null;window.closeCallbacks=0;window.parentReload=0;window.ledgerLoads=0;
  window.ledgerPage=(input={})=>({items:[input.page===2?{payment:secondPayment,order:secondOrder,driver}:{payment,order,driver}],page:input.page||1,pageSize:100,total:view.includes('switch')?2:1,totalPages:view.includes('switch')?2:1,allCount:2,statusCounts:{all:2,held_escrow:2},summary:{releasedGross:0,refunded:0,releasedNet:0,heldEscrow:30000,initiated:0,paymentCount:1,deliveryProofCount:0}});
@@ -48,10 +48,11 @@ const result=await build({stdin:{contents:`
  `:`export const supabase={auth:{async getUser(){return {data:{user:{id:'00000000-0000-4000-8000-000000000001'}},error:null}}},storage:{from(bucket){return {async upload(path,file){
    if (!['ledger-confirmation','ledger-direct'].includes(window.testView)) throw Error('No fixture upload expected');
    window.receiptUploads.push({bucket,path,type:file.type});return {error:null}
- },async list(){return {data:[],error:null}},async remove(){return {error:null}}}}},channel(){const q={on(){return q},subscribe(){return q}};return q},removeChannel(){},
- from(table){let id;const value=()=>({data:table==='admin_delivery_completions'?(window.completion?.order_id===id?window.completion:null):table==='payments'?window.fixture.payments:table==='orders'?window.fixture.orders.find(o=>o.id===id):table==='admin_order_schedule_history'?[]:null,error:null});const q={select(){return q},in(){return q},eq(k,v){id=v;return q},order(){return q},limit(){return q},async single(){return value()},async maybeSingle(){return value()},then(a,b){return Promise.resolve(value()).then(a,b)}};return q},
+ },async createSignedUrl(path){window.signedReceipt=path;return {data:{signedUrl:location.origin+'/synthetic-receipt'},error:null}},async list(){return {data:[],error:null}},async remove(){return {error:null}}}}},channel(){const q={on(){return q},subscribe(){return q}};return q},removeChannel(){},
+ from(table){let id;const value=()=>({data:table==='admin_delivery_completions'?(window.completion?.order_id===id?window.completion:null):table==='payments'?window.fixture.payments:table==='orders'?window.fixture.orders.find(o=>o.id===id):table==='admin_order_schedule_history'?[]:table==='admin_driver_payment_confirmation_events'?(window.paymentAudit?(id?window.paymentAudit:[window.paymentAudit]):[]):table==='profiles'?[{id:'00000000-0000-4000-8000-000000000001',full_name:'QA Finance Admin'}]:table==='driver_trip_payment_results'&&window.paymentAudit?[{order_id:window.fixture.orders[0].id,completed_at:'2026-12-03T01:00:00Z',note:'Synthetic Driver dispute'}]:[],error:null});const q={select(){return q},in(){return q},eq(k,v){id=v;return q},order(){return q},limit(){return q},async single(){return value()},async maybeSingle(){return value()},then(a,b){return Promise.resolve(value()).then(a,b)}};return q},
  async rpc(name,args){if(name==='admin_payment_collection_page'){window.dashboardLoads++;return {data:{page:1,pages:1,total:2,counts:{all_count:2,paid_count:2},rows:window.fixture.orders.map(order=>({order:{...order},state:'paid',deliveredAction:false,summary:{invoiceTotal:30000,verifiedPaid:30000,pendingVerification:0,balanceToPay:0,customerCredit:0,ledgerAnomaly:0,legacyRefundRestored:0}}))},error:null}}window.calls.push({name,args});if(name==='order_payment_ready_for_dispatch')throw Error('Internal helper permission denied');if(name==='admin_order_dispatch_ready')return{data:window.testView==='orders-schedule-paid',error:null};if(name==='admin_reschedule_order'){window.fixture.orders[0].service_date=args.p_service_date;return{data:'schedule-audit',error:null}}if(name==='admin_confirm_driver_payment'){
    window.fixture.payments[0].event='released';
+   window.paymentAudit={payment_id:args.p_payment_id,actor_id:'00000000-0000-4000-8000-000000000001',confirmed_at:'2026-12-03T02:00:00Z',reason:args.p_reason,receipt_path:args.p_receipt_path};
    return {data:args.p_payment_id,error:null};
  }if(name!=='admin_complete_delivery')throw Error('Unexpected RPC '+name);if(window.pauseRpc)await new Promise(resolve=>{window.resumeRpc=resolve});window.completion={id:'completion-1',order_id:args.p_order_id,request_id:args.p_request_id,actor_id:'00000000-0000-4000-8000-000000000001',actor_name:'QA Admin',recipient_name:args.p_recipient_name,reason:args.p_reason,missing_evidence_reason:args.p_missing_evidence_reason,photo_path:null,signature_path:null,completed_at:'2026-12-03T01:00:00Z'};window.fixture.orders[0].status='delivered';window.fixture.orders[0].delivered_at=window.completion.completed_at;return {data:'completion-1',error:null}}};` }));
  }}]});
@@ -126,6 +127,15 @@ try{
    assert.equal(confirmation.uploads.length,1);
    assert.equal(confirmation.uploads[0].bucket,'driver-commission-receipts');
    assert.equal(confirmation.calls[0].args.p_receipt_path,confirmation.uploads[0].path);
+   const adminHistory = page.getByRole('region',{name:'Admin payment confirmation'});
+   const driverHistory = page.getByRole('region',{name:'Driver payment confirmations'});
+   await adminHistory.getByText(/QA Finance Admin/).waitFor();
+   await adminHistory.getByText('Synthetic verified payout',{exact:true}).waitFor();
+   await driverHistory.getByText(/Synthetic Driver dispute/).waitFor();
+   assert.equal(await page.getByRole('button',{name:title,exact:true}).count(),0);
+   await adminHistory.getByRole('button',{name:'Open Admin confirmation receipt'}).click();
+   assert.equal(await page.evaluate(()=>window.signedReceipt),confirmation.uploads[0].path);
+
   }
  }
  await page.goto('http://127.0.0.1:'+server.address().port+'?view=ledger-direct&lang=en');

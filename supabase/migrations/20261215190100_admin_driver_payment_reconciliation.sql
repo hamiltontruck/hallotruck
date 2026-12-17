@@ -333,5 +333,60 @@ create trigger zz_clear_admin_settled_dispute_commission
 before insert on public.driver_trip_payment_results
 for each row execute function private.clear_admin_settled_dispute_commission();
 
+-- The legacy per-payment Driver endpoints also acquire the order first.
+create function private.lock_order_for_driver_payment(p_payment_id uuid)
+returns uuid language plpgsql security definer set search_path = ''
+as $$
+declare v_order_id uuid;
+begin
+  select o.id into v_order_id from public.orders o
+    where o.id = (select p.order_id from public.payments p where p.id = p_payment_id)
+      and o.driver_id = auth.uid()
+    for update;
+  if not found then
+    raise exception 'Only the assigned driver may report this payment' using errcode = '42501';
+  end if;
+  return v_order_id;
+end;
+$$;
+revoke all on function private.lock_order_for_driver_payment(uuid) from public, anon, authenticated;
+
+alter function public.driver_confirm_verified_payment(uuid) rename to driver_confirm_verified_payment_before_592;
+revoke all on function public.driver_confirm_verified_payment_before_592(uuid) from public, anon, authenticated;
+create function public.driver_confirm_verified_payment(p_payment_id uuid)
+returns text language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform private.lock_order_for_driver_payment(p_payment_id);
+  return public.driver_confirm_verified_payment_before_592(p_payment_id);
+end;
+$$;
+revoke all on function public.driver_confirm_verified_payment(uuid) from public, anon;
+grant execute on function public.driver_confirm_verified_payment(uuid) to authenticated;
+
+alter function public.driver_report_payment_not_received(uuid,text) rename to driver_report_payment_not_received_before_592;
+revoke all on function public.driver_report_payment_not_received_before_592(uuid,text) from public, anon, authenticated;
+create function public.driver_report_payment_not_received(
+  p_payment_id uuid,
+  p_reason text default 'Payment not received or could not be confirmed by the assigned driver'
+) returns text language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_order_id uuid := private.lock_order_for_driver_payment(p_payment_id);
+  v_reason text := btrim(coalesce(p_reason, ''));
+begin
+  if char_length(v_reason) not between 3 and 500 then
+    raise exception 'Give a reason of 3 to 500 characters for the unconfirmed payment';
+  end if;
+  if exists (select 1 from public.admin_driver_payment_confirmation_events a where a.payment_id = p_payment_id) then
+    perform public.driver_record_trip_payment_result(v_order_id, 'payment_not_received', null, v_reason);
+    return 'payment_not_received';
+  end if;
+  return public.driver_report_payment_not_received_before_592(p_payment_id, p_reason);
+end;
+$$;
+revoke all on function public.driver_report_payment_not_received(uuid,text) from public, anon;
+grant execute on function public.driver_report_payment_not_received(uuid,text) to authenticated;
+
 notify pgrst, 'reload schema';
 commit;

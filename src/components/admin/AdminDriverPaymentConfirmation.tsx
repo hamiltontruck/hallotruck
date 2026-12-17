@@ -100,7 +100,7 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
       const { data } = await bucket.list(folder, { limit: 50, sortBy: { column: "created_at", order: "asc" } });
       if (!current || !data) return;
       const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
-      const expired = data.filter(file => file.id && Date.parse(file.created_at) < cutoff
+      const expired = data.filter(file => file.id && file.created_at && Date.parse(file.created_at) < cutoff
         && `${folder}/${file.name}` !== saved).map(file => `${folder}/${file.name}`);
       if (expired.length) await bucket.remove(expired);
     }).catch(() => { /* Receipt validation still runs on submit. */ });
