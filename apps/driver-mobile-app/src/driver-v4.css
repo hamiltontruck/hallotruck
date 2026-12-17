@@ -184,3 +184,38 @@ article:has(select[id^="truck-"]) button:not(:disabled):active{transform:scale(.
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Keep the selected destination unmistakable on iOS, Android and the web. */
+[data-driver-v4-workspace] > .driver-bottom-nav {
+  gap: 4px;
+  padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
+}
+[data-driver-v4-workspace] > .driver-bottom-nav .driver-bottom-tab {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: #526077;
+  transition: background-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+[data-driver-v4-workspace] > .driver-bottom-nav .driver-bottom-tab[aria-current="page"] {
+  border-color: #0759c7;
+  background: #0759c7;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(7, 89, 199, .2);
+}
+[data-driver-v4-workspace] > .driver-bottom-nav .driver-bottom-tab[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 20px;
+  height: 3px;
+  border-radius: 999px;
+  background: #f5b400;
+  transform: translateX(-50%);
+}
+[data-driver-v4-workspace] > .driver-bottom-nav .driver-bottom-tab:focus-visible {
+  outline: 3px solid #f5b400;
+  outline-offset: -3px;
+}
