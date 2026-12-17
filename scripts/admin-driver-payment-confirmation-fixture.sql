@@ -139,6 +139,11 @@ begin
   perform public.driver_record_trip_payment_result(held_order, 'payment_not_received', null, 'Separate dispute');
   assert (select payment_status = 'released' from public.orders where id = held_order);
   assert (select count(*) = 1 and sum(commission_etb) = 0 from public.driver_trip_payment_results where order_id = held_order);
+  assert (select count(*) = 1 from public.driver_commission_audit
+    where action = 'admin_settled_payment_disputed' and details->>'payment_status' = 'released');
+  assert not exists (select 1 from public.driver_commission_audit
+    where action = 'trip_completed_unpaid_commission_accrued');
+
 
   perform set_config('fixture.actor', '00000000-0000-0000-0000-000000000001', false);
   perform public.admin_reverse_payment(escrow, 500, 'Fixture partial refund', 'partial_refund', gen_random_uuid());

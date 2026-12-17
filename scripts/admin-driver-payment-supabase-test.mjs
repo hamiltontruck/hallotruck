@@ -150,6 +150,9 @@ isOk(await rpc("driver_report_payment_not_received", driver.token, {
 assert.equal(sql(`select payment_status from public.orders where id=${uuid(heldOrder)}`), "released");
 assert.equal(await walletDue(), 40);
 assert.equal(sql(`select count(*) from public.driver_trip_payment_results where order_id=${uuid(heldOrder)} and commission_etb=0`), "1");
+assert.equal(sql(`select count(*) from public.driver_commission_audit where action='admin_settled_payment_disputed'
+ and details->>'order_id'='${heldOrder}' and details->>'payment_status'='released' and (details->>'commission_etb')::numeric=0`), "1");
+
 
 const reverse = (amount, type) => rpc("admin_reverse_payment", admin.token, {
   p_payment_id: heldPayment, p_amount_etb: amount, p_reason: "Synthetic customer refund",

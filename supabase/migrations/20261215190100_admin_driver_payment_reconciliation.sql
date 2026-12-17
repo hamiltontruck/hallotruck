@@ -45,8 +45,9 @@ create trigger set_confirmed_payment_commission_reversal before insert on public
 for each row execute function private.set_confirmed_payment_commission_reversal();
 
 -- The legacy correction routine also writes its independently rounded audit.
--- Suppress just that redundant row for new Admin confirmations.
-create function private.skip_redundant_confirmed_payment_reversal_audit()
+-- Suppress just that redundant row for new Admin confirmations. Keep the
+-- separate Driver dispute audit, with its settled order status and zero charge.
+create function private.reconcile_confirmed_payment_commission_audit()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
@@ -55,12 +56,21 @@ begin
     join public.admin_driver_payment_confirmation_events a on a.payment_id = c.source_payment_id
     where c.id::text = new.details->>'correction_id'
   ) then return null; end if;
+
+  if new.action = 'trip_completed_unpaid_commission_accrued' and exists (
+    select 1 from public.admin_driver_payment_confirmation_events a
+    where a.order_id = (new.details->>'order_id')::uuid
+  ) then
+    new.action := 'admin_settled_payment_disputed';
+    new.details := new.details || jsonb_build_object(
+      'payment_status', (select o.payment_status from public.orders o where o.id = (new.details->>'order_id')::uuid));
+  end if;
   return new;
 end;
 $$;
-revoke all on function private.skip_redundant_confirmed_payment_reversal_audit() from public, anon, authenticated;
-create trigger skip_redundant_confirmed_payment_reversal_audit before insert on public.driver_commission_audit
-for each row execute function private.skip_redundant_confirmed_payment_reversal_audit();
+revoke all on function private.reconcile_confirmed_payment_commission_audit() from public, anon, authenticated;
+create trigger reconcile_confirmed_payment_commission_audit before insert on public.driver_commission_audit
+for each row execute function private.reconcile_confirmed_payment_commission_audit();
 
 create function private.credit_refunded_driver_withholding()
 returns trigger language plpgsql security definer set search_path = ''
