@@ -240,3 +240,17 @@ assert.equal(sql(`select count(*) from public.driver_commission_withholding_cred
 
 console.log("PASS mixed recording, confirmation and correction locks");
 console.log("PASS local Supabase Auth, receipt access, duplicate and concurrent confirmations, dispute, refund credits, wallet and audit");
+
+const reviewOrder = order();
+const reviewPayment = randomUUID();
+sql(`insert into public.payments(id,order_id,provider,provider_ref,amount_etb,event,receipt_path)
+  values (${uuid(reviewPayment)},${uuid(reviewOrder)},'cbe','qa-review-source',1000,'initiated','synthetic-customer-evidence')`);
+const reviewReceipt = receiptFor(reviewOrder);
+isOk(await upload(admin, reviewReceipt), "review and confirmation receipt");
+const reviewing = holdPaymentTransaction(`select public.admin_review_customer_payment(${uuid(reviewPayment)}, true)`);
+await waitFor(holderSleeping, "payment review transaction");
+const afterReview = confirm(admin, callFor(reviewOrder, reviewPayment, "hallo", "cbe", "qa-reviewed-payout", reviewReceipt));
+await waitFor(paymentBlocked, "confirmation waiting for verification");
+await reviewing;
+assert.equal(isOk(await afterReview, "confirmation after verification"), reviewPayment);
+console.log("PASS concurrent customer payment review and driver payment confirmation");

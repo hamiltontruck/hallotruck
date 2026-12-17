@@ -18,7 +18,7 @@ alter table public.orders alter column status type public.order_status using sta
 create table public.payments (
   id uuid primary key default gen_random_uuid(), order_id uuid not null references public.orders,
   provider text, provider_ref text, amount_etb numeric, event public.payment_event, raw_payload jsonb,
-  reviewed_by uuid, reviewed_at timestamptz, created_at timestamptz not null default now()
+  reviewed_by uuid, reviewed_at timestamptz, receipt_path text, rejection_reason text, created_at timestamptz not null default now()
 );
 create table public.driver_payment_confirmations (
   payment_id uuid primary key, order_id uuid, driver_id uuid, confirmed_at timestamptz,

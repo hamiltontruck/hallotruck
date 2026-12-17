@@ -267,6 +267,19 @@ $$;
 revoke all on function public.admin_release_confirmed_driver_payment(uuid) from public, anon;
 grant execute on function public.admin_release_confirmed_driver_payment(uuid) to authenticated;
 
+alter function public.admin_review_customer_payment(uuid,boolean,text) rename to admin_review_customer_payment_before_592;
+revoke all on function public.admin_review_customer_payment_before_592(uuid,boolean,text) from public, anon, authenticated;
+create function public.admin_review_customer_payment(p_payment_id uuid, p_approve boolean, p_rejection_reason text default null)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform private.lock_order_for_admin_payment(p_payment_id);
+  perform public.admin_review_customer_payment_before_592(p_payment_id, p_approve, p_rejection_reason);
+end;
+$$;
+revoke all on function public.admin_review_customer_payment(uuid,boolean,text) from public, anon;
+grant execute on function public.admin_review_customer_payment(uuid,boolean,text) to authenticated;
+
 -- A Driver can dispute an Admin confirmation, but cannot create a second
 -- positive result or turn that dispute into another payment or commission.
 alter function public.driver_record_trip_payment_result(uuid,text,numeric,text) rename to driver_record_trip_payment_result_before_592;
