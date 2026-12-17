@@ -183,9 +183,15 @@ const existingReceipt = receiptFor(existingOrder);
 isOk(await upload(admin, existingReceipt), "existing Bank evidence upload");
 const unrelatedEvidence = await confirm(admin, callFor(existingOrder, existingPayment, "driver", "cbe", "qa-other", existingReceipt));
 assert.ok(unrelatedEvidence.status >= 400, "Unrelated Bank reference attached to an existing payment");
+const existing = callFor(existingOrder, existingPayment, "driver", "cbe", "qa-existing-cbe", existingReceipt);
+sql(`update private.payment_reference_registry set legacy_conflict=true where canonical_payment_id=${uuid(existingPayment)}`);
+assert.equal((await confirm(admin, existing)).data.code, "23505", "Conflicting historical Bank payment was confirmed");
+sql(`update private.payment_reference_registry set legacy_conflict=false where canonical_payment_id=${uuid(existingPayment)}`);
+assert.equal(isOk(await confirm(admin, existing), "canonical existing Bank reference"), existingPayment);
+
 
 const audit = await request("/rest/v1/admin_driver_payment_confirmation_events?select=payment_id,actor_id,confirmed_at", { token: admin.token });
-assert.equal(isOk(audit, "Admin audit read").length, 3);
+assert.equal(isOk(audit, "Admin audit read").length, 4);
 assert.deepEqual(isOk(await request("/rest/v1/admin_driver_payment_confirmation_events?select=payment_id", { token: driver.token }), "Driver RLS read"), []);
 
 // Hold an actual payment writer's order lock, then observe the competing RPC wait.

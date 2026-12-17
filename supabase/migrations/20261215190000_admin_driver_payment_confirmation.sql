@@ -228,6 +228,17 @@ begin
     end if;
   end if;
 
+  if p_payment_id is not null and private.is_external_payment_reference(v_payment.provider, v_payment.provider_ref)
+    and not exists (
+      select 1 from private.payment_reference_registry registry
+      where registry.provider_key = private.payment_reference_provider_key(v_payment.provider)
+        and registry.reference_key = private.payment_reference_key(v_payment.provider_ref)
+        and registry.canonical_payment_id = p_payment_id
+        and not registry.legacy_conflict
+    ) then
+    raise exception 'Reconcile the existing transaction reference before confirming payment' using errcode = '23505';
+  end if;
+
   if not private.is_admin_or_ceo() then
     raise exception 'Admin or CEO access required' using errcode = '42501';
   end if;
