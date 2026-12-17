@@ -107,21 +107,21 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
   const button = "min-h-11 w-full rounded bg-asphalt px-3 py-2 text-sm font-semibold text-white disabled:opacity-50";
 
   const breakdown = cents > 0 && <dl className="grid gap-2 rounded bg-[#f5f3ed] p-3 text-sm">
-          <div className="flex flex-wrap justify-between gap-x-3"><dt>{gross}</dt><dd>{formatMoney(cents)}</dd></div>
-          <div className="flex flex-wrap justify-between gap-x-3"><dt>{commissionLabel}</dt><dd>{custody === "hallo" ? "− " : ""}{formatMoney(commission)}</dd></div>
-          <div className="flex flex-wrap justify-between gap-x-3 border-t border-asphalt/15 pt-2 font-semibold">
-            <dt>{custody === "hallo" ? net : due}</dt><dd>{formatMoney(custody === "hallo" ? cents - commission : commission)}</dd>
-          </div>
-        </dl>;
+    <div className="flex flex-wrap justify-between gap-x-3"><dt>{gross}</dt><dd>{formatMoney(cents)}</dd></div>
+    <div className="flex flex-wrap justify-between gap-x-3"><dt>{commissionLabel}</dt><dd>{custody === "hallo" ? "− " : ""}{formatMoney(commission)}</dd></div>
+    <div className="flex flex-wrap justify-between gap-x-3 border-t border-asphalt/15 pt-2 font-semibold">
+      <dt>{custody === "hallo" ? net : due}</dt><dd>{formatMoney(custody === "hallo" ? cents - commission : commission)}</dd>
+    </div>
+  </dl>;
 
   return <section className="min-w-0 rounded border border-asphalt/10 bg-white p-3 sm:p-5">
     {ledgerPayment ? <h3 className="font-display text-lg font-semibold">{title}</h3> : <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(value => !value)}>{title}</button>}
     {feedback && <p className="mt-2 text-sm" role={confirmed ? "status" : "alert"}>{feedback}</p>}
     {(open || ledgerPayment) && <form onSubmit={submit} className="mt-3 min-w-0 space-y-3">
       <dl className="mb-3 space-y-2 text-sm">
+        <div><dt>{orderLabel}</dt><dd className="break-all font-mono">{trackingId || orderId}</dd></div>
         <div><dt>{driverLabel}</dt><dd className="break-words font-semibold">{driver}</dd></div>
         <div><dt>{plateLabel}</dt><dd className="break-words font-semibold">{plate}</dd></div>
-        <div><dt>{orderLabel}</dt><dd className="break-all font-mono">{trackingId || orderId}</dd></div>
       </dl>
       {ledgerPayment && breakdown}
       <fieldset disabled={saving} className="grid min-w-0 gap-3">

@@ -167,8 +167,10 @@ function LedgerRow({ item, onManage, onRefresh }: { item: AdminPaymentLedgerItem
         {order && <button type="button" disabled={openingOrder} onClick={() => void openOrder()} className="min-h-11 border border-asphalt/20 px-3 py-2 text-xs font-semibold disabled:opacity-40">{openingOrder ? "Opening…" : "Open order"}</button>}
         <button type="button" onClick={toggleEvidence} className="min-h-11 border border-asphalt/20 px-3 py-2 text-xs font-semibold">{showEvidence ? "Hide evidence" : "Payment / delivery evidence"}</button>
         {payment.receipt_path && <button type="button" onClick={receipt} className="min-h-11 border border-emerald-700 px-3 py-2 text-xs font-semibold text-emerald-800">Open receipt</button>}
-        {nextEvent && <button type="button" disabled={saving || deliveryLocked || confirmationActive} onClick={advance} className="min-h-11 bg-asphalt px-3 py-2 text-xs font-semibold text-white disabled:opacity-35">{saving ? "Saving…" : nextEvent === "held_escrow" ? "Verify payment" : "Release payment"}</button>}
-        {canConfirm && <button type="button" disabled={saving || confirmationActive} aria-expanded={Boolean(confirmationOrder)} aria-controls={confirmationId} onClick={() => void openConfirmation()} className="min-h-11 min-w-0 whitespace-normal border border-asphalt px-3 py-2 text-xs font-semibold disabled:opacity-35">{confirmationCopy.title}</button>}
+        {(nextEvent || canConfirm) && <div className="flex min-w-0 flex-wrap gap-2">
+          {nextEvent && <button type="button" disabled={saving || deliveryLocked || confirmationActive} onClick={advance} className="min-h-11 bg-asphalt px-3 py-2 text-xs font-semibold text-white disabled:opacity-35">{saving ? "Saving…" : nextEvent === "held_escrow" ? "Verify payment" : "Release payment"}</button>}
+          {canConfirm && <button type="button" disabled={saving || confirmationActive} aria-expanded={Boolean(confirmationOrder)} aria-controls={confirmationId} onClick={() => void openConfirmation()} className="min-h-11 min-w-0 whitespace-normal border border-asphalt px-3 py-2 text-xs font-semibold disabled:opacity-35">{confirmationCopy.title}</button>}
+        </div>}
         {canCorrect && <button type="button" disabled={saving || confirmationActive} onClick={() => setCorrecting((value) => !value)} className="min-h-11 bg-route px-3 py-2 text-xs font-semibold text-white disabled:opacity-35">{correcting ? "Cancel correction" : "Correct / refund"}</button>}
       </div>
     </div>
