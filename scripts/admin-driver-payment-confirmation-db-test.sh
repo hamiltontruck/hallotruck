@@ -10,14 +10,21 @@ trap 'pg_ctl -w -m fast stop >/dev/null 2>&1 || true; rm -rf -- "$fixture_dir"' 
 
 python3 - "$repo_root" "$fixture_dir" <<'PY'
 from pathlib import Path
+import re
 import sys
 
 root, output = map(Path, sys.argv[1:])
-sql = (root / "supabase/migrations/20260828130612_reconcile_corrected_escrow_sources.sql").read_text()
+sources = (
+    ("20260819_platform_commission_accrual.sql", "populate_driver_payment_confirmation_financials"),
+    ("supabase/migrations/20260827101439_immutable_financial_corrections.sql", "admin_update_payment_event"),
+)
 functions = []
-for name in ("populate_driver_payment_confirmation_financials", "admin_update_payment_event"):
+for source, name in sources:
+    sql = (root / source).read_text()
     start = sql.index("create or replace function public." + name + "(")
-    end = sql.index("$function$;", sql.index("as $function$", start)) + len("$function$;")
+    opening = re.search(r"(?im)^as (\$[a-z0-9_]*\$)", sql[start:])
+    delimiter = opening.group(1) + ";"
+    end = sql.index(delimiter, start + opening.end()) + len(delimiter)
     functions.append(sql[start:end])
 (output / "transition.sql").write_text("\n".join(functions) + """
 create trigger fixture_financials before insert on public.driver_payment_confirmations

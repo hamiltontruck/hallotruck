@@ -1,5 +1,33 @@
 begin;
 
+-- Install only the missing dependency. Existing environments may already
+-- have the source-aware helper from the historical reconciliation migration.
+do $migration$
+begin
+  if to_regprocedure('private.effective_payment_amount(uuid)') is null then
+    create function private.effective_payment_amount(p_payment_id uuid)
+    returns numeric
+    language sql
+    stable
+    security invoker
+    set search_path = ''
+    as $helper$
+      select greatest(
+        round(payment.amount_etb - coalesce(sum(correction.amount_etb), 0), 2),
+        0
+      )::numeric
+      from public.payments payment
+      left join public.financial_corrections correction
+        on correction.source_payment_id = payment.id
+      where payment.id = p_payment_id
+      group by payment.id, payment.amount_etb;
+    $helper$;
+    revoke all on function private.effective_payment_amount(uuid)
+      from public, anon, authenticated;
+  end if;
+end;
+$migration$;
+
 create table public.admin_driver_payment_confirmation_events (
   payment_id uuid primary key references public.payments(id),
   order_id uuid not null references public.orders(id),
@@ -118,6 +146,21 @@ begin
        or coalesce(v_payment.raw_payload->>'source', '') = 'driver_collection'
        or exists (select 1 from public.driver_commission_charges where payment_id = p_payment_id) then
       raise exception 'A verified HALLO escrow payment is required';
+    end if;
+
+    -- Existing deployments may still calculate commission on the original gross.
+    -- Leave corrected and unallocated refunds to the reconciliation workflow.
+    if exists (
+      select 1 from public.financial_corrections where source_payment_id = p_payment_id
+    ) or exists (
+      select 1 from public.payments refund
+      where refund.order_id = p_order_id and refund.event = 'refunded'
+        and not exists (
+          select 1 from public.financial_corrections correction
+          where correction.refund_payment_id = refund.id
+        )
+    ) then
+      raise exception 'Reconcile refunds before confirming this escrow payment';
     end if;
 
     -- This existing table feeds financial reporting. The separate events table

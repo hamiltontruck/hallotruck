@@ -45,11 +45,13 @@ create table public.driver_commission_payments (
   driver_id uuid, provider text, transaction_id text unique, amount_etb numeric, receipt_path text,
   status text, reviewed_by uuid, reviewed_at timestamptz
 );
-create table public.financial_corrections (refund_payment_id uuid);
+create table public.financial_corrections (
+  source_payment_id uuid references public.payments,
+  refund_payment_id uuid references public.payments,
+  amount_etb numeric not null check (amount_etb > 0)
+);
 create function private.payment_reference_key(text) returns text language sql immutable
   as $$ select lower(btrim(coalesce($1, ''))) $$;
-create function private.effective_payment_amount(uuid) returns numeric language sql stable
-  as $$ select amount_etb from public.payments where id = $1 $$;
 create function public.recompute_order_payment_status(uuid) returns void language sql
   as $$ update public.orders set payment_status = 'released' where id = $1 $$;
 
@@ -57,7 +59,18 @@ create function public.recompute_order_payment_status(uuid) returns void languag
 -- loading the candidate migration and executing the cases below.
 \i :transition_sql
 \ir ../supabase/migrations/20261203211722_admin_delivery_completion_exception.sql
+do $$
+begin
+  assert to_regprocedure('private.effective_payment_amount(uuid)') is null;
+end;
+$$;
 \ir ../supabase/migrations/20261215190000_admin_driver_payment_confirmation.sql
+do $$
+begin
+  assert not has_function_privilege('anon', 'private.effective_payment_amount(uuid)', 'execute');
+  assert not has_function_privilege('authenticated', 'private.effective_payment_amount(uuid)', 'execute');
+end;
+$$;
 \set ON_ERROR_STOP on
 insert into auth.users values ('00000000-0000-0000-0000-000000000001');
 insert into public.profiles values
@@ -114,5 +127,39 @@ begin
   assert (select count(*) = 2 from public.admin_driver_payment_confirmation_events where actor_id = actor and confirmed_at is not null);
   assert (select count(*) = 0 from public.driver_payment_confirmation_events);
   assert (select count(*) = 2 from public.payments);
+end;
+$$;
+
+-- An existing refund-adjusted escrow payment must never go through the gross
+-- commission trigger and leave a mismatch between the withholding and wallet.
+insert into public.orders (id, driver_id, status, price_etb)
+values ('00000000-0000-0000-0000-000000000020',
+        '00000000-0000-0000-0000-000000000002', 'delivered', 1000);
+insert into public.payments (id, order_id, provider, amount_etb, event) values
+  ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000020', 'telebirr', 1000, 'held_escrow'),
+  ('00000000-0000-0000-0000-000000000022', '00000000-0000-0000-0000-000000000020', 'telebirr', 200, 'refunded');
+insert into public.financial_corrections (source_payment_id, refund_payment_id, amount_etb)
+values ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000022', 200);
+
+do $$
+declare
+  payment constant uuid := '00000000-0000-0000-0000-000000000021';
+  order_id constant uuid := '00000000-0000-0000-0000-000000000020';
+  receipt constant text := '00000000-0000-0000-0000-000000000001/admin-driver-payment/00000000-0000-0000-0000-000000000020/10000000-0000-0000-0000-000000000020.pdf';
+begin
+  assert private.effective_payment_amount(payment) = 800;
+  assert private.effective_payment_amount('00000000-0000-0000-0000-000000000099') is null;
+  insert into storage.objects values ('driver-commission-receipts', receipt, '{"mimetype":"application/pdf","size":100}');
+  begin
+    perform public.admin_confirm_driver_payment(order_id, '00000000-0000-0000-0000-000000000002',
+      payment, 'hallo', 800, 'bank', 'payout-corrected', receipt, 'Fixture refund reconciliation required');
+    raise exception 'Corrected escrow was incorrectly released';
+  exception when raise_exception then
+    if sqlerrm <> 'Reconcile refunds before confirming this escrow payment' then raise; end if;
+  end;
+  assert (select event = 'held_escrow' and amount_etb = 1000 from public.payments where id = payment);
+  assert not exists (select 1 from public.driver_payment_confirmations where payment_id = payment);
+  assert not exists (select 1 from public.admin_driver_payment_confirmation_events where payment_id = payment);
+  assert (select count(*) = 1 from public.driver_commission_payments);
 end;
 $$;
