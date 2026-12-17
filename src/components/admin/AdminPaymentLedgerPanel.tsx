@@ -12,6 +12,7 @@ import {
   type AdminPaymentLedgerItem,
   type AdminPaymentLedgerPage,
 } from "../../services/admin-payments.service";
+import { useLanguage } from "../../i18n/LanguageProvider";
 import { supabase } from "../../services/supabase.client";
 
 const EMPTY_PAGE: AdminPaymentLedgerPage = {
@@ -32,6 +33,17 @@ const EMPTY_PAGE: AdminPaymentLedgerPage = {
     deliveryProofCount: 0,
   },
 };
+
+const auditCopy = {
+  en: { admin: "Admin payment confirmation", driver: "Driver payment confirmations", receipt: "Open Admin confirmation receipt", receiptError: "Could not read the private Admin confirmation receipt.", credit: "Refund credits", dispute: "Payment dispute", confirmed: "Payment confirmed", missing: "Payment not received", unavailable: "Payment confirmation history is unavailable." },
+  om: { admin: "Mirkaneessa kaffaltii bulchaa", driver: "Mirkaneessa kaffaltii konkolaachisaa", receipt: "Nagahee mirkaneessa bulchaa bani", receiptError: "Nagahee dhuunfaa bulchaa banuun hin danda’amne.", credit: "Komishinii deebifamu", dispute: "Mormii kaffaltii", confirmed: "Kaffaltiin mirkanaa’e", missing: "Kaffaltiin hin geenye", unavailable: "Seenaa mirkaneessa kaffaltii argachuun hin danda’amne." },
+  am: { admin: "የአስተዳዳሪ ክፍያ ማረጋገጫ", driver: "የአሽከርካሪ ክፍያ ማረጋገጫ", receipt: "የአስተዳዳሪ ማረጋገጫ ደረሰኝ ክፈት", receiptError: "የአስተዳዳሪውን የግል ደረሰኝ ማንበብ አልተቻለም።", credit: "የኮሚሽን ተመላሽ", dispute: "የክፍያ ክርክር", confirmed: "ክፍያ ተረጋግጧል", missing: "ክፍያ አልተቀበሉም", unavailable: "የክፍያ ማረጋገጫ ታሪክ አይገኝም።" },
+};
+
+function useAuditCopy() {
+  const { language } = useLanguage();
+  return auditCopy[language === "om" || language === "am" ? language : "en"];
+}
 
 function dateTime(value: string) {
   return new Date(value).toLocaleString();
@@ -81,6 +93,7 @@ function LedgerRow({ item, onManage, onRefresh, adminConfirmation, adminName, dr
   auditAvailable: boolean;
 }) {
   const { payment, order, driver } = item;
+  const history = useAuditCopy();
   const confirmationCopy = useDriverPaymentConfirmationLabels();
   const [confirmationOrder, setConfirmationOrder] = useState<AdminOrder | null>(null);
   const [loadingConfirmation, setLoadingConfirmation] = useState(false);
@@ -140,7 +153,7 @@ function LedgerRow({ item, onManage, onRefresh, adminConfirmation, adminName, dr
     setError("");
     const { data, error: signedError } = await supabase.storage.from("driver-commission-receipts").createSignedUrl(path, 300);
     if (signedError || !data) {
-      setError("Could not read the private Admin confirmation receipt.");
+      setError(history.receiptError);
       return;
     }
     window.open(data.signedUrl, "_blank", "noopener,noreferrer");
@@ -232,20 +245,20 @@ function LedgerRow({ item, onManage, onRefresh, adminConfirmation, adminName, dr
       />
     </div>}
     {order && <AdminCompleteDelivery orderId={order.id} status={order.status ?? ""} disabled={saving} onBusyChange={setSaving} onCompleted={onRefresh} />}
-    {adminConfirmation && <section className="mt-4 min-w-0 border border-asphalt/10 bg-white p-3" aria-label="Admin payment confirmation">
-      <h3 className="text-xs font-semibold">Admin payment confirmation</h3>
+    {adminConfirmation && <section className="mt-4 min-w-0 border border-asphalt/10 bg-white p-3" aria-label={history.admin}>
+      <h3 className="text-xs font-semibold">{history.admin}</h3>
       <p className="mt-1 break-words text-xs">{adminName ?? adminConfirmation.actor_id} · {dateTime(adminConfirmation.confirmed_at)}</p>
       <p className="mt-1 break-words text-xs">{adminConfirmation.reason}</p>
-      {withholdingCredits > 0 && <p className="mt-1 text-xs">Refund credits · ETB {withholdingCredits.toLocaleString()}</p>}
-      <button type="button" className="mt-1 min-h-11 text-xs font-semibold text-emerald-800" onClick={() => void openAdminReceipt(adminConfirmation.receipt_path)}>Open Admin confirmation receipt</button>
+      {withholdingCredits > 0 && <p className="mt-1 text-xs">{history.credit} · ETB {withholdingCredits.toLocaleString()}</p>}
+      <button type="button" className="mt-1 min-h-11 text-xs font-semibold text-emerald-800" onClick={() => void openAdminReceipt(adminConfirmation.receipt_path)}>{history.receipt}</button>
     </section>}
-    {(driverConfirmations.length > 0 || driverDisputes.length > 0) && <section className="mt-4 min-w-0 border border-asphalt/10 bg-white p-3" aria-label="Driver payment confirmations">
-      <h3 className="text-xs font-semibold">Driver payment confirmations</h3>
+    {(driverConfirmations.length > 0 || driverDisputes.length > 0) && <section className="mt-4 min-w-0 border border-asphalt/10 bg-white p-3" aria-label={history.driver}>
+      <h3 className="text-xs font-semibold">{history.driver}</h3>
       {driverConfirmations.map(entry => <p key={entry.confirmation_type} className="mt-1 break-words text-xs">
-        {entry.confirmation_type.replaceAll("_", " ")} · {dateTime(entry.confirmed_at)}{entry.reason ? ` · ${entry.reason}` : ""}
+        {entry.confirmation_type === "payment_confirmed" ? history.confirmed : history.missing} · {dateTime(entry.confirmed_at)}{entry.reason ? ` · ${entry.reason}` : ""}
       </p>)}
       {driverDisputes.map((entry, index) => <p key={`dispute-${index}`} className="mt-1 break-words text-xs">
-        Payment dispute · {dateTime(entry.completed_at)}{entry.note ? ` · ${entry.note}` : ""}
+        {history.dispute} · {dateTime(entry.completed_at)}{entry.note ? ` · ${entry.note}` : ""}
       </p>)}
     </section>}
     {showEvidence && <div className="mt-4 border border-asphalt/10 bg-[#f5f3ed] p-4">
@@ -284,6 +297,7 @@ export function AdminPaymentLedgerPanel({
   onManage: (order: AdminOrder) => void;
   onParentReload: () => Promise<void>;
 }) {
+  const history = useAuditCopy();
   const [data, setData] = useState<AdminPaymentLedgerPage>(EMPTY_PAGE);
   const [audit, setAudit] = useState<{
     admin: AdminConfirmation[]; driver: DriverConfirmation[]; disputes: DriverDispute[]; credits: WithholdingCredit[]; names: Map<string, string>; available: boolean;
@@ -351,7 +365,7 @@ export function AdminPaymentLedgerPanel({
   }, []);
 
   return <>
-    {!loading && !audit.available && <p role="status" className="mb-3 text-sm text-route">Payment confirmation history is unavailable.</p>}
+    {!loading && !audit.available && <p role="status" className="mb-3 text-sm text-route">{history.unavailable}</p>}
     <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4"><SummaryCard label="Released customer funds" value={data.summary.releasedNet}/><SummaryCard label="Held in escrow" value={data.summary.heldEscrow}/><SummaryCard label="Needs verification" value={data.summary.initiated}/><SummaryCard label="Payment records" value={data.summary.paymentCount} money={false}/></div>
 
     <fieldset className="mb-4 min-w-0 border border-asphalt/10 bg-white p-3 min-[360px]:p-4"><legend className="px-1 text-[10px] font-semibold uppercase tracking-wide text-steel">Payment status</legend><div className="flex min-w-0 flex-wrap gap-2" aria-label="Payment status">{ADMIN_PAYMENT_EVENTS.map((event) => <button key={event} type="button" aria-pressed={paymentStatus === event} onClick={() => onStatus(event)} className={`min-h-11 min-w-[5rem] flex-1 border px-3 py-2 text-[11px] font-semibold capitalize focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber min-[430px]:flex-none ${paymentStatus === event ? "border-asphalt bg-asphalt text-white" : "border-asphalt/10 bg-white text-steel"}`}>{event === "all" ? `All ${data.statusCounts.all ?? 0}` : `${event.replace(/_/g, " ")} ${data.statusCounts[event] ?? 0}`}</button>)}</div></fieldset>

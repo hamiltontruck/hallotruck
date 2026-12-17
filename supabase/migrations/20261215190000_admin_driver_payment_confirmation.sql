@@ -289,6 +289,7 @@ begin
            then v_method in ('bank','cbe','awash_bank','bank_of_abyssinia','dashen_bank','coop_bank_oromia')
          else v_method = private.payment_reference_provider_key(v_payment.provider)
        end)
+       or (v_method <> 'cash' and private.payment_reference_key(v_payment.provider_ref) is distinct from v_reference)
        or not exists (
          select 1 from public.driver_commission_charges
          where payment_id = p_payment_id and driver_id = p_driver_id and status = 'active'

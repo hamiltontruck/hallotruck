@@ -169,6 +169,17 @@ assert.equal((await sign(admin, receipt)).status, 200, "Linked receipt must surv
 isOk(await remove(duplicateReceipt), "expired unlinked receipt cleanup");
 assert.ok((await sign(admin, duplicateReceipt)).status >= 400, "Expired orphan still accessible");
 
+const existingOrder = order();
+const existingPayment = randomUUID();
+sql(`insert into public.payments(id,order_id,provider,provider_ref,amount_etb,event,raw_payload)
+  values (${uuid(existingPayment)},${uuid(existingOrder)},'cbe','qa-existing-cbe',1000,'released','{"source":"driver_collection"}');
+  insert into public.driver_commission_charges(payment_id,driver_id,order_id,gross_etb,commission_etb,source)
+  values (${uuid(existingPayment)},${uuid(driver.id)},${uuid(existingOrder)},1000,20,'driver_collection')`);
+const existingReceipt = receiptFor(existingOrder);
+isOk(await upload(admin, existingReceipt), "existing Bank evidence upload");
+const unrelatedEvidence = await confirm(admin, callFor(existingOrder, existingPayment, "driver", "cbe", "qa-other", existingReceipt));
+assert.ok(unrelatedEvidence.status >= 400, "Unrelated Bank reference attached to an existing payment");
+
 const audit = await request("/rest/v1/admin_driver_payment_confirmation_events?select=payment_id,actor_id,confirmed_at", { token: admin.token });
 assert.equal(isOk(audit, "Admin audit read").length, 3);
 assert.deepEqual(isOk(await request("/rest/v1/admin_driver_payment_confirmation_events?select=payment_id", { token: driver.token }), "Driver RLS read"), []);
