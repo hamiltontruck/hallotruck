@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/admin-finance-supabase-qa.yml"
       - "scripts/admin-driver-payment-*.mjs"
+      - "scripts/admin-delivery-entrypoints-browser-test.mjs"
       - "scripts/admin-driver-payment-*.sh"
       - "scripts/admin-driver-payment-*.py"
       - "scripts/admin-driver-payment-*.sql"
@@ -31,3 +32,22 @@ jobs:
           version: 2.115.0
       - name: Exercise local Auth, Storage and finance
         run: bash scripts/admin-driver-payment-supabase-test.sh
+
+  finance-ledger-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_ANON_KEY: ci-anon-key
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Exercise Payment Ledger and existing delivery entry points
+        run: node scripts/admin-delivery-entrypoints-browser-test.mjs
