@@ -46,7 +46,7 @@ for each row execute function private.set_confirmed_payment_commission_reversal(
 
 -- The legacy correction routine also writes its independently rounded audit.
 -- Suppress just that redundant row for new Admin confirmations. Keep the
--- separate Driver dispute audit, with its settled order status and zero charge.
+-- separate Driver dispute audit below, with its settled order status and zero charge.
 create function private.reconcile_confirmed_payment_commission_audit()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
@@ -60,11 +60,7 @@ begin
   if new.action = 'trip_completed_unpaid_commission_accrued' and exists (
     select 1 from public.admin_driver_payment_confirmation_events a
     where a.order_id = (new.details->>'order_id')::uuid
-  ) then
-    new.action := 'admin_settled_payment_disputed';
-    new.details := new.details || jsonb_build_object(
-      'payment_status', (select o.payment_status from public.orders o where o.id = (new.details->>'order_id')::uuid));
-  end if;
+  ) then return null; end if;
   return new;
 end;
 $$;
@@ -464,6 +460,27 @@ end;
 $$;
 revoke all on function public.driver_report_payment_not_received(uuid,text) from public, anon;
 grant execute on function public.driver_report_payment_not_received(uuid,text) to authenticated;
+
+-- Some existing schemas lack the legacy trip commission audit trigger.
+-- Record the settled dispute explicitly regardless of that installation history.
+create function private.audit_confirmed_payment_dispute()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.result_type = 'payment_not_received' and exists (
+    select 1 from public.admin_driver_payment_confirmation_events a where a.order_id = new.order_id
+  ) then
+    insert into public.driver_commission_audit (driver_id, action, actor_id, details)
+    values (new.assigned_driver_id, 'admin_settled_payment_disputed', new.actor_id, jsonb_build_object(
+      'order_id', new.order_id, 'result_id', new.id, 'commission_etb', new.commission_etb,
+      'payment_status', (select o.payment_status from public.orders o where o.id = new.order_id)));
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.audit_confirmed_payment_dispute() from public, anon, authenticated;
+create trigger audit_confirmed_payment_dispute after insert on public.driver_trip_payment_results
+for each row execute function private.audit_confirmed_payment_dispute();
 
 notify pgrst, 'reload schema';
 commit;
