@@ -156,11 +156,13 @@ const reverse = (amount, type) => rpc("admin_reverse_payment", admin.token, {
   p_correction_type: type, p_request_key: randomUUID(),
 });
 isOk(await reverse(500, "partial_refund"), "partial refund");
+assert.equal(Number(isOk(await rpc("driver_financial_summary", driver.token, { p_driver_id: driver.id }), "Wallet released gross")[0].gross_released_etb), 2500);
 const finance = async () => isOk(await rpc("admin_finance_v3_report", admin.token), "Finance totals").summary;
 assert.equal(Number((await finance()).commissionCredited), 10);
 assert.equal(Number((await finance()).commissionPaid), 10);
 assert.equal(await walletDue(), 40);
 isOk(await reverse(500, "full_refund"), "remaining full refund");
+assert.equal(Number(isOk(await rpc("driver_financial_summary", driver.token, { p_driver_id: driver.id }), "Wallet released gross")[0].gross_released_etb), 2000);
 assert.equal(Number((await finance()).commissionCredited), 20);
 assert.equal(Number((await finance()).commissionPaid), 0);
 assert.equal(Number((await finance()).outstandingCommission), 40);
@@ -275,3 +277,42 @@ await waitFor(paymentBlocked, "confirmation waiting for verification");
 await reviewing;
 assert.equal(isOk(await afterReview, "confirmation after verification"), reviewPayment);
 console.log("PASS concurrent customer payment review and driver payment confirmation");
+
+
+const fractionalOrder = order();
+const fractionalPayment = randomUUID();
+sql(`update public.orders set price_etb=100 where id=${uuid(fractionalOrder)};
+  insert into public.payments(id,order_id,provider,provider_ref,amount_etb,event)
+  values (${uuid(fractionalPayment)},${uuid(fractionalOrder)},'telebirr','qa-fractional-source',100,'held_escrow')`);
+const fractionalReceipt = receiptFor(fractionalOrder);
+isOk(await upload(admin, fractionalReceipt), "fractional refund receipt");
+isOk(await confirm(admin, { ...callFor(fractionalOrder, fractionalPayment, "hallo", "telebirr", "qa-fractional-payout", fractionalReceipt), p_amount_etb: 100 }), "fractional escrow");
+for (let attempt = 0; attempt < 2; attempt++) {
+  isOk(await rpc("admin_reverse_payment", admin.token, {
+    p_payment_id: fractionalPayment, p_amount_etb: 0.24, p_reason: "Synthetic fractional refund",
+    p_correction_type: "partial_refund", p_request_key: randomUUID(),
+  }), "fractional refund");
+}
+assert.equal(sql(`select sum(amount_etb) from public.driver_commission_withholding_credits where source_payment_id=${uuid(fractionalPayment)}`), "0.01");
+assert.equal(sql(`select count(*) from public.driver_commission_audit where action='commission_reversed'
+ and details->>'source_payment_id'='${fractionalPayment}' and (details->>'amount_etb')::numeric=0.01`), "1");
+
+const mobileOrder = order();
+const mobilePayment = randomUUID();
+sql(`insert into public.payments(id,order_id,provider,provider_ref,amount_etb,event)
+  values (${uuid(mobilePayment)},${uuid(mobileOrder)},'telebirr','qa-mobile-source',1000,'held_escrow')`);
+const mobileReceipt = receiptFor(mobileOrder);
+isOk(await upload(admin, mobileReceipt), "mobile payout race receipt");
+const incomingOrder = order();
+const mobilePayout = holdPaymentTransaction(`select public.admin_confirm_driver_payment(
+  ${uuid(mobileOrder)}, ${uuid(driver.id)}, ${uuid(mobilePayment)}, 'hallo', 1000, 'mpesa',
+  'qa-mobile-race', '${mobileReceipt}', 'Synthetic verified evidence')`);
+await waitFor(holderSleeping, "mobile payout transaction");
+const incoming = rpc("admin_record_payment", admin.token, {
+  p_order_id: incomingOrder, p_provider: "mpesa", p_provider_ref: "qa-mobile-race", p_amount_etb: 1000, p_event: "held_escrow",
+});
+await waitFor(paymentBlocked, "incoming mobile payment waiting for its reference");
+await mobilePayout;
+assert.equal((await incoming).data.code, "23505", "Incoming mobile payment duplicated a committed payout");
+assert.equal(sql(`select count(*) from public.payments where order_id=${uuid(incomingOrder)}`), "0");
+console.log("PASS cumulative fractional refunds, Wallet net released amount and cross-flow mobile reference serialization");

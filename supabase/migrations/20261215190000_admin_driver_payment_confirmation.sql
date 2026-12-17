@@ -122,6 +122,15 @@ as $$
 $$;
 revoke all on function private.has_generic_bank_reference_conflict(text,text,uuid) from public, anon, authenticated;
 
+create function private.lock_finance_reference(p_provider text, p_reference text)
+returns void language sql set search_path = ''
+as $$
+  select pg_advisory_xact_lock(hashtextextended(
+    'hallo:finance-reference:' || case when p_provider in ('telebirr','mpesa') then p_provider else 'bank' end
+    || ':' || p_reference, 0));
+$$;
+revoke all on function private.lock_finance_reference(text,text) from public, anon, authenticated;
+
 create function private.guard_generic_bank_payment_reference()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
@@ -130,10 +139,10 @@ declare
   v_reference text := private.payment_reference_key(new.provider_ref);
   v_banks constant text[] := array['cbe','awash_bank','bank_of_abyssinia','dashen_bank','coop_bank_oromia'];
 begin
-  if v_reference = '' or (v_bank <> 'bank' and not (v_bank = any(v_banks))) then return new; end if;
+  if v_reference = '' or (v_bank not in ('bank','telebirr','mpesa') and not (v_bank = any(v_banks))) then return new; end if;
   if tg_op = 'UPDATE' and old.provider is not distinct from new.provider
      and old.provider_ref is not distinct from new.provider_ref then return new; end if;
-  perform pg_advisory_xact_lock(hashtextextended('hallo:bank-reference:' || v_reference, 0));
+  perform private.lock_finance_reference(v_bank, v_reference);
   if private.has_generic_bank_reference_conflict(v_bank, v_reference, new.id) then
     raise exception 'Reference conflicts with a legacy Bank transaction' using errcode = '23505';
   end if;
@@ -265,8 +274,8 @@ begin
   end if;
 
   if p_custody = 'hallo' then
-    if v_method not in ('cash', 'telebirr', 'mpesa') then
-      perform pg_advisory_xact_lock(hashtextextended('hallo:bank-reference:' || v_reference, 0));
+    if v_method <> 'cash' then
+      perform private.lock_finance_reference(v_method, v_reference);
     end if;
     if v_method <> 'cash' and (exists (
       select 1 from private.payment_reference_registry registry

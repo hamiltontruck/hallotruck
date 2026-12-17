@@ -71,7 +71,7 @@ type AdminConfirmation = {
   receipt_path: string;
 };
 
-type DriverDispute = { order_id: string; completed_at: string; note: string | null };
+type DriverDispute = { order_id: string; created_at: string; note: string | null };
 type WithholdingCredit = { source_payment_id: string; amount_etb: number | string };
 
 type DriverConfirmation = {
@@ -258,7 +258,7 @@ function LedgerRow({ item, onManage, onRefresh, adminConfirmation, adminName, dr
         {entry.confirmation_type === "payment_confirmed" ? history.confirmed : history.missing} · {dateTime(entry.confirmed_at)}{entry.reason ? ` · ${entry.reason}` : ""}
       </p>)}
       {driverDisputes.map((entry, index) => <p key={`dispute-${index}`} className="mt-1 break-words text-xs">
-        {history.dispute} · {dateTime(entry.completed_at)}{entry.note ? ` · ${entry.note}` : ""}
+        {history.dispute} · {dateTime(entry.created_at)}{entry.note ? ` · ${entry.note}` : ""}
       </p>)}
     </section>}
     {showEvidence && <div className="mt-4 border border-asphalt/10 bg-[#f5f3ed] p-4">
@@ -329,7 +329,7 @@ export function AdminPaymentLedgerPanel({
       const [adminHistory, driverHistory, disputes, credits] = await Promise.all([
         supabase.from("admin_driver_payment_confirmation_events").select("payment_id,actor_id,confirmed_at,reason,receipt_path").in("payment_id", ids),
         supabase.from("driver_payment_confirmation_events").select("payment_id,confirmation_type,confirmed_at,reason").in("payment_id", ids),
-        supabase.from("driver_trip_payment_results").select("order_id,completed_at,note").in("order_id", orderIds).eq("result_type", "payment_not_received"),
+        supabase.from("driver_trip_payment_results").select("order_id,created_at,note").in("order_id", orderIds).eq("result_type", "payment_not_received"),
         supabase.from("driver_commission_withholding_credits").select("source_payment_id,amount_etb").in("source_payment_id", ids),
       ]);
       const admin = (adminHistory.data ?? []) as AdminConfirmation[];

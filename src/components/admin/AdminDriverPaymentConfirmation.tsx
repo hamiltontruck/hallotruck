@@ -3,9 +3,9 @@ import { useLanguage } from "../../i18n/LanguageProvider";
 import { supabase } from "../../services/supabase.client";
 
 const copy = {
-  en: ["Confirm Driver Payment", "Driver", "Plate number", "Order ID", "Payment held by", "HALLO", "Driver received full payment", "Existing payment", "New direct payment", "Gross payment", "Method", "Cash", "Bank", "Telebirr", "Transaction ID", "Receipt", "Admin confirmation reason", "Net payment to driver", "Commission due", "Confirmation recorded.", "Could not confirm payment. Check the payment details and receipt.", "Use a JPG, PNG, WebP or PDF receipt up to 5 MB.", "Saving…", "HALLO commission (2%)", "Upload payment receipt", "Cancel", "Loading order assignment…", "Could not load the current order assignment.", "Bank provider", "Previously uploaded receipt", "Choose a receipt to continue."],
-  om: ["Kaffaltii konkolaachisaa mirkaneessi", "Konkolaachisaa", "Lakkoofsa gabatee", "ID ajajaa", "Kaffaltii kan qabate", "HALLO", "Konkolaachisaan kaffaltii guutuu fudhate", "Kaffaltii jiru", "Kaffaltii kallattii haaraa", "Maallaqa waliigalaa (ETB)", "Mala kaffaltii", "Maallaqa callaa", "Baankii", "Telebirr", "ID daldalaa", "Nagahee", "Sababa mirkaneessa bulchaa", "Maallaqa qulqulluu konkolaachisaa", "Komishinii kaffalamuu qabu", "Mirkaneessi galmaa’eera.", "Kaffaltiin hin mirkanoofne. Odeeffannoo fi nagahee ilaali.", "Nagahee JPG, PNG, WebP ykn PDF hanga 5 MB fayyadami.", "Galmeessaa jira…", "Komishinii HALLO (2%)", "Nagahee kaffaltii olkaa’i", "Haqi", "Ramaddii ajajaa fe’aa jira…", "Ramaddii ajajaa ammaa fe’uun hin danda’amne.", "Baankii", "Nagahee duraan olkaa’ame", "Itti fufuuf nagahee filadhu."],
-  am: ["የአሽከርካሪ ክፍያ አረጋግጥ", "አሽከርካሪ", "የሰሌዳ ቁጥር", "የትዕዛዝ መለያ", "ክፍያውን የያዘው", "HALLO", "አሽከርካሪው ሙሉ ክፍያ ተቀብሏል", "ነባር ክፍያ", "አዲስ ቀጥታ ክፍያ", "ጠቅላላ መጠን (ብር)", "የክፍያ ዘዴ", "ጥሬ ገንዘብ", "ባንክ", "ቴሌብር", "የግብይት መለያ", "ደረሰኝ", "የአስተዳዳሪ ማረጋገጫ ምክንያት", "የአሽከርካሪው የተጣራ ክፍያ", "የሚከፈል ኮሚሽን", "ማረጋገጫው ተመዝግቧል።", "ክፍያውን ማረጋገጥ አልተቻለም። ዝርዝሩንና ደረሰኙን ያረጋግጡ።", "እስከ 5 MB የሆነ JPG፣ PNG፣ WebP ወይም PDF ደረሰኝ ይጠቀሙ።", "በመመዝገብ ላይ…", "የHALLO ኮሚሽን (2%)", "የክፍያ ደረሰኝ ያስገቡ", "ሰርዝ", "የትዕዛዙ ምደባ በመጫን ላይ…", "የአሁኑን የትዕዛዝ ምደባ መጫን አልተቻለም።", "የባንክ አቅራቢ", "ቀድሞ የተጫነ ደረሰኝ", "ለመቀጠል ደረሰኝ ይምረጡ።"],
+  en: ["Confirm Driver Payment", "Driver", "Plate number", "Order ID", "Payment held by", "HALLO", "Driver received full payment", "Existing payment", "New direct payment", "Gross payment", "Method", "Cash", "Bank", "Telebirr", "Transaction ID", "Receipt", "Admin confirmation reason", "Net payment to driver", "Commission due", "Confirmation recorded.", "Could not confirm payment. Check the payment details and receipt.", "Use a JPG, PNG, WebP or PDF receipt up to 5 MB.", "Saving…", "HALLO commission (2%)", "Upload payment receipt", "Cancel", "Loading order assignment…", "Could not load the current order assignment.", "Bank provider", "Previously uploaded receipt", "Choose a receipt to continue.", "This request was already recorded. Review the saved receipt in the Payment Ledger."],
+  om: ["Kaffaltii konkolaachisaa mirkaneessi", "Konkolaachisaa", "Lakkoofsa gabatee", "ID ajajaa", "Kaffaltii kan qabate", "HALLO", "Konkolaachisaan kaffaltii guutuu fudhate", "Kaffaltii jiru", "Kaffaltii kallattii haaraa", "Maallaqa waliigalaa (ETB)", "Mala kaffaltii", "Maallaqa callaa", "Baankii", "Telebirr", "ID daldalaa", "Nagahee", "Sababa mirkaneessa bulchaa", "Maallaqa qulqulluu konkolaachisaa", "Komishinii kaffalamuu qabu", "Mirkaneessi galmaa’eera.", "Kaffaltiin hin mirkanoofne. Odeeffannoo fi nagahee ilaali.", "Nagahee JPG, PNG, WebP ykn PDF hanga 5 MB fayyadami.", "Galmeessaa jira…", "Komishinii HALLO (2%)", "Nagahee kaffaltii olkaa’i", "Haqi", "Ramaddii ajajaa fe’aa jira…", "Ramaddii ajajaa ammaa fe’uun hin danda’amne.", "Baankii", "Nagahee duraan olkaa’ame", "Itti fufuuf nagahee filadhu.", "Gaaffiin kun duraan galmaa’eera. Nagahee galmee kaffaltii keessatti ilaali."],
+  am: ["የአሽከርካሪ ክፍያ አረጋግጥ", "አሽከርካሪ", "የሰሌዳ ቁጥር", "የትዕዛዝ መለያ", "ክፍያውን የያዘው", "HALLO", "አሽከርካሪው ሙሉ ክፍያ ተቀብሏል", "ነባር ክፍያ", "አዲስ ቀጥታ ክፍያ", "ጠቅላላ መጠን (ብር)", "የክፍያ ዘዴ", "ጥሬ ገንዘብ", "ባንክ", "ቴሌብር", "የግብይት መለያ", "ደረሰኝ", "የአስተዳዳሪ ማረጋገጫ ምክንያት", "የአሽከርካሪው የተጣራ ክፍያ", "የሚከፈል ኮሚሽን", "ማረጋገጫው ተመዝግቧል።", "ክፍያውን ማረጋገጥ አልተቻለም። ዝርዝሩንና ደረሰኙን ያረጋግጡ።", "እስከ 5 MB የሆነ JPG፣ PNG፣ WebP ወይም PDF ደረሰኝ ይጠቀሙ።", "በመመዝገብ ላይ…", "የHALLO ኮሚሽን (2%)", "የክፍያ ደረሰኝ ያስገቡ", "ሰርዝ", "የትዕዛዙ ምደባ በመጫን ላይ…", "የአሁኑን የትዕዛዝ ምደባ መጫን አልተቻለም።", "የባንክ አቅራቢ", "ቀድሞ የተጫነ ደረሰኝ", "ለመቀጠል ደረሰኝ ይምረጡ።", "ይህ ጥያቄ ቀድሞ ተመዝግቧል። የተቀመጠውን ደረሰኝ በክፍያ መዝገቡ ይመልከቱ።"],
 } as const;
 
 const extensions: Record<string, string> = {
@@ -62,7 +62,7 @@ interface Props {
 export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plate, payments = [], ledgerPayment, trackingId, onCancel, onConfirmed }: Props) {
   const [title, driverLabel, plateLabel, orderLabel, custodyLabel, hallo, direct, existing,
     newPayment, gross, method, cash, bank, telebirr, transaction, receipt, reason, net,
-    due, success, failure, fileError, savingLabel, commissionLabel, uploadLabel, cancel, , , bankProvider, previousReceipt, missingReceipt] = useDriverPaymentConfirmationCopy();
+    due, success, failure, fileError, savingLabel, commissionLabel, uploadLabel, cancel, , , bankProvider, previousReceipt, missingReceipt, existingConfirmation] = useDriverPaymentConfirmationCopy();
   const [open, setOpen] = useState(false);
   const [custody, setCustody] = useState(ledgerPayment?.event === "released" ? "driver" : "hallo");
   const [paymentId, setPaymentId] = useState(ledgerPayment?.id ?? "");
@@ -117,6 +117,7 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
     const form = new FormData(event.currentTarget);
     const file = form.get("receipt");
     const selected = file instanceof File && file.size > 0 ? file : null;
+    const receiptInput = event.currentTarget.elements.namedItem("receipt") as HTMLInputElement | null;
     if (selected && (!extensions[selected.type] || selected.size > 5 * 1024 * 1024)) {
       setFeedback(fileError);
       return;
@@ -139,21 +140,31 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
         const filename = path.slice(folder.length + 1);
         const requestId = filename.split(".")[0];
         const { data: committed, error } = await supabase.from("admin_driver_payment_confirmation_events")
-          .select("payment_id").eq("request_id", requestId).maybeSingle();
+          .select("method,transaction_id,reason,gross_etb").eq("request_id", requestId).maybeSingle();
         if (error) throw error;
         if (committed) {
           setDraft(key, null);
           pending.current = null;
           setPendingPath(null);
           setConfirmed(true);
-          setFeedback(success);
-          setOpen(false);
-          onConfirmed();
+          const method = paymentMethod === "bank" ? bankCode : paymentMethod;
+          const sameEvidence = !selected && committed.method === method
+            && committed.transaction_id === reference.trim().toLowerCase()
+            && committed.reason === String(form.get("reason")).trim()
+            && Number(committed.gross_etb) === Number(amount);
+          setFeedback(sameEvidence ? success : existingConfirmation);
+          if (sameEvidence) {
+            setOpen(false);
+            onConfirmed();
+          }
           return;
         }
-        const { data: files, error: listError } = await bucket.list(folder, { search: filename });
-        if (listError) throw listError;
-        if (!files?.some(item => item.name === filename)) path = null;
+        if (selected) path = null;
+        else {
+          const { data: files, error: listError } = await bucket.list(folder, { search: filename });
+          if (listError) throw listError;
+          if (!files?.some(item => item.name === filename)) path = null;
+        }
       }
 
       if (!path) {
@@ -167,6 +178,7 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
         const { error } = await bucket.upload(path, selected, { contentType: selected.type, upsert: false });
         if (error) throw error;
         setPendingPath(path);
+        if (receiptInput) receiptInput.value = "";
       }
 
       const { error } = await supabase.rpc("admin_confirm_driver_payment", {
@@ -242,7 +254,7 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
         {pendingPath && <p className="text-xs text-steel">{previousReceipt}</p>}
         <label>{reason}<textarea className={field} name="reason" minLength={3} maxLength={500} required /></label>
         {!ledgerPayment && breakdown}
-        <button className={button} type="submit">{saving ? savingLabel : title}</button>
+        <button className={button} type="submit" disabled={confirmed}>{saving ? savingLabel : title}</button>
         {onCancel && <button type="button" className="min-h-11 rounded border border-asphalt/20 px-3 text-sm" onClick={onCancel}>{cancel}</button>}
       </fieldset>
     </form>}

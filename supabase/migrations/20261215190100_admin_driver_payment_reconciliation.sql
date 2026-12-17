@@ -19,6 +19,49 @@ create policy driver_commission_withholding_credit_read
 on public.driver_commission_withholding_credits for select to authenticated
 using (driver_id = (select auth.uid()) or (select private.is_admin_or_ceo()));
 
+-- Use one rounded cumulative commission target for Admin-confirmed payments.
+-- Existing corrections and reversals on legacy payments retain their semantics.
+create function private.set_confirmed_payment_commission_reversal()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_event public.admin_driver_payment_confirmation_events%rowtype;
+  v_refunded numeric;
+  v_reversed numeric;
+begin
+  select * into v_event from public.admin_driver_payment_confirmation_events
+    where payment_id = new.source_payment_id;
+  if not found then return new; end if;
+  select coalesce(sum(amount_etb),0), coalesce(sum(driver_commission_reversal_etb),0)
+    into v_refunded, v_reversed
+    from public.financial_corrections where source_payment_id = new.source_payment_id;
+  new.driver_commission_reversal_etb := greatest(0, v_event.commission_etb - v_reversed
+    - round(greatest(0, v_event.gross_etb - v_refunded - new.amount_etb) * 0.02, 2));
+  return new;
+end;
+$$;
+revoke all on function private.set_confirmed_payment_commission_reversal() from public, anon, authenticated;
+create trigger set_confirmed_payment_commission_reversal before insert on public.financial_corrections
+for each row execute function private.set_confirmed_payment_commission_reversal();
+
+-- The legacy correction routine also writes its independently rounded audit.
+-- Suppress just that redundant row for new Admin confirmations.
+create function private.skip_redundant_confirmed_payment_reversal_audit()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.action = 'commission_reversed' and new.details->>'calculation' is distinct from 'cumulative_2_percent' and exists (
+    select 1 from public.financial_corrections c
+    join public.admin_driver_payment_confirmation_events a on a.payment_id = c.source_payment_id
+    where c.id::text = new.details->>'correction_id'
+  ) then return null; end if;
+  return new;
+end;
+$$;
+revoke all on function private.skip_redundant_confirmed_payment_reversal_audit() from public, anon, authenticated;
+create trigger skip_redundant_confirmed_payment_reversal_audit before insert on public.driver_commission_audit
+for each row execute function private.skip_redundant_confirmed_payment_reversal_audit();
+
 create function private.credit_refunded_driver_withholding()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
@@ -28,6 +71,15 @@ declare
 begin
   if new.source_payment_id is null or new.driver_commission_reversal_etb <= 0 then
     return new;
+  end if;
+  if new.driver_id is not null and exists (
+    select 1 from public.admin_driver_payment_confirmation_events where payment_id = new.source_payment_id
+  ) then
+    insert into public.driver_commission_audit(driver_id, action, actor_id, details)
+    values (new.driver_id, 'commission_reversed', new.actor_id, jsonb_build_object(
+      'correction_id', new.id, 'source_payment_id', new.source_payment_id,
+      'refund_payment_id', new.refund_payment_id, 'amount_etb', new.driver_commission_reversal_etb,
+      'correction_type', new.correction_type, 'reason', new.reason, 'calculation', 'cumulative_2_percent'));
   end if;
   select * into v_withholding from public.driver_commission_payments
     where withholding_payment_id = new.source_payment_id and status = 'approved'
@@ -150,8 +202,10 @@ begin
   end if;
   return query select
     (select count(*) from public.orders o where o.driver_id = p_driver_id and o.status = 'delivered'),
-    coalesce((select sum(t.amount_etb) from public.payments t join public.orders o on o.id = t.order_id
-      where o.driver_id = p_driver_id and t.event = 'released'), 0),
+    greatest(coalesce((select sum(case when t.event = 'released' then t.amount_etb
+      when t.event = 'refunded' then -t.amount_etb else 0 end)
+      from public.payments t join public.orders o on o.id = t.order_id
+      where o.driver_id = p_driver_id), 0), 0),
     p.earned, p.manual_paid + p.retained_withholding, p.deposits,
     w.available_deposit_etb, w.commission_due_etb
   from private.driver_commission_position(p_driver_id) p
