@@ -3,34 +3,54 @@ import { useLanguage } from "../../i18n/LanguageProvider";
 import { supabase } from "../../services/supabase.client";
 
 const copy = {
-  en: ["Confirm Driver Payment", "Driver", "Plate number", "Order ID", "Payment held by", "HALLO", "Driver received full payment", "Existing payment", "New direct payment", "Gross amount (ETB)", "Method", "Cash", "Bank", "Telebirr", "Transaction ID", "Receipt", "Admin confirmation reason", "Driver net", "Commission due", "Confirmation recorded.", "Could not confirm payment. Check the payment details and receipt.", "Use a JPG, PNG, WebP or PDF receipt up to 5 MB.", "Saving…"],
-  om: ["Kaffaltii konkolaachisaa mirkaneessi", "Konkolaachisaa", "Lakkoofsa gabatee", "ID ajajaa", "Kaffaltii kan qabate", "HALLO", "Konkolaachisaan kaffaltii guutuu fudhate", "Kaffaltii jiru", "Kaffaltii kallattii haaraa", "Maallaqa waliigalaa (ETB)", "Mala kaffaltii", "Maallaqa callaa", "Baankii", "Telebirr", "ID daldalaa", "Nagahee", "Sababa mirkaneessa bulchaa", "Maallaqa qulqulluu konkolaachisaa", "Komishinii kaffalamuu qabu", "Mirkaneessi galmaa’eera.", "Kaffaltiin hin mirkanoofne. Odeeffannoo fi nagahee ilaali.", "Nagahee JPG, PNG, WebP ykn PDF hanga 5 MB fayyadami.", "Galmeessaa jira…"],
-  am: ["የአሽከርካሪ ክፍያ አረጋግጥ", "አሽከርካሪ", "የሰሌዳ ቁጥር", "የትዕዛዝ መለያ", "ክፍያውን የያዘው", "HALLO", "አሽከርካሪው ሙሉ ክፍያ ተቀብሏል", "ነባር ክፍያ", "አዲስ ቀጥታ ክፍያ", "ጠቅላላ መጠን (ብር)", "የክፍያ ዘዴ", "ጥሬ ገንዘብ", "ባንክ", "ቴሌብር", "የግብይት መለያ", "ደረሰኝ", "የአስተዳዳሪ ማረጋገጫ ምክንያት", "የአሽከርካሪው የተጣራ ክፍያ", "የሚከፈል ኮሚሽን", "ማረጋገጫው ተመዝግቧል።", "ክፍያውን ማረጋገጥ አልተቻለም። ዝርዝሩንና ደረሰኙን ያረጋግጡ።", "እስከ 5 MB የሆነ JPG፣ PNG፣ WebP ወይም PDF ደረሰኝ ይጠቀሙ።", "በመመዝገብ ላይ…"],
+  en: ["Confirm Driver Payment", "Driver", "Plate number", "Order ID", "Payment held by", "HALLO", "Driver received full payment", "Existing payment", "New direct payment", "Gross payment", "Method", "Cash", "Bank", "Telebirr", "Transaction ID", "Receipt", "Admin confirmation reason", "Net payment to driver", "Commission due", "Confirmation recorded.", "Could not confirm payment. Check the payment details and receipt.", "Use a JPG, PNG, WebP or PDF receipt up to 5 MB.", "Saving…", "HALLO commission (2%)", "Upload payment receipt", "Cancel", "Loading order assignment…", "Could not load the current order assignment."],
+  om: ["Kaffaltii konkolaachisaa mirkaneessi", "Konkolaachisaa", "Lakkoofsa gabatee", "ID ajajaa", "Kaffaltii kan qabate", "HALLO", "Konkolaachisaan kaffaltii guutuu fudhate", "Kaffaltii jiru", "Kaffaltii kallattii haaraa", "Maallaqa waliigalaa (ETB)", "Mala kaffaltii", "Maallaqa callaa", "Baankii", "Telebirr", "ID daldalaa", "Nagahee", "Sababa mirkaneessa bulchaa", "Maallaqa qulqulluu konkolaachisaa", "Komishinii kaffalamuu qabu", "Mirkaneessi galmaa’eera.", "Kaffaltiin hin mirkanoofne. Odeeffannoo fi nagahee ilaali.", "Nagahee JPG, PNG, WebP ykn PDF hanga 5 MB fayyadami.", "Galmeessaa jira…", "Komishinii HALLO (2%)", "Nagahee kaffaltii olkaa’i", "Haqi", "Ramaddii ajajaa fe’aa jira…", "Ramaddii ajajaa ammaa fe’uun hin danda’amne."],
+  am: ["የአሽከርካሪ ክፍያ አረጋግጥ", "አሽከርካሪ", "የሰሌዳ ቁጥር", "የትዕዛዝ መለያ", "ክፍያውን የያዘው", "HALLO", "አሽከርካሪው ሙሉ ክፍያ ተቀብሏል", "ነባር ክፍያ", "አዲስ ቀጥታ ክፍያ", "ጠቅላላ መጠን (ብር)", "የክፍያ ዘዴ", "ጥሬ ገንዘብ", "ባንክ", "ቴሌብር", "የግብይት መለያ", "ደረሰኝ", "የአስተዳዳሪ ማረጋገጫ ምክንያት", "የአሽከርካሪው የተጣራ ክፍያ", "የሚከፈል ኮሚሽን", "ማረጋገጫው ተመዝግቧል።", "ክፍያውን ማረጋገጥ አልተቻለም። ዝርዝሩንና ደረሰኙን ያረጋግጡ።", "እስከ 5 MB የሆነ JPG፣ PNG፣ WebP ወይም PDF ደረሰኝ ይጠቀሙ።", "በመመዝገብ ላይ…", "የHALLO ኮሚሽን (2%)", "የክፍያ ደረሰኝ ያስገቡ", "ሰርዝ", "የትዕዛዙ ምደባ በመጫን ላይ…", "የአሁኑን የትዕዛዝ ምደባ መጫን አልተቻለም።"],
 } as const;
 
 const extensions: Record<string, string> = {
   "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf",
 };
 
+type ConfirmationPayment = { id: string; provider: string; provider_ref?: string | null; event: string; amount_etb: number | string };
+
+function defaultMethod(provider: string) {
+  const key = provider.trim().toLowerCase().replaceAll(" ", "_");
+  if (["cash", "cash_to_driver", "driver_cash"].includes(key)) return "cash";
+  return key.includes("telebirr") ? "telebirr" : "bank";
+}
+
+function useDriverPaymentConfirmationCopy() {
+  const { language } = useLanguage();
+  return copy[language === "om" || language === "am" ? language : "en"];
+}
+
+export function useDriverPaymentConfirmationLabels() {
+  const copy = useDriverPaymentConfirmationCopy();
+  return { title: copy[0], loadingAssignment: copy[25], assignmentError: copy[26] };
+}
+
 interface Props {
   orderId: string;
   driverId: string;
   driver: string;
   plate: string;
-  payments: { id: string; provider: string; provider_ref?: string | null; event: string; amount_etb: number | string }[];
+  payments?: ConfirmationPayment[];
+  ledgerPayment?: ConfirmationPayment;
+  trackingId?: string | null;
+  onCancel?: () => void;
   onConfirmed: () => void;
 }
 
-export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plate, payments, onConfirmed }: Props) {
-  const { language } = useLanguage();
+export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plate, payments = [], ledgerPayment, trackingId, onCancel, onConfirmed }: Props) {
   const [title, driverLabel, plateLabel, orderLabel, custodyLabel, hallo, direct, existing,
     newPayment, gross, method, cash, bank, telebirr, transaction, receipt, reason, net,
-    due, success, failure, fileError, savingLabel] = copy[language === "om" || language === "am" ? language : "en"];
+    due, success, failure, fileError, savingLabel, commissionLabel, uploadLabel, cancel] = useDriverPaymentConfirmationCopy();
   const [open, setOpen] = useState(false);
-  const [custody, setCustody] = useState("hallo");
-  const [paymentId, setPaymentId] = useState("");
-  const [amount, setAmount] = useState("");
-  const [reference, setReference] = useState("");
+  const [custody, setCustody] = useState(ledgerPayment?.event === "released" ? "driver" : "hallo");
+  const [paymentId, setPaymentId] = useState(ledgerPayment?.id ?? "");
+  const [amount, setAmount] = useState(ledgerPayment ? String(ledgerPayment.amount_etb) : "");
+  const [reference, setReference] = useState(ledgerPayment?.event === "released" ? ledgerPayment.provider_ref ?? "" : "");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -39,6 +59,7 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
   const candidates = payments.filter(payment => payment.event === (custody === "hallo" ? "held_escrow" : "released"));
   const cents = Math.round(Number(amount) * 100);
   const commission = Math.round(cents * 0.02);
+  const formatMoney = (value: number) => `ETB ${(value / 100).toLocaleString("en-ET", { maximumFractionDigits: 2 })}`;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,16 +106,26 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
   const field = "block min-h-11 w-full min-w-0 rounded border border-asphalt/20 px-2 py-2 text-sm";
   const button = "min-h-11 w-full rounded bg-asphalt px-3 py-2 text-sm font-semibold text-white disabled:opacity-50";
 
+  const breakdown = cents > 0 && <dl className="grid gap-2 rounded bg-[#f5f3ed] p-3 text-sm">
+          <div className="flex flex-wrap justify-between gap-x-3"><dt>{gross}</dt><dd>{formatMoney(cents)}</dd></div>
+          <div className="flex flex-wrap justify-between gap-x-3"><dt>{commissionLabel}</dt><dd>{custody === "hallo" ? "− " : ""}{formatMoney(commission)}</dd></div>
+          <div className="flex flex-wrap justify-between gap-x-3 border-t border-asphalt/15 pt-2 font-semibold">
+            <dt>{custody === "hallo" ? net : due}</dt><dd>{formatMoney(custody === "hallo" ? cents - commission : commission)}</dd>
+          </div>
+        </dl>;
+
   return <section className="min-w-0 rounded border border-asphalt/10 bg-white p-3 sm:p-5">
-    <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(value => !value)}>{title}</button>
+    {ledgerPayment ? <h3 className="font-display text-lg font-semibold">{title}</h3> : <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(value => !value)}>{title}</button>}
     {feedback && <p className="mt-2 text-sm" role={confirmed ? "status" : "alert"}>{feedback}</p>}
-    {open && <form onSubmit={submit} className="mt-3 min-w-0">
+    {(open || ledgerPayment) && <form onSubmit={submit} className="mt-3 min-w-0 space-y-3">
       <dl className="mb-3 space-y-2 text-sm">
         <div><dt>{driverLabel}</dt><dd className="break-words font-semibold">{driver}</dd></div>
         <div><dt>{plateLabel}</dt><dd className="break-words font-semibold">{plate}</dd></div>
-        <div><dt>{orderLabel}</dt><dd className="break-all font-mono">{orderId}</dd></div>
+        <div><dt>{orderLabel}</dt><dd className="break-all font-mono">{trackingId || orderId}</dd></div>
       </dl>
+      {ledgerPayment && breakdown}
       <fieldset disabled={saving} className="grid min-w-0 gap-3">
+        {ledgerPayment ? <p className="text-sm">{custodyLabel} · {custody === "hallo" ? hallo : direct}</p> : <>
         <label>{custodyLabel}<select className={field} value={custody} onChange={event => {
           setCustody(event.target.value); setPaymentId(""); setAmount(""); setReference("");
         }}><option value="hallo">{hallo}</option><option value="driver">{direct}</option></select></label>
@@ -110,15 +141,17 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
         </select></label>
         <label>{gross}<input className={field} type="number" min="0.25" step="0.01" value={amount}
           onChange={event => setAmount(event.target.value)} required /></label>
-        <label>{method}<select className={field} name="method" required>
-          {custody === "driver" && <option value="cash">{cash}</option>}
+        </>}
+        <label>{method}<select className={field} name="method" defaultValue={ledgerPayment ? defaultMethod(ledgerPayment.provider) : "bank"} required>
+          <option value="cash">{cash}</option>
           <option value="bank">{bank}</option><option value="telebirr">{telebirr}</option>
         </select></label>
         <label>{transaction}<input className={field} value={reference} onChange={event => setReference(event.target.value)} maxLength={120} required /></label>
-        <label>{receipt}<input className={field} name="receipt" type="file" onChange={() => { uploaded.current = null; }} accept="image/jpeg,image/png,image/webp,application/pdf" required /></label>
+        <label>{ledgerPayment ? uploadLabel : receipt}<input className={field} name="receipt" type="file" onChange={() => { uploaded.current = null; }} accept="image/jpeg,image/png,image/webp,application/pdf" required /></label>
         <label>{reason}<textarea className={field} name="reason" minLength={3} maxLength={500} required /></label>
-        {cents > 0 && <p className="text-sm">{custody === "hallo" ? net : due} · ETB {((custody === "hallo" ? cents - commission : commission) / 100).toFixed(2)}</p>}
+        {!ledgerPayment && breakdown}
         <button className={button} type="submit">{saving ? savingLabel : title}</button>
+        {onCancel && <button type="button" className="min-h-11 rounded border border-asphalt/20 px-3 text-sm" onClick={onCancel}>{cancel}</button>}
       </fieldset>
     </form>}
   </section>;

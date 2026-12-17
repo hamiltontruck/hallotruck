@@ -1,3 +1,4 @@
+import { AdminDriverPaymentConfirmation, useDriverPaymentConfirmationLabels } from "./AdminDriverPaymentConfirmation";
 import { AdminCompleteDelivery } from "./AdminCompleteDelivery";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PaymentCorrectionForm } from "./PaymentCorrectionForm";
@@ -48,6 +49,11 @@ function Pagination({ page, totalPages, onPage }: { page: number; totalPages: nu
 
 function LedgerRow({ item, onManage, onRefresh }: { item: AdminPaymentLedgerItem; onManage: (order: AdminOrder) => void; onRefresh: () => Promise<void> }) {
   const { payment, order, driver } = item;
+  const confirmationCopy = useDriverPaymentConfirmationLabels();
+  const [confirmationOrder, setConfirmationOrder] = useState<AdminOrder | null>(null);
+  const [loadingConfirmation, setLoadingConfirmation] = useState(false);
+  const [confirmationError, setConfirmationError] = useState(false);
+  const confirmationId = `driver-payment-${payment.id}`;
   const [saving, setSaving] = useState(false);
   const [openingOrder, setOpeningOrder] = useState(false);
   const [error, setError] = useState("");
@@ -61,6 +67,28 @@ function LedgerRow({ item, onManage, onRefresh }: { item: AdminPaymentLedgerItem
   const paymentAmount = Number(payment.amount_etb || 0);
   const deliveryLocked = nextEvent === "released" && order?.status !== "delivered";
   const canCorrect = payment.event === "held_escrow" || payment.event === "released";
+  const cashPayment = ["cash", "cash_to_driver", "driver_cash"].includes(payment.provider.trim().toLowerCase().replaceAll(" ", "_"));
+  const source = payment.raw_payload?.source;
+  const directPayment = cashPayment || source === "driver_collection" || source === "admin_driver_collection";
+  const canConfirm = Boolean(order?.driver_id) && order?.status === "delivered" && paymentAmount > 0
+    && ((payment.event === "held_escrow" && !directPayment) || (payment.event === "released" && directPayment));
+  const confirmationActive = loadingConfirmation || Boolean(confirmationOrder);
+
+  async function openConfirmation() {
+    if (!canConfirm || confirmationActive) return;
+    setLoadingConfirmation(true);
+    setConfirmationError(false);
+    try {
+      const current = await getAdminPaymentOrder(payment.order_id);
+      if (!current?.driver_id || current.status !== "delivered") throw new Error("Assignment unavailable");
+      setConfirmationOrder(current);
+    } catch {
+      setConfirmationError(true);
+    } finally {
+      setLoadingConfirmation(false);
+    }
+  }
+
 
   async function advance() {
     if (!nextEvent) return;
@@ -139,10 +167,26 @@ function LedgerRow({ item, onManage, onRefresh }: { item: AdminPaymentLedgerItem
         {order && <button type="button" disabled={openingOrder} onClick={() => void openOrder()} className="min-h-11 border border-asphalt/20 px-3 py-2 text-xs font-semibold disabled:opacity-40">{openingOrder ? "Opening…" : "Open order"}</button>}
         <button type="button" onClick={toggleEvidence} className="min-h-11 border border-asphalt/20 px-3 py-2 text-xs font-semibold">{showEvidence ? "Hide evidence" : "Payment / delivery evidence"}</button>
         {payment.receipt_path && <button type="button" onClick={receipt} className="min-h-11 border border-emerald-700 px-3 py-2 text-xs font-semibold text-emerald-800">Open receipt</button>}
-        {nextEvent && <button type="button" disabled={saving || deliveryLocked} onClick={advance} className="min-h-11 bg-asphalt px-3 py-2 text-xs font-semibold text-white disabled:opacity-35">{saving ? "Saving…" : nextEvent === "held_escrow" ? "Verify payment" : "Release payment"}</button>}
-        {canCorrect && <button type="button" disabled={saving} onClick={() => setCorrecting((value) => !value)} className="min-h-11 bg-route px-3 py-2 text-xs font-semibold text-white disabled:opacity-35">{correcting ? "Cancel correction" : "Correct / refund"}</button>}
+        {nextEvent && <button type="button" disabled={saving || deliveryLocked || confirmationActive} onClick={advance} className="min-h-11 bg-asphalt px-3 py-2 text-xs font-semibold text-white disabled:opacity-35">{saving ? "Saving…" : nextEvent === "held_escrow" ? "Verify payment" : "Release payment"}</button>}
+        {canConfirm && <button type="button" disabled={saving || confirmationActive} aria-expanded={Boolean(confirmationOrder)} aria-controls={confirmationId} onClick={() => void openConfirmation()} className="min-h-11 min-w-0 whitespace-normal border border-asphalt px-3 py-2 text-xs font-semibold disabled:opacity-35">{confirmationCopy.title}</button>}
+        {canCorrect && <button type="button" disabled={saving || confirmationActive} onClick={() => setCorrecting((value) => !value)} className="min-h-11 bg-route px-3 py-2 text-xs font-semibold text-white disabled:opacity-35">{correcting ? "Cancel correction" : "Correct / refund"}</button>}
       </div>
     </div>
+    {loadingConfirmation && <p role="status" className="mt-3 text-sm">{confirmationCopy.loadingAssignment}</p>}
+    {confirmationError && <p role="alert" className="mt-3 text-sm text-route">{confirmationCopy.assignmentError}</p>}
+    {canConfirm && confirmationOrder?.driver_id && <div id={confirmationId} className="mt-4 min-w-0">
+      <AdminDriverPaymentConfirmation
+        key={payment.id}
+        orderId={confirmationOrder.id}
+        trackingId={confirmationOrder.tracking_id}
+        driverId={confirmationOrder.driver_id}
+        driver={confirmationOrder.driver_name ?? (driver && driver.id === confirmationOrder.driver_id ? driver.full_name ?? driver.phone : null) ?? "—"}
+        plate={confirmationOrder.plate_number ?? "—"}
+        ledgerPayment={payment}
+        onCancel={() => setConfirmationOrder(null)}
+        onConfirmed={() => { setConfirmationOrder(null); void onRefresh(); }}
+      />
+    </div>}
     {order && <AdminCompleteDelivery orderId={order.id} status={order.status ?? ""} disabled={saving} onBusyChange={setSaving} onCompleted={onRefresh} />}
     {showEvidence && <div className="mt-4 border border-asphalt/10 bg-[#f5f3ed] p-4">
       <p className="font-mono text-[10px] uppercase tracking-wide text-steel">Order-specific evidence</p>
