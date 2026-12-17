@@ -1,3 +1,4 @@
+import { AdminDriverPaymentConfirmation } from "./AdminDriverPaymentConfirmation";
 import { AdminCompleteDelivery } from "./AdminCompleteDelivery";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { CustomerLiveTripMap } from "../tracking/CustomerLiveTripMap";
@@ -22,6 +23,7 @@ interface Props {
   drivers: Driver[];
   onClose: () => void;
   onDelivered?: () => void | Promise<void>;
+  onDriverPaymentConfirmed?: () => void;
   view?: "all" | "operations" | "payments";
 }
 
@@ -39,7 +41,7 @@ function dateTime(value?: string | null) {
   return value ? new Date(value).toLocaleString() : "—";
 }
 
-export function AdminOperationsControl({ order, allOrders, trucks, drivers, onClose, onDelivered, view = "all" }: Props) {
+export function AdminOperationsControl({ order, allOrders, trucks, drivers, onClose, onDelivered, onDriverPaymentConfirmed, view = "all" }: Props) {
   const showOperations = view !== "payments";
   const showPayments = view !== "operations";
   const [payments, setPayments] = useState<PaymentWithReceipt[]>([]);
@@ -306,6 +308,15 @@ export function AdminOperationsControl({ order, allOrders, trucks, drivers, onCl
                   </div>
                 </div>
               </section>}
+
+              {view === "payments" && order.status === "delivered" && order.driver_id &&
+                <AdminDriverPaymentConfirmation key={order.id}
+                  orderId={order.id} driverId={order.driver_id}
+                  driver={currentDriver?.full_name ?? order.driver_name ?? "—"}
+                  plate={currentTruck?.plate_number ?? order.plate_number ?? "—"}
+                  payments={payments}
+                  onConfirmed={() => { void loadDetails(); onDriverPaymentConfirmed?.(); }}
+                />}
 
               {showPayments && <section className="border border-asphalt/10 bg-white">
                 <div className="border-b border-asphalt/10 p-5 sm:px-6">

@@ -1,0 +1,98 @@
+\set ON_ERROR_STOP on
+-- Run only in a fresh disposable database. Existing dependencies are represented
+-- by minimal fixtures, with the actual financial routines loaded below.
+create role anon;
+create role authenticated;
+create schema private;
+create schema auth;
+create schema storage;
+create table auth.users (id uuid primary key);
+create function auth.uid() returns uuid language sql stable as
+  $$ select current_setting('fixture.actor', true)::uuid $$;
+create function private.is_admin_or_ceo() returns boolean language sql stable as
+  $$ select auth.uid() = '00000000-0000-0000-0000-000000000001'::uuid $$;
+create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (bucket_id text, name text, metadata jsonb);
+create table public.profiles (id uuid primary key);
+create table public.orders (id uuid primary key, driver_id uuid, status text, price_etb numeric, payment_status text);
+create type public.payment_event as enum ('initiated', 'held_escrow', 'released', 'refunded', 'failed');
+create type public.order_status as enum ('delivered', 'in_transit');
+alter table public.orders alter column status type public.order_status using status::public.order_status;
+create table public.payments (
+  id uuid primary key default gen_random_uuid(), order_id uuid not null references public.orders,
+  provider text, provider_ref text, amount_etb numeric, event public.payment_event, raw_payload jsonb
+);
+create table public.driver_payment_confirmations (
+  payment_id uuid primary key, order_id uuid, driver_id uuid, confirmed_at timestamptz,
+  released_at timestamptz, gross_etb numeric, commission_percent numeric, commission_etb numeric,
+  driver_net_etb numeric, commission_accrued_at timestamptz
+);
+create table public.driver_trip_payment_results (order_id uuid, result_type text, commission_etb numeric);
+create table public.driver_payment_confirmation_events (payment_id uuid, actor_id uuid);
+create table public.driver_commission_charges (
+  payment_id uuid primary key, driver_id uuid, order_id uuid, gross_etb numeric, commission_etb numeric,
+  source text, status text default 'active'
+);
+create table public.driver_commission_payments (
+  driver_id uuid, provider text, transaction_id text unique, amount_etb numeric, receipt_path text,
+  status text, reviewed_by uuid, reviewed_at timestamptz
+);
+create table public.financial_corrections (refund_payment_id uuid);
+create function private.payment_reference_key(text) returns text language sql immutable
+  as $$ select lower(btrim(coalesce($1, ''))) $$;
+create function private.effective_payment_amount(uuid) returns numeric language sql stable
+  as $$ select amount_etb from public.payments where id = $1 $$;
+create function public.recompute_order_payment_status(uuid) returns void language sql
+  as $$ update public.orders set payment_status = 'released' where id = $1 $$;
+
+-- The fixture runner loads the existing transition and financial trigger before
+-- loading the candidate migration and executing the cases below.
+\i :transition_sql
+\ir ../supabase/migrations/20261215190000_admin_driver_payment_confirmation.sql
+\set ON_ERROR_STOP on
+insert into auth.users values ('00000000-0000-0000-0000-000000000001');
+insert into public.profiles values ('00000000-0000-0000-0000-000000000002');
+insert into public.orders (id, driver_id, status, price_etb) values
+ ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 'delivered', 1000),
+ ('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000002', 'delivered', 1000);
+insert into public.payments (id, order_id, provider, provider_ref, amount_etb, event)
+values ('00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000003', 'telebirr', 'customer-qa', 1000, 'held_escrow');
+
+do $$
+declare
+  actor constant uuid := '00000000-0000-0000-0000-000000000001';
+  driver constant uuid := '00000000-0000-0000-0000-000000000002';
+  held_order constant uuid := '00000000-0000-0000-0000-000000000003';
+  direct_order constant uuid := '00000000-0000-0000-0000-000000000004';
+  held_payment constant uuid := '00000000-0000-0000-0000-000000000005';
+  held_receipt text := actor || '/admin-driver-payment/' || held_order || '/10000000-0000-0000-0000-000000000006.pdf';
+  direct_receipt text := actor || '/admin-driver-payment/' || direct_order || '/10000000-0000-0000-0000-000000000007.pdf';
+  direct_payment uuid;
+begin
+  insert into storage.objects values ('driver-commission-receipts', held_receipt, '{"mimetype":"application/pdf","size":100}'), ('driver-commission-receipts', direct_receipt, '{"mimetype":"application/pdf","size":100}');
+  perform set_config('fixture.actor', driver::text, false);
+  begin
+    perform public.admin_confirm_driver_payment(held_order, driver, held_payment, 'hallo', 1000,
+      'bank', 'payout-qa', held_receipt, 'Bank evidence verified');
+    raise exception 'Driver was authorized';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform set_config('fixture.actor', actor::text, false);
+  for attempt in 1..2 loop
+    perform public.admin_confirm_driver_payment(held_order, driver, held_payment, 'hallo', 1000,
+      'bank', 'payout-qa', held_receipt, 'Bank evidence verified');
+    direct_payment := public.admin_confirm_driver_payment(direct_order, driver, null, 'driver', 1000,
+      'telebirr', 'direct-qa', direct_receipt, 'Direct evidence verified');
+  end loop;
+
+  assert (select event = 'released' and amount_etb = 1000 from public.payments where id = held_payment);
+  assert (select gross_etb = 1000 and driver_net_etb = 980 and commission_etb = 20 and released_at is not null
+          from public.driver_payment_confirmations where payment_id = held_payment);
+  assert (select count(*) = 1 and sum(amount_etb) = 20 from public.driver_commission_payments where status = 'approved');
+  assert (select count(*) = 1 and sum(commission_etb) = 20 from public.driver_commission_charges where payment_id = direct_payment);
+  assert (select count(*) = 2 from public.admin_driver_payment_confirmation_events where actor_id = actor and confirmed_at is not null);
+  assert (select count(*) = 0 from public.driver_payment_confirmation_events);
+  assert (select count(*) = 2 from public.payments);
+end;
+$$;
