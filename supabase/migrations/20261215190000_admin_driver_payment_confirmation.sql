@@ -67,6 +67,13 @@ with check (
   or (select private.is_admin_or_ceo())
 );
 
+-- Former Admins retain ordinary own receipts, but cannot read Admin evidence.
+create policy admin_payment_receipt_read_scope
+on storage.objects as restrictive for select to authenticated
+using (bucket_id <> 'driver-commission-receipts'
+  or split_part(name, '/', 2) <> 'admin-driver-payment'
+  or (select private.is_admin_or_ceo()));
+
 create function private.can_remove_expired_admin_payment_receipt(p_object_id uuid, p_name text, p_created_at timestamptz)
 returns boolean
 language sql stable security definer set search_path = ''

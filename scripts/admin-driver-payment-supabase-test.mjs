@@ -86,6 +86,10 @@ assert.match(signed.signedURL, /^\/object\/sign\//);
 const downloaded = await fetch(origin + "/storage/v1" + signed.signedURL);
 assert.equal(downloaded.status, 200);
 assert.equal(await downloaded.text(), pdf);
+sql(`update public.profiles set driver_status='suspended' where id=${uuid(admin.id)}`);
+assert.ok((await sign(admin, receipt)).status >= 400, "Suspended uploader retained Admin receipt access");
+sql(`update public.profiles set driver_status='active' where id=${uuid(admin.id)}`);
+
 
 const held = callFor(heldOrder, heldPayment, "hallo", "telebirr", "qa-hallo", receipt);
 for (const actor of [driver, suspended, { token: anon }]) {
