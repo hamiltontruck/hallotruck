@@ -95,7 +95,7 @@ try {
   browser = await chromium.launch({ executablePath: findChrome(), args: ["--no-sandbox"] });
   const labels = {
     en: "Confirm Driver Payment",
-    or: "Kaffaltii konkolaachisaa mirkaneessi",
+    om: "Kaffaltii konkolaachisaa mirkaneessi",
     am: "የአሽከርካሪ ክፍያ አረጋግጥ",
   };
   for (const width of [320,360,390,412,430]) {
