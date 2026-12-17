@@ -108,6 +108,20 @@ with check (bucket_id <> 'driver-commission-receipts' or split_part(name, '/', 2
 
 -- Older generic Bank records have no issuing bank identity. Keep that
 -- namespace mutually exclusive with known bank references, including races.
+create function private.has_generic_bank_reference_conflict(p_provider_key text, p_reference_key text, p_payment_id uuid)
+returns boolean language sql stable set search_path = ''
+as $$
+  with banks as (select array['cbe','awash_bank','bank_of_abyssinia','dashen_bank','coop_bank_oromia'] as keys)
+  select exists (
+    select 1 from private.payment_reference_registry r cross join banks
+    where r.reference_key = p_reference_key
+      and r.canonical_payment_id is distinct from p_payment_id
+      and ((p_provider_key = 'bank' and r.provider_key = any(banks.keys))
+        or (p_provider_key = any(banks.keys) and r.provider_key = 'bank'))
+  );
+$$;
+revoke all on function private.has_generic_bank_reference_conflict(text,text,uuid) from public, anon, authenticated;
+
 create function private.guard_generic_bank_payment_reference()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
@@ -120,10 +134,7 @@ begin
   if tg_op = 'UPDATE' and old.provider is not distinct from new.provider
      and old.provider_ref is not distinct from new.provider_ref then return new; end if;
   perform pg_advisory_xact_lock(hashtextextended('hallo:bank-reference:' || v_reference, 0));
-  if exists (select 1 from private.payment_reference_registry r
-    where r.reference_key = v_reference and r.canonical_payment_id <> new.id
-      and ((v_bank = 'bank' and r.provider_key = any(v_banks))
-        or (v_bank = any(v_banks) and r.provider_key = 'bank'))) then
+  if private.has_generic_bank_reference_conflict(v_bank, v_reference, new.id) then
     raise exception 'Reference conflicts with a legacy Bank transaction' using errcode = '23505';
   end if;
   return new;
@@ -229,13 +240,16 @@ begin
   end if;
 
   if p_payment_id is not null and private.is_external_payment_reference(v_payment.provider, v_payment.provider_ref)
-    and not exists (
+    and (not exists (
       select 1 from private.payment_reference_registry registry
       where registry.provider_key = private.payment_reference_provider_key(v_payment.provider)
         and registry.reference_key = private.payment_reference_key(v_payment.provider_ref)
         and registry.canonical_payment_id = p_payment_id
         and not registry.legacy_conflict
-    ) then
+    ) or private.has_generic_bank_reference_conflict(
+      private.payment_reference_provider_key(v_payment.provider),
+      private.payment_reference_key(v_payment.provider_ref), p_payment_id
+    )) then
     raise exception 'Reconcile the existing transaction reference before confirming payment' using errcode = '23505';
   end if;
 

@@ -187,6 +187,17 @@ const existing = callFor(existingOrder, existingPayment, "driver", "cbe", "qa-ex
 sql(`update private.payment_reference_registry set legacy_conflict=true where canonical_payment_id=${uuid(existingPayment)}`);
 assert.equal((await confirm(admin, existing)).data.code, "23505", "Conflicting historical Bank payment was confirmed");
 sql(`update private.payment_reference_registry set legacy_conflict=false where canonical_payment_id=${uuid(existingPayment)}`);
+const overlapOrder = order();
+const overlapPayment = randomUUID();
+sql(`begin;
+  alter table public.payments disable trigger payments_bank_alias_guard;
+  insert into public.payments(id,order_id,provider,provider_ref,amount_etb,event)
+    values (${uuid(overlapPayment)},${uuid(overlapOrder)},'bank','qa-existing-cbe',1000,'held_escrow');
+  alter table public.payments enable trigger payments_bank_alias_guard;
+  commit`);
+assert.equal((await confirm(admin, existing)).data.code, "23505", "Existing CBE payment overlaps with a legacy Bank payment");
+sql(`delete from private.payment_reference_registry where canonical_payment_id=${uuid(overlapPayment)};
+  delete from public.payments where id=${uuid(overlapPayment)}`);
 assert.equal(isOk(await confirm(admin, existing), "canonical existing Bank reference"), existingPayment);
 
 
