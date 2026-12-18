@@ -4,7 +4,7 @@ import type { AdminOrder } from "../../services/admin.service";
 import { AdminOperationsControl } from "./AdminOperationsControl";
 import { AdminPaymentCollectionControl } from "./AdminPaymentCollectionControl";
 
-export function AdminFinancePaymentCollection() {
+export function AdminFinancePaymentCollection({ onConfirmed }: { onConfirmed?: () => void }) {
   const [open, setOpen] = useState(false);
 
   return <section className="mt-5">
@@ -16,11 +16,11 @@ export function AdminFinancePaymentCollection() {
     >
       {open ? "Hide payment collection" : "Open payment collection"}
     </button>
-    {open && <PaymentCollection />}
+    {open && <PaymentCollection onConfirmed={onConfirmed} />}
   </section>;
 }
 
-function PaymentCollection() {
+function PaymentCollection({ onConfirmed }: { onConfirmed?: () => void }) {
   const [selected, setSelected] = useState<AdminOrder | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -50,6 +50,7 @@ function PaymentCollection() {
       trucks={assignment.truck ? [assignment.truck] : []}
       drivers={assignment.driver ? [assignment.driver] : []}
       onClose={() => setSelected(null)}
+      onDriverPaymentConfirmed={() => { setAttempt(value => value + 1); onConfirmed?.(); }}
       onDelivered={() => { setAttempt(value => value + 1); }}
     />}
   </div>;
