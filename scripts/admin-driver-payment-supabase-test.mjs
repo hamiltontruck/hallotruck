@@ -355,14 +355,14 @@ const evidenceOrder593 = order();
 sql(`insert into public.admin_delivery_completions
 (order_id, request_id, actor_id, actor_name,
  recipient_name, reason, photo_path, signature_path,
- original_driver_id)
+ original_driver_id, original_truck_id)
 values (
  ${uuid(evidenceOrder593)}, gen_random_uuid(),
  ${uuid(admin.id)}, 'Fixture Admin',
  'QA Recipient', 'Existing delivery evidence QA',
  'qa/delivery-photo.jpg',
  'qa/delivery-signature.png',
- ${uuid(driver.id)}
+ ${uuid(driver.id)}, gen_random_uuid()
 )`);
 
 const evidenceReport593 = isOk(
