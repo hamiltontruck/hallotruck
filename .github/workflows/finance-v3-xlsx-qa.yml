@@ -1,0 +1,49 @@
+name: Finance V3 XLSX fixture and LibreOffice QA
+on:
+  pull_request:
+    paths:
+      - 'src/utils/finance-v3-xlsx.ts'
+      - 'src/pages/AdminFinanceDashboardV3.tsx'
+      - 'scripts/*finance*v3*xlsx*'
+      - '.github/workflows/finance-v3-xlsx-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  workbook-compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_ANON_KEY: ci-anon-key
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies and independent office readers
+        run: |
+          npm ci --no-audit --no-fund
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libreoffice-calc python3-uno python3-openpyxl fonts-noto-core
+      - name: Build unpublished fixture app
+        run: npm run build
+      - name: Actual browser downloads and responsive fixture QA
+        run: node scripts/finance-v3-xlsx-browser-qa.mjs
+      - name: Finance route authorization with synthetic Auth transport
+        run: node scripts/finance-v3-xlsx-access-qa.mjs
+      - name: Independent OOXML, CRC, numeric, Unicode and row comparison
+        run: /usr/bin/python3 scripts/finance-v3-xlsx-validate.py
+      - name: Real LibreOffice open, SUM, numeric sort, provider filter and XLSX save
+        run: /usr/bin/python3 scripts/finance-v3-xlsx-libreoffice.py
+      - name: Preserve QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: finance-v3-xlsx-qa
+          path: verification/finance-v3-xlsx/
+          if-no-files-found: error
+          retention-days: 30
