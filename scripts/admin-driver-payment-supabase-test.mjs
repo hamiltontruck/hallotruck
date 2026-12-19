@@ -33,7 +33,7 @@ const uuid = value => {
 };
 function isOk(response, operation) {
   assert.ok(response.status >= 200 && response.status < 300,
-    `${operation} failed with HTTP ${response.status} and code ${response.data?.code ?? "none"}`);
+    `${operation} failed with HTTP ${response.status} and code ${response.data?.code ?? "none"} message: ${response.data?.message ?? "none"}`);
   return response.data;
 }
 async function account(role, status) {
