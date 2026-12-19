@@ -221,7 +221,7 @@ export async function getAdminPaymentOrder(orderId: string): Promise<AdminOrder 
 }
 
 export async function getAdminOrderFinancialDetails(orderId: string) {
-  const [paymentsResult, proofResult] = await Promise.all([
+  const [paymentsResult, proofResult, adminProofResult] = await Promise.all([
     supabase
       .from("payments")
       .select("id,order_id,provider,provider_ref,amount_etb,event,receipt_path,raw_payload,created_at")
@@ -232,11 +232,32 @@ export async function getAdminOrderFinancialDetails(orderId: string) {
       .select("id,order_id,recipient_name,delivery_note,photo_path,signature_path,delivered_at")
       .eq("order_id", orderId)
       .maybeSingle(),
+    supabase
+      .from("admin_delivery_completions")
+      .select("id,order_id,recipient_name,reason,photo_path,signature_path,completed_at")
+      .eq("order_id", orderId)
+      .maybeSingle(),
   ]);
-  const error = paymentsResult.error || proofResult.error;
+  const error = paymentsResult.error || proofResult.error || adminProofResult.error;
   if (error) throw new Error(error.message);
   return {
     payments: (paymentsResult.data ?? []) as Payment[],
-    proof: proofResult.data ?? null,
+    proof: (
+      proofResult.data?.photo_path?.trim() &&
+      proofResult.data?.signature_path?.trim()
+    ) ? proofResult.data : (
+      adminProofResult.data &&
+      (
+        !proofResult.data ||
+        (
+          adminProofResult.data.photo_path?.trim() &&
+          adminProofResult.data.signature_path?.trim()
+        )
+      )
+    ) ? {
+      ...adminProofResult.data,
+      delivery_note: adminProofResult.data.reason,
+      delivered_at: adminProofResult.data.completed_at,
+    } : proofResult.data ?? null,
   };
 }

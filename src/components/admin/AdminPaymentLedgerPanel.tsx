@@ -190,7 +190,7 @@ function LedgerRow({ item, onManage, onRefresh, adminConfirmation, adminName, dr
       return;
     }
     setShowEvidence(true);
-    if (orderPayments.length || deliveryProof || detailsLoading) return;
+    if (detailsLoading) return;
     setDetailsLoading(true);
     setDetailsError("");
     try {
@@ -267,7 +267,7 @@ function LedgerRow({ item, onManage, onRefresh, adminConfirmation, adminName, dr
       {detailsError && <p role="alert" className="mt-3 text-xs text-route">{detailsError}</p>}
       {!detailsLoading && !detailsError && <>
         <div className="mt-3 space-y-2">{orderPayments.length ? orderPayments.map((record) => <div key={record.id} className="flex flex-col justify-between gap-2 border-b border-asphalt/10 pb-2 text-xs last:border-0 min-[430px]:flex-row"><span><strong>ETB {Number(record.amount_etb).toLocaleString()}</strong> · {record.event.replace(/_/g, " ")} · {record.provider}</span>{record.receipt_path && <button type="button" onClick={() => openPaymentReceipt(record.receipt_path!)} className="font-semibold text-emerald-800">Open receipt</button>}</div>) : <p className="text-xs text-steel">No payment records for this order.</p>}</div>
-        <div className="mt-4 border-t border-asphalt/10 pt-3">{deliveryProof ? <><p className="text-xs font-semibold text-emerald-800">Delivery proof recorded · {new Date(deliveryProof.delivered_at).toLocaleString()}</p><p className="mt-1 text-xs text-steel">Received by {deliveryProof.recipient_name}</p><div className="mt-2 flex flex-wrap gap-3"><button type="button" onClick={() => openDeliveryProof(deliveryProof.photo_path)} className="text-xs font-semibold text-amber-dim">View delivery photo</button><button type="button" onClick={() => openDeliveryProof(deliveryProof.signature_path)} className="text-xs font-semibold text-amber-dim">View signature</button></div></> : <p className="text-xs text-steel">No delivery proof recorded for this order.</p>}</div>
+        <div className="mt-4 border-t border-asphalt/10 pt-3">{deliveryProof ? <><p className="text-xs font-semibold text-emerald-800">{deliveryProof.photo_path?.trim() && deliveryProof.signature_path?.trim() ? "Delivery proof recorded" : "Delivery evidence incomplete"} · {new Date(deliveryProof.delivered_at).toLocaleString()}</p><p className="mt-1 text-xs text-steel">Received by {deliveryProof.recipient_name}</p><div className="mt-2 flex flex-wrap gap-3">{deliveryProof.photo_path && <button type="button" onClick={() => openDeliveryProof(deliveryProof.photo_path)} className="text-xs font-semibold text-amber-dim">View delivery photo</button>}{deliveryProof.signature_path && <button type="button" onClick={() => openDeliveryProof(deliveryProof.signature_path)} className="text-xs font-semibold text-amber-dim">View signature</button>}</div></> : <p className="text-xs text-steel">No delivery proof recorded for this order.</p>}</div>
       </>}
     </div>}
     {correcting && <PaymentCorrectionForm paymentId={payment.id} paymentAmountEtb={paymentAmount} onCancel={() => setCorrecting(false)} onSubmitted={onRefresh} />}

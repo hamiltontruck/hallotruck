@@ -27,6 +27,8 @@ end;
 $$;
 \ir ../supabase/migrations/20261215190000_admin_driver_payment_confirmation.sql
 \ir ../supabase/migrations/20261215190100_admin_driver_payment_reconciliation.sql
+\ir ../supabase/migrations/20261219010000_fix_admin_driver_payment_gate.sql
+\ir ../supabase/migrations/20261219010100_fix_admin_delivery_evidence.sql
 do $$
 begin
   assert not has_function_privilege('anon', 'private.effective_payment_amount(uuid)', 'execute');
@@ -40,12 +42,12 @@ insert into public.profiles values
  ('00000000-0000-0000-0000-000000000002', 'driver', 'Fixture Driver', 'approved');
 insert into public.trucks (id, status) values ('00000000-0000-0000-0000-000000000008', 'on_trip');
 insert into public.orders (id, driver_id, status, price_etb) values
- ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 'in_transit', 1000),
+ ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 'in_transit', 30200),
  ('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000002', 'delivered', 1000);
 update public.orders set truck_id = '00000000-0000-0000-0000-000000000008'
 where id = '00000000-0000-0000-0000-000000000003';
 insert into public.payments (id, order_id, provider, provider_ref, amount_etb, event)
-values ('00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000003', 'telebirr', 'customer-qa', 1000, 'held_escrow');
+values ('00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000003', 'telebirr', 'customer-qa', 30200, 'held_escrow');
 
 do $$
 declare
@@ -61,7 +63,7 @@ begin
   insert into storage.objects (bucket_id,name,metadata) values ('driver-commission-receipts', held_receipt, '{"mimetype":"application/pdf","size":100}'), ('driver-commission-receipts', direct_receipt, '{"mimetype":"application/pdf","size":100}');
   perform set_config('fixture.actor', driver::text, false);
   begin
-    perform public.admin_confirm_driver_payment(held_order, driver, held_payment, 'hallo', 1000,
+    perform public.admin_confirm_driver_payment(held_order, driver, held_payment, 'hallo', 30200,
       'cbe', 'payout-qa', held_receipt, 'Bank evidence verified');
     raise exception 'Driver was authorized';
   exception when insufficient_privilege then null;
@@ -74,20 +76,71 @@ begin
   assert (select status = 'delivered' from public.orders where id = held_order);
   assert (select event = 'held_escrow' from public.payments where id = held_payment);
   assert not exists (select 1 from public.driver_payment_confirmation_events);
+  insert into public.driver_payment_confirmation_events
+    (order_id, assigned_driver_id, payment_id,
+     confirmation_type, confirmed_amount_etb,
+     provider, provider_ref, actor_id)
+  values
+    (held_order, driver, held_payment,
+     'payment_confirmed', 30200,
+     'telebirr', 'customer-qa', driver);
+
+  -- Disputed payment must not be released.
+  begin
+    insert into public.driver_payment_confirmation_events
+      (order_id, assigned_driver_id, payment_id,
+       confirmation_type, confirmed_amount_etb,
+       provider, provider_ref, actor_id)
+    values
+      (held_order, driver, held_payment,
+       'payment_not_received', 30200,
+       'telebirr', 'customer-qa', driver);
+
+    perform public.admin_confirm_driver_payment(
+      held_order, driver, held_payment, 'hallo', 30200,
+      'cbe', 'payout-qa', held_receipt,
+      'Disputed payment must be blocked'
+    );
+
+    raise exception 'TEST FAILED: Disputed payment accepted';
+
+  exception when raise_exception then
+    if sqlerrm <> 'Payment already confirmed, disputed, or amount changed' then
+      raise;
+    end if;
+  end;
+
+  assert (
+    select event = 'held_escrow'
+    from public.payments where id = held_payment
+  );
+
+  assert not exists (
+    select 1
+    from public.admin_driver_payment_confirmation_events
+    where payment_id = held_payment
+  );
+
+  raise notice 'Disputed payment rejection passed';
+
   for attempt in 1..2 loop
-    perform public.admin_confirm_driver_payment(held_order, driver, held_payment, 'hallo', 1000,
+    perform public.admin_confirm_driver_payment(held_order, driver, held_payment, 'hallo', 30200,
       'cbe', 'payout-qa', held_receipt, 'Bank evidence verified');
     direct_payment := public.admin_confirm_driver_payment(direct_order, driver, null, 'driver', 1000,
       'telebirr', 'direct-qa', direct_receipt, 'Direct evidence verified');
   end loop;
 
-  assert (select event = 'released' and amount_etb = 1000 from public.payments where id = held_payment);
-  assert (select gross_etb = 1000 and driver_net_etb = 980 and commission_etb = 20 and released_at is not null
+  assert (select event = 'released' and amount_etb = 30200 from public.payments where id = held_payment);
+  assert (select gross_etb = 30200 and driver_net_etb = 29596 and commission_etb = 604 and released_at is not null
           from public.driver_payment_confirmations where payment_id = held_payment);
-  assert (select count(*) = 1 and sum(amount_etb) = 20 from public.driver_commission_payments where status = 'approved');
+  assert (select count(*) = 1 and sum(amount_etb) = 604 from public.driver_commission_payments where status = 'approved');
   assert (select count(*) = 1 and sum(commission_etb) = 20 from public.driver_commission_charges where payment_id = direct_payment);
   assert (select count(*) = 2 from public.admin_driver_payment_confirmation_events where actor_id = actor and confirmed_at is not null);
-  assert (select count(*) = 0 from public.driver_payment_confirmation_events);
+  assert (select count(*) = 1
+    from public.driver_payment_confirmation_events
+    where payment_id = held_payment
+      and actor_id = driver
+      and confirmation_type = 'payment_confirmed');
   assert (select count(*) = 2 from public.payments);
 end;
 $$;
@@ -133,7 +186,7 @@ declare
   held_order constant uuid := '00000000-0000-0000-0000-000000000003';
 begin
   perform set_config('fixture.actor', driver::text, false);
-  assert (select balance_etb = 20 and charged_etb = 40 and approved_paid_etb = 20
+  assert (select balance_etb = 20 and charged_etb = 624 and approved_paid_etb = 604
     from public.my_driver_commission_summary());
   assert (select commission_due_etb = 20 from public.driver_financial_summary(driver));
   perform public.driver_record_trip_payment_result(held_order, 'payment_not_received', null, 'Separate dispute');
@@ -146,17 +199,80 @@ begin
 
 
   perform set_config('fixture.actor', '00000000-0000-0000-0000-000000000001', false);
-  perform public.admin_reverse_payment(escrow, 500, 'Fixture partial refund', 'partial_refund', gen_random_uuid());
-  assert (select earned = 30 and retained_withholding = 10 and refund_credit = 10
+  perform public.admin_reverse_payment(escrow, 15100, 'Fixture partial refund', 'partial_refund', gen_random_uuid());
+  assert (select earned = 322 and retained_withholding = 302 and refund_credit = 302
     from private.driver_commission_position(driver));
   assert (select commission_due_etb = 20 from public.driver_financial_summary(driver));
-  perform public.admin_reverse_payment(escrow, 500, 'Fixture remaining refund', 'full_refund', gen_random_uuid());
-  assert (select earned = 20 and retained_withholding = 0 and refund_credit = 20
+  perform public.admin_reverse_payment(escrow, 15100, 'Fixture remaining refund', 'full_refund', gen_random_uuid());
+  assert (select earned = 20 and retained_withholding = 0 and refund_credit = 604
     from private.driver_commission_position(driver));
   assert (select count(*) = 2 from public.driver_commission_withholding_credits where source_payment_id = escrow);
   assert (select commission_due_etb = 20 from public.driver_financial_summary(driver));
-  assert (public.admin_finance_v3_report()->'summary'->>'commissionCredited')::numeric = 20;
-  assert (select amount_etb = 20 from public.driver_commission_payments where withholding_payment_id = escrow);
-  assert (select amount_etb = 1000 from public.payments where id = escrow);
+  assert (public.admin_finance_v3_report()->'summary'->>'commissionCredited')::numeric = 604;
+  assert (select amount_etb = 604 from public.driver_commission_payments where withholding_payment_id = escrow);
+  assert (select amount_etb = 30200 from public.payments where id = escrow);
+end;
+$$;
+
+-- Admin delivery evidence reconciliation regression.
+do $$
+declare
+  report jsonb;
+  evidence jsonb;
+  held_order constant uuid :=
+    '00000000-0000-0000-0000-000000000003';
+begin
+  perform set_config(
+    'fixture.actor',
+    '00000000-0000-0000-0000-000000000001',
+    false
+  );
+
+  report := public.admin_delivery_reconciliation_report(1, 100);
+
+  select item into evidence
+  from jsonb_array_elements(report->'rows') item
+  where item->>'id' = held_order::text;
+
+  assert evidence is not null;
+  assert (evidence->>'missingProof')::boolean = true;
+
+  insert into public.orders
+    (id, driver_id, status, price_etb, delivered_at)
+  select
+    '00000000-0000-0000-0000-000000000090',
+    original_driver_id, 'delivered', 1000, now()
+  from public.admin_delivery_completions
+  where order_id = held_order;
+
+  insert into public.admin_delivery_completions
+    (order_id, request_id, actor_id, actor_name,
+     recipient_name, reason, photo_path, signature_path,
+     original_driver_id, original_truck_id)
+  select
+    '00000000-0000-0000-0000-000000000090',
+    gen_random_uuid(), actor_id, actor_name,
+    recipient_name, 'QA complete delivery evidence',
+    'qa/delivery-photo.jpg',
+    'qa/delivery-signature.png',
+    original_driver_id, original_truck_id
+  from public.admin_delivery_completions
+  where order_id = held_order;
+
+  assert found;
+
+  report := public.admin_delivery_reconciliation_report(1, 100);
+
+  assert exists (
+    select 1
+    from jsonb_array_elements(report->'rows') item
+    where item->>'id' =
+      '00000000-0000-0000-0000-000000000090'
+      and (item->>'hasProof')::boolean
+      and not (item->>'missingProof')::boolean
+      and (item->>'missingTripPaymentResult')::boolean
+  );
+
+  raise notice 'Admin delivery evidence reconciliation passed';
 end;
 $$;
