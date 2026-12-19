@@ -328,3 +328,24 @@ await mobilePayout;
 assert.equal((await incoming).data.code, "23505", "Incoming mobile payment duplicated a committed payout");
 assert.equal(sql(`select count(*) from public.payments where order_id=${uuid(incomingOrder)}`), "0");
 console.log("PASS cumulative fractional refunds, Wallet net released amount and cross-flow mobile reference serialization");
+
+const deliveryArgs593 = { p_page: 1, p_page_size: 100 };
+
+const deliveryReport593 = isOk(
+  await rpc("admin_delivery_reconciliation_report",
+    admin.token, deliveryArgs593),
+  "Admin delivery evidence report"
+);
+
+assert.ok(Array.isArray(deliveryReport593.rows));
+
+for (const actor of [driver, suspended]) {
+  const denied = await rpc(
+    "admin_delivery_reconciliation_report",
+    actor.token, deliveryArgs593
+  );
+  assert.ok(denied.status >= 400 && denied.status < 500,
+    "Unauthorized delivery report access");
+}
+
+console.log("PASS PR 593 authenticated delivery report access");
