@@ -9,7 +9,7 @@ from pathlib import Path
 
 import uno
 from com.sun.star.beans import PropertyValue
-from com.sun.star.table import TableSortField
+from com.sun.star.util import SortField
 from com.sun.star.sheet import TableFilterField
 
 root = Path(sys.argv[1] if len(sys.argv)>1 else 'verification/finance-v3-xlsx').resolve()
@@ -57,12 +57,21 @@ with tempfile.TemporaryDirectory(prefix='finance-xlsx-lo-') as profile:
                 expected_sum = sum((Decimal(str(r['amount_etb'])) for r in expected), Decimal(0))
                 assert abs(sheet.getCellByPosition(10,1).Value-float(expected_sum)) < .000001
                 if count:
-                    sort_field = TableSortField()
-                    sort_field.Field, sort_field.IsAscending = 4, False
+                    sort_field = SortField()
+                    sort_field.Field, sort_field.SortAscending = 4, False
                     data_range = sheet.getCellRangeByPosition(0,1,8,count)
-                    data_range.sort((prop('SortFields',(sort_field,)),prop('ContainsHeader',False)))
+                    sort_descriptor = data_range.createSortDescriptor()
+                    assert any(item.Name == 'SortFields' for item in sort_descriptor)
+                    for item in sort_descriptor:
+                        if item.Name == 'SortFields':
+                            item.Value = uno.Any('[]com.sun.star.util.SortField', (sort_field,))
+                        elif item.Name == 'ContainsHeader':
+                            item.Value = False
+                        elif item.Name == 'IsSortColumns':
+                            item.Value = False
+                    data_range.sort(sort_descriptor)
                     amounts = [sheet.getCellByPosition(4,i).Value for i in range(1,count+1)]
-                    assert amounts == sorted(amounts, reverse=True)
+                    assert amounts == sorted(amounts, reverse=True), f'{sample["file"]}: numeric sort was not applied: {amounts[:5]}'
                     provider = expected[0]['provider']
                     filter_field = TableFilterField()
                     filter_field.Field, filter_field.IsNumeric = 1, False
