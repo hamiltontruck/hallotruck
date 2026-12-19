@@ -99,6 +99,15 @@ const ambiguousPayout = await confirm(admin, { ...held, p_method: "bank" });
 assert.equal(ambiguousPayout.data.code, "22023", "An escrow payout must identify the issuing bank");
 const reusedCollection = await confirm(admin, { ...held, p_transaction_id: "qa-customer" });
 assert.equal(reusedCollection.data.code, "23505", "Incoming payment reference accepted as payout evidence");
+sql(`insert into public.driver_payment_confirmation_events
+(order_id, assigned_driver_id, payment_id,
+confirmation_type, confirmed_amount_etb,
+provider, provider_ref, actor_id)
+values (${uuid(heldOrder)}, ${uuid(driver.id)},
+${uuid(heldPayment)}, 'payment_confirmed',
+1000, 'telebirr', 'qa-customer',
+${uuid(driver.id)})`);
+
 assert.equal(isOk(await confirm(admin, held), "escrow confirmation"), heldPayment);
 assert.equal(isOk(await confirm(admin, held), "lost-response confirmation retry"), heldPayment);
 assert.equal(sql(`select commission_etb || ':' || driver_net_etb from public.admin_driver_payment_confirmation_events where payment_id=${uuid(heldPayment)}`), "20.00:980.00");
