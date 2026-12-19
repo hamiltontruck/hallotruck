@@ -33,7 +33,7 @@ const uuid = value => {
 };
 function isOk(response, operation) {
   assert.ok(response.status >= 200 && response.status < 300,
-    `${operation} failed with HTTP ${response.status} and code ${response.data?.code ?? "none"}`);
+    `${operation} failed with HTTP ${response.status} and code ${response.data?.code ?? "none"} message: ${response.data?.message ?? "none"}`);
   return response.data;
 }
 async function account(role, status) {
@@ -99,6 +99,15 @@ const ambiguousPayout = await confirm(admin, { ...held, p_method: "bank" });
 assert.equal(ambiguousPayout.data.code, "22023", "An escrow payout must identify the issuing bank");
 const reusedCollection = await confirm(admin, { ...held, p_transaction_id: "qa-customer" });
 assert.equal(reusedCollection.data.code, "23505", "Incoming payment reference accepted as payout evidence");
+sql(`insert into public.driver_payment_confirmation_events
+(order_id, assigned_driver_id, payment_id,
+confirmation_type, confirmed_amount_etb,
+provider, provider_ref, actor_id)
+values (${uuid(heldOrder)}, ${uuid(driver.id)},
+${uuid(heldPayment)}, 'payment_confirmed',
+1000, 'telebirr', 'qa-customer',
+${uuid(driver.id)})`);
+
 assert.equal(isOk(await confirm(admin, held), "escrow confirmation"), heldPayment);
 assert.equal(isOk(await confirm(admin, held), "lost-response confirmation retry"), heldPayment);
 assert.equal(sql(`select commission_etb || ':' || driver_net_etb from public.admin_driver_payment_confirmation_events where payment_id=${uuid(heldPayment)}`), "20.00:980.00");
@@ -319,3 +328,24 @@ await mobilePayout;
 assert.equal((await incoming).data.code, "23505", "Incoming mobile payment duplicated a committed payout");
 assert.equal(sql(`select count(*) from public.payments where order_id=${uuid(incomingOrder)}`), "0");
 console.log("PASS cumulative fractional refunds, Wallet net released amount and cross-flow mobile reference serialization");
+
+const deliveryArgs593 = { p_page: 1, p_page_size: 100 };
+
+const deliveryReport593 = isOk(
+  await rpc("admin_delivery_reconciliation_report",
+    admin.token, deliveryArgs593),
+  "Admin delivery evidence report"
+);
+
+assert.ok(Array.isArray(deliveryReport593.rows));
+
+for (const actor of [driver, suspended]) {
+  const denied = await rpc(
+    "admin_delivery_reconciliation_report",
+    actor.token, deliveryArgs593
+  );
+  assert.ok(denied.status >= 400 && denied.status < 500,
+    "Unauthorized delivery report access");
+}
+
+console.log("PASS PR 593 authenticated delivery report access");

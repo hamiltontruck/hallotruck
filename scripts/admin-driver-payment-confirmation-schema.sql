@@ -12,6 +12,11 @@ create function private.require_active_leadership(text) returns void language pl
 create table public.trucks (id uuid primary key, status text, updated_at timestamptz, maintenance_status text);
 create table public.delivery_proofs (order_id uuid, recipient_name text, photo_path text, signature_path text);
 create table public.orders (id uuid primary key, driver_id uuid, status text, price_etb numeric, payment_status text, truck_id uuid, delivered_at timestamptz, selected_payment_method text, payment_provider text, payment_ref text);
+alter table public.orders
+  add column tracking_id text,
+  add column pickup_address text,
+  add column dropoff_address text;
+
 create type public.payment_event as enum ('initiated', 'held_escrow', 'released', 'refunded', 'failed');
 create type public.order_status as enum ('delivered', 'in_transit', 'cancelled');
 alter table public.orders alter column status type public.order_status using status::public.order_status;
@@ -36,7 +41,23 @@ create table public.partner_freight_earnings (id uuid, partner_id uuid, gross_et
   hallo_commission_etb numeric, order_id uuid, status text);
 create table public.driver_commission_audit (driver_id uuid, action text, actor_id uuid, details jsonb);
 
-create table public.driver_payment_confirmation_events (payment_id uuid, actor_id uuid);
+create table public.driver_payment_confirmation_events (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id),
+  assigned_driver_id uuid not null references public.profiles(id),
+  payment_id uuid not null references public.payments(id),
+  confirmation_type text not null
+    check (confirmation_type in ('payment_confirmed', 'payment_not_received')),
+  confirmed_amount_etb numeric(14,2) not null
+    check (confirmed_amount_etb >= 0),
+  provider text not null,
+  provider_ref text,
+  reason text,
+  confirmed_at timestamptz not null default now(),
+  actor_id uuid not null references public.profiles(id),
+  check (actor_id = assigned_driver_id),
+  unique (payment_id, confirmation_type)
+);
 create table public.driver_commission_charges (
   payment_id uuid primary key, driver_id uuid, order_id uuid, gross_etb numeric, commission_etb numeric,
   source text, status text default 'active'
