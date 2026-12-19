@@ -349,3 +349,35 @@ for (const actor of [driver, suspended]) {
 }
 
 console.log("PASS PR 593 authenticated delivery report access");
+
+const evidenceOrder593 = order();
+
+sql(`insert into public.admin_delivery_completions
+(order_id, request_id, actor_id, actor_name,
+ recipient_name, reason, photo_path, signature_path,
+ original_driver_id)
+values (
+ ${uuid(evidenceOrder593)}, gen_random_uuid(),
+ ${uuid(admin.id)}, 'Fixture Admin',
+ 'QA Recipient', 'Existing delivery evidence QA',
+ 'qa/delivery-photo.jpg',
+ 'qa/delivery-signature.png',
+ ${uuid(driver.id)}
+)`);
+
+const evidenceReport593 = isOk(
+  await rpc("admin_delivery_reconciliation_report",
+    admin.token, deliveryArgs593),
+  "Existing Admin delivery evidence"
+);
+
+const evidenceRow593 = evidenceReport593.rows.find(
+  row => row.id === evidenceOrder593
+);
+
+assert.ok(evidenceRow593);
+assert.equal(evidenceRow593.hasProof, true);
+assert.equal(evidenceRow593.missingProof, false);
+assert.equal(evidenceRow593.missingTripPaymentResult, true);
+
+console.log("PASS PR 593 authenticated existing delivery evidence");
