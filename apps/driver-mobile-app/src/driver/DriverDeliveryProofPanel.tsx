@@ -12,6 +12,7 @@ import {
   MAX_DELIVERY_PHOTO_BYTES,
   allowedDriverPaymentResults,
   canSubmitDriverDeliveryProof,
+  isBankPaymentCompletionError,
   type DriverDeliveryProofDraft,
   type DriverTripPaymentResult,
 } from "./driver-delivery-proof.model";
@@ -236,7 +237,9 @@ export function DriverDeliveryProofPanel({
       setOpen(false);
       onDelivered(trip.trackingId);
     } catch (caught) {
-      setError(t.deliveryProof.completeError);
+      setError(isBankPaymentCompletionError(caught)
+        ? t.deliveryProof.bankPaymentNeedsReview
+        : t.deliveryProof.completeError);
       setSaving(false);
       submittingRef.current = false;
     }

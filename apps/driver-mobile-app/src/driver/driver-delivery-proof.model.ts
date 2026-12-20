@@ -124,3 +124,10 @@ export function deliveryPhotoExtension(file: File): string {
   if (mime === "image/heif") return "heif";
   return "jpg";
 }
+
+
+export function isBankPaymentCompletionError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return error.message.includes("No HALLO Bank / Telebirr platform payment exists for this order")
+    || error.message.includes("Bank / Telebirr payment must equal the trip amount");
+}

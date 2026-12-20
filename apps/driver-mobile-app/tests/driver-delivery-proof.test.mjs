@@ -194,3 +194,12 @@ test("Bank/Telebirr delivery accepts outstanding payment without confirming rece
     assert.equal(result.amountCollected, null);
   }
 });
+
+
+test("bank completion errors explain payment reconciliation without exposing unknown errors", () => {
+  assert.equal(deliveryProofModel.isBankPaymentCompletionError(new Error("No HALLO Bank / Telebirr platform payment exists for this order")), true);
+  assert.equal(deliveryProofModel.isBankPaymentCompletionError(new Error("Bank / Telebirr payment must equal the trip amount ETB 12000")), true);
+  assert.equal(deliveryProofModel.isBankPaymentCompletionError(new Error("internal credentials and infrastructure details")), false);
+  assert.equal(deliveryProofModel.isBankPaymentCompletionError(null), false);
+  assert.match(panelSource, /t\.deliveryProof\.bankPaymentNeedsReview/);
+});
