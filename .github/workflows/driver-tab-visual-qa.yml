@@ -1,0 +1,74 @@
+name: Driver tab visual QA
+on:
+  pull_request:
+    paths:
+      - .github/workflows/driver-tab-visual-qa.yml
+      - apps/driver-mobile-app/src/DriverWorkspace.tsx
+      - apps/driver-mobile-app/src/driver-v4.css
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Verify mobile tab styles and keyboard focus
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
+          import { chromium } from 'playwright-core';
+          const root = 'apps/driver-mobile-app/src';
+          const source = await readFile(root + '/DriverWorkspace.tsx', 'utf8');
+          assert.ok(source.includes('aria-current={tab === item.id ? "page" : undefined}'));
+          assert.ok(source.includes('className="driver-bottom-tab '));
+          const css = await readFile(root + '/driver-v4.css', 'utf8');
+          const browser = await chromium.launch({ channel: 'chrome', headless: true });
+          try {
+            for (const width of [320, 390]) {
+              const page = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
+              await page.setContent('<style>' + css + '</style><main data-driver-v4-workspace><nav class="driver-bottom-nav" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr))">' +
+                ['Home','Jobs','Trip','Wallet','Profile'].map((label, index) =>
+                  '<button class="driver-bottom-tab" ' + (index === 0 ? 'aria-current="page"' : '') + '>' + label + '</button>'
+                ).join('') + '</nav></main>');
+              const buttons = page.getByRole('button');
+              await page.keyboard.press('Tab');
+              assert.equal(await buttons.first().evaluate(el => el === document.activeElement), true);
+              for (let i = 0; i < 5; i++) {
+                if (i > 0) await page.keyboard.press('Tab');
+                const tab = buttons.nth(i);
+                await tab.evaluate(el => {
+                  document.querySelector('[aria-current="page"]').removeAttribute('aria-current');
+                  el.setAttribute('aria-current', 'page');
+                });
+                const style = await tab.evaluate(el => ({
+                  background: getComputedStyle(el).backgroundColor,
+                  text: getComputedStyle(el).color,
+                  marker: getComputedStyle(el, '::before').backgroundColor,
+                  outline: getComputedStyle(el).outlineStyle,
+                  focused: el === document.activeElement,
+                }));
+                assert.deepEqual(style, {
+                  background: 'rgb(7, 89, 199)', text: 'rgb(255, 255, 255)',
+                  marker: 'rgb(245, 180, 0)', outline: 'solid', focused: true,
+                });
+                assert.equal(await buttons.nth((i + 1) % 5).evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+              }
+              await page.screenshot({ path: 'driver-tabs-' + width + '.png' });
+              await page.close();
+            }
+          } finally {
+            await browser.close();
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: driver-tab-mobile-screenshots
+          path: driver-tabs-*.png
