@@ -203,3 +203,14 @@ test("bank completion errors explain payment reconciliation without exposing unk
   assert.equal(deliveryProofModel.isBankPaymentCompletionError(null), false);
   assert.match(panelSource, /t\.deliveryProof\.bankPaymentNeedsReview/);
 });
+
+
+test("payment step is ready only after the exact positive collection or an outstanding result", () => {
+  for (const amount of ["", "0", "11999", "NaN", "Infinity"]) {
+    assert.equal(deliveryProofModel.isExactDriverCollection(amount, 12000), false);
+  }
+  assert.equal(deliveryProofModel.isExactDriverCollection("12000", 12000), true);
+  assert.equal(deliveryProofModel.isExactDriverCollection("12000.25", 12000.25), true);
+  assert.equal(deliveryProofModel.isExactDriverCollection("12000", null), false);
+  assert.match(panelSource, /isExactDriverCollection\(amountCollected, trip\.priceEtb\)/);
+});

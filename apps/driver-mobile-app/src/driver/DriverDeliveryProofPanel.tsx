@@ -13,6 +13,7 @@ import {
   allowedDriverPaymentResults,
   canSubmitDriverDeliveryProof,
   isBankPaymentCompletionError,
+  isExactDriverCollection,
   type DriverDeliveryProofDraft,
   type DriverTripPaymentResult,
 } from "./driver-delivery-proof.model";
@@ -142,7 +143,8 @@ export function DriverDeliveryProofPanel({
   const receiverReady = recipientName.trim().length >= 2;
   const photoReady = Boolean(photo?.size);
   const signatureReady = signed;
-  const paymentReady = Boolean(paymentResult);
+  const paymentReady = paymentResult === "payment_not_received"
+    || (Boolean(paymentResult) && isExactDriverCollection(amountCollected, trip.priceEtb));
   const progress = [receiverReady, photoReady, signatureReady, paymentReady].filter(Boolean).length;
   const completionReady = canSubmitDriverDeliveryProof({
     receiverReady,
