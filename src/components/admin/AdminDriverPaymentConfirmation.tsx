@@ -194,8 +194,14 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
       setFeedback(success);
       setOpen(false);
       onConfirmed();
-    } catch {
-      setFeedback(failure);
+    } catch (error) {
+      const message =
+        error && typeof error === "object" &&
+        "message" in error &&
+        typeof error.message === "string"
+          ? error.message
+          : "";
+      setFeedback(message ? `${failure}: ${message}` : failure);
     } finally {
       busy.current = false;
       setSaving(false);

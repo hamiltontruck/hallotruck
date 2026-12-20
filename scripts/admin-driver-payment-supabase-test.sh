@@ -54,4 +54,20 @@ for migration in "$first" "$second"; do
   psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -f "$migration"
 done
 echo 'PASS migration rollback and reapply'
+psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 \
+  -f "$migrations/20261219010000_fix_admin_driver_payment_gate.sql"
+
+echo 'PASS PR 593 payment migration applied'
+psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -f "$migrations/20261219010100_fix_admin_delivery_evidence.sql"
+echo 'PASS PR 593 delivery evidence migration applied'
+psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -f - <<'SQL'
+grant select on public.orders,
+  public.delivery_proofs,
+  public.admin_delivery_completions,
+  public.driver_trip_payment_results
+to authenticated;
+SQL
+echo 'PASS QA fixture read permissions configured'
+
+
 node "$repo_root/scripts/admin-driver-payment-supabase-test.mjs"

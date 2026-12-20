@@ -54,6 +54,7 @@ export function AdminDeliveryReconciliationPanel() {
       .channel("admin-delivery-reconciliation")
       .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => void load())
       .on("postgres_changes", { event: "*", schema: "public", table: "delivery_proofs" }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "admin_delivery_completions" }, () => void load())
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "driver_trip_payment_results" }, () => void load())
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
