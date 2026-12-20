@@ -16,8 +16,10 @@ const htmlFile = path.join(root, "dist", "finance-dashboard-v3-e2e.html");
 
 function findChrome() {
   for (const candidate of [process.env.CHROME_BIN, "google-chrome", "google-chrome-stable", "chromium", "chromium-browser"].filter(Boolean)) {
-    const result = spawnSync(candidate, ["--version"], { encoding: "utf8" });
-    if (!result.error && result.status === 0) return candidate;
+    const executable = candidate.includes("/") ? candidate : spawnSync("which", [candidate], { encoding: "utf8" }).stdout?.trim();
+    if (!executable) continue;
+    const result = spawnSync(executable, ["--version"], { encoding: "utf8" });
+    if (!result.error && result.status === 0) return executable;
   }
   throw new Error("No supported Chrome/Chromium binary found.");
 }
@@ -51,7 +53,7 @@ const fixture = {
   {id:'p4',order_id:'o4',provider:'cbe',provider_ref:null,amount_etb:4000,event:'failed',created_at:now,reviewed_at:null},
  ],
  orders:[
-  {id:'o1',tracking_id:'HT-FIN-001',customer_id:'c1',customer_name:'Synthetic Customer',driver_id:'d1',truck_id:'t1',pickup_address:'Addis Ababa',dropoff_address:'Dire Dawa',vehicle_type:'Dry Cargo',price_etb:125000,status:'delivered',payment_status:'released',created_at:now},
+  {id:'o1',tracking_id:'HT-FIN-001',customer_id:'c1',customer_name:'Synthetic Customer',driver_id:'d1',truck_id:'t1',plate_number:'00-OR 063439',pickup_address:'Addis Ababa',dropoff_address:'Dire Dawa',vehicle_type:'Dry Cargo',price_etb:125000,status:'delivered',payment_status:'released',created_at:now},
   {id:'o2',tracking_id:'HT-FIN-002',customer_id:'c1',customer_name:'Synthetic Customer',driver_id:'d1',truck_id:'t1',pickup_address:'Mojo',dropoff_address:'Adama',vehicle_type:'Dry Cargo',price_etb:25000,status:'in_transit',payment_status:'held_escrow',created_at:now},
   {id:'o3',tracking_id:'HT-FIN-003',customer_id:'c1',customer_name:'Synthetic Customer',driver_id:'d1',truck_id:'t1',pickup_address:'Addis Ababa',dropoff_address:'Adama',vehicle_type:'Flatbed',price_etb:5000,status:'cancelled',payment_status:'refunded',created_at:now},
   {id:'o4',tracking_id:'HT-FIN-004',customer_id:'c1',customer_name:'Synthetic Customer',driver_id:'d1',truck_id:'t1',pickup_address:'Adama',dropoff_address:'Dessie',vehicle_type:'Flatbed',price_etb:4000,status:'placed',payment_status:'unpaid',created_at:now},
@@ -63,7 +65,7 @@ const fixture = {
  confirmations:[{payment_id:'p1',order_id:'o1',driver_id:'d1',commission_etb:2500,commission_reversed_at:null,commission_accrued_at:now}],
  corrections:[],
 };
-createRoot(document.getElementById('root')).render(React.createElement(AdminFinanceDashboardV3,{fixture}));
+createRoot(document.getElementById('root')).render(React.createElement(LanguageProvider,null,React.createElement(AdminFinanceDashboardV3,{fixture})));
 createRoot(document.getElementById('confirmation')).render(
   React.createElement(LanguageProvider, null, React.createElement(AdminDriverPaymentConfirmation, {
     orderId: 'aaaaaaaa-0000-0000-0000-000000000001',
@@ -126,6 +128,7 @@ try {
       const page = await browser.newPage({ viewport: { width, height: 915 } });
       try {
         await page.route("**/*", route => route.request().url().startsWith(baseUrl) ? route.continue() : route.abort());
+        page.on("pageerror", error => console.error("Finance fixture page error:", error.message));
         await page.goto(`${baseUrl}finance-dashboard-v3-e2e.html?lang=${language}`);
         await page.locator('html[data-ready="true"]').waitFor({ state: "attached" });
         const actualWidth = await page.evaluate(() => window.innerWidth);
@@ -134,7 +137,7 @@ try {
         const expected = [
           'data-ready="true"', 'data-overflow="false"', 'data-xlsx-export="true"', 'Finance Dashboard V3', "Today's revenue",
           "Held escrow", "Commission earned", "SMART SIGNALS", "Top routes", "Payment providers",
-          "HT-FIN-001", label, "Fixture driver", "QA-1234",
+          "HT-FIN-001", "00-OR 063439", label, "Fixture driver", "QA-1234",
           "aaaaaaaa-0000-0000-0000-000000000001", 'type="file"',
         ];
         for (const value of expected) {
