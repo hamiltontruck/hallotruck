@@ -93,7 +93,8 @@ def fixture():
       for each row execute function sync_cash_driver_commission_charge();
     create trigger accrue before insert or update of payment_id on driver_payment_confirmations
       for each row execute function populate_driver_payment_confirmation_financials();
-    """ + load('202612151901',276,288)
+    """ + load('202608281200',466,515) + load('202608280010',203,303)
+        + load('202608281306',215,307) + load('202612151901',276,288)
         + load('202612151901',317,407) + load('202612151901',410,438))
     if '--without-legacy-debt' in sys.argv:
         sql('''drop trigger prepare_unpaid_trip_commission on driver_trip_payment_results;
