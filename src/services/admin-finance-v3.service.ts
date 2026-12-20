@@ -1,3 +1,4 @@
+import { getFinanceV3OrderPlates } from "./admin-finance-v3-plates.service";
 import { supabase } from "./supabase.client";
 import type { FinanceRange } from "../domain/finance-dashboard";
 import { HALLO_PLATFORM_TAX_PERCENT, splitHalloPlatformTax } from "../utils/commission";
@@ -42,6 +43,7 @@ export type FinanceV3DrillRow = {
   tracking_id: string;
   customer_name: string | null;
   driver_name: string | null;
+  plate_number: string | null;
   pickup_address: string;
   dropoff_address: string;
   vehicle_type: string;
@@ -116,6 +118,7 @@ export async function getAdminFinanceV3Report(query: FinanceV3Query): Promise<Fi
   const ceo = (ceoResult.data ?? {}) as Record<string, any>;
   const summary = raw.summary ?? {};
   const drilldown = raw.drilldown ?? {};
+  const orderPlates = await getFinanceV3OrderPlates(Array.isArray(drilldown.rows) ? drilldown.rows.map((item: any) => String(item.order_id)) : []);
   const partnerCommission = numberOf(ceo.partnerCommission);
   const driverCommissionEarned = numberOf(summary.commissionEarned);
   const { taxEtb: platformTaxReserve, netCommissionAfterTaxEtb: platformCommissionAfterTax } = splitHalloPlatformTax(driverCommissionEarned);
@@ -151,7 +154,7 @@ export async function getAdminFinanceV3Report(query: FinanceV3Query): Promise<Fi
         id: String(item.id), order_id: String(item.order_id), provider: String(item.provider ?? ""), provider_ref: item.provider_ref ? String(item.provider_ref) : null,
         amount_etb: numberOf(item.amount_etb), event: String(item.event ?? ""), created_at: String(item.created_at), reviewed_at: item.reviewed_at ? String(item.reviewed_at) : null,
         tracking_id: String(item.tracking_id ?? item.order_id), customer_name: item.customer_name ? String(item.customer_name) : null,
-        driver_name: item.driver_name ? String(item.driver_name) : null, pickup_address: String(item.pickup_address ?? ""),
+        driver_name: item.driver_name ? String(item.driver_name) : null, plate_number: orderPlates.get(String(item.order_id)) ?? null, pickup_address: String(item.pickup_address ?? ""),
         dropoff_address: String(item.dropoff_address ?? ""), vehicle_type: String(item.vehicle_type ?? ""),
       })) : [],
     },
