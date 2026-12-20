@@ -85,6 +85,18 @@ with tempfile.TemporaryDirectory(prefix='finance-xlsx-lo-') as profile:
                     visible = [i for i in range(1,count+1) if sheet.getRows().getByIndex(i).IsVisible]
                     assert len(visible) == sum(r['provider']==provider for r in expected)
                     assert all(sheet.getCellByPosition(1,i).String == provider for i in visible)
+                    for plate in sorted({r.get('plate_number') for r in expected if r.get('plate_number')}):
+                        plate_field = TableFilterField()
+                        plate_field.Field, plate_field.IsNumeric = 6, False
+                        plate_field.StringValue, plate_field.Operator = plate, uno.Enum('com.sun.star.sheet.FilterOperator','EQUAL')
+                        descriptor.setFilterFields((plate_field,))
+                        area.filter(descriptor)
+                        plate_rows = [i for i in range(1,count+1) if sheet.getRows().getByIndex(i).IsVisible]
+                        assert len(plate_rows) == sum(r.get('plate_number') == plate for r in expected)
+                        assert all(sheet.getCellByPosition(6,i).String == plate for i in plate_rows)
+                    # Preserve the provider-filtered roundtrip fixture after testing plates.
+                    descriptor.setFilterFields((filter_field,))
+                    area.filter(descriptor)
                 document.storeAsURL((out/sample['file']).as_uri(), (prop('FilterName','Calc MS Excel 2007 XML'),prop('Overwrite',True)))
                 document.close(True)
                 document = None
@@ -102,7 +114,7 @@ with tempfile.TemporaryDirectory(prefix='finance-xlsx-lo-') as profile:
                         assert abs(read_sheet.getCellByPosition(4,index).Value-source['amount_etb']) < .000001
                 finally:
                     reopened.close(True)
-                results.append({'file':sample['file'],'status':'PASS','rows':count,'unicode':'PASS','numeric_sum_etb':str(expected_sum),'numeric_descending_sort':'PASS' if count else 'N/A empty','provider_filter':'PASS' if count else 'N/A empty','xlsx_reopen':'PASS'})
+                results.append({'file':sample['file'],'status':'PASS','rows':count,'unicode':'PASS','numeric_sum_etb':str(expected_sum),'numeric_descending_sort':'PASS' if count else 'N/A empty','provider_filter':'PASS' if count else 'N/A empty','text_plate_filter':'PASS' if count else 'N/A empty','xlsx_reopen':'PASS'})
             finally:
                 if document is not None:
                     document.close(True)
