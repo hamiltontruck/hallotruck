@@ -69,6 +69,15 @@ window.addEventListener("unhandledrejection", (event) => {
 });
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function waitForCondition(read, label) {
+  const deadline = Date.now() + 4500;
+  for (let result; Date.now() < deadline;) {
+    result = read();
+    if (result) return result;
+    await delay(15);
+  }
+  throw new Error("Timed out waiting for " + label);
+}
 const orderA = {
   id: "order-a",
   tracking_id: "HT-ORDER-A",
@@ -154,19 +163,17 @@ createRoot(document.getElementById("root")).render(
 
 async function verify() {
   document.documentElement.dataset.verifyStarted = "true";
-  await delay(70);
-  const initialError = document.querySelector('[data-active-trip-order-error="initial"]');
+  const initialError = await waitForCondition(() => document.querySelector('[data-active-trip-order-error="initial"]'), "initial error");
   const initialRetry = initialError?.querySelector("button");
   const initialErrorReady = Boolean(initialError && initialRetry && document.querySelector('[data-active-trip-order-state="error"]'));
 
   initialRetry?.click();
   initialRetry?.click();
-  await delay(15);
+  await waitForCondition(() => resolveInitialRetry && document.querySelector('[data-active-trip-order-state="loading"]'), "pending initial retry");
   const initialRetryGuard = activeLoadAttempts === 2 && Boolean(document.querySelector('[data-active-trip-order-state="loading"]'));
 
   resolveInitialRetry?.();
-  await delay(80);
-  const refreshError = document.querySelector('[data-active-trip-order-state="refresh-error"]');
+  const refreshError = await waitForCondition(() => document.querySelector('[data-active-trip-order-state="refresh-error"]'), "refresh error");
   const refreshRetry = refreshError?.querySelector("button");
   const confirmedTripKept = Boolean(
     refreshError
@@ -177,21 +184,20 @@ async function verify() {
 
   refreshRetry?.click();
   refreshRetry?.click();
-  await delay(15);
+  await waitForCondition(() => resolveRefreshRetry && document.querySelector('[data-active-trip-order-error="refresh"] button:disabled'), "pending refresh retry");
   const refreshRetryGuard = refreshAttempts === 2 && Boolean(
     document.querySelector('[data-active-trip-order-error="refresh"] button:disabled')
   );
 
   resolveRefreshRetry?.();
-  await delay(50);
+  await waitForCondition(() => document.querySelector('[data-trip-order="order-a"][data-trip-status="in_transit"]'), "recovered assignment");
   const refreshRecovered = Boolean(
     document.querySelector('[data-active-trip-order-state="ready"]')
     && document.querySelector('[data-trip-order="order-a"][data-trip-status="in_transit"]')
     && !document.querySelector('[data-active-trip-order-error="refresh"]')
   );
 
-  await delay(330);
-  const notAssignedError = document.querySelector('[data-active-trip-order-error="not_assigned"]');
+  const notAssignedError = await waitForCondition(() => document.querySelector('[data-active-trip-order-error="not_assigned"]'), "stale assignment removal");
   const staleOrderRemoved = Boolean(
     notAssignedError
     && document.querySelector('[data-empty-trip="true"]')
@@ -201,7 +207,7 @@ async function verify() {
   const reloadButton = notAssignedError?.querySelector("button");
   reloadButton?.click();
   reloadButton?.click();
-  await delay(90);
+  await waitForCondition(() => document.querySelector('[data-trip-order="order-b"][data-mounted-order="order-b"]'), "replacement order");
   const newOrderReady = Boolean(
     activeLoadAttempts === 3
     && document.querySelector('[data-active-trip-order-state="ready"]')
@@ -243,7 +249,7 @@ void verify().catch((error) => {
 
   await writeFile(
     htmlFile,
-    `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="./assets/${cssFile}"></head><body><div id="root"></div><script type="module" src="./driver-active-trip-order-e2e.js"></script></body></html>`,
+    `<!doctype html><html data-wait-for-ready><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="./assets/${cssFile}"></head><body><div id="root"></div><script type="module" src="./driver-active-trip-order-e2e.js"></script></body></html>`,
     "utf8",
   );
 }

@@ -1,3 +1,6 @@
+import { AdminOrderSchedule } from "../components/admin/AdminOrderSchedule";
+import { AdminCompleteDelivery } from "../components/admin/AdminCompleteDelivery";
+import { AdminLiveTripsWorkspace } from "../components/admin/AdminLiveTripsWorkspace";
 import { AdminFleetOwnershipGroups } from "../components/admin/AdminFleetOwnershipGroups";
 import { FormEvent, PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
@@ -139,6 +142,9 @@ export function SmartLogistics({ fixture = null }: { fixture?: SmartLogisticsFix
     }
     await load();
   }, [load, section]);
+  const deliveryRefreshRef = useRef(refreshActiveModule);
+  deliveryRefreshRef.current = refreshActiveModule;
+  const refreshAfterDelivery = useCallback(() => deliveryRefreshRef.current(), []);
 
   useEffect(() => {
     if (fixture) {
@@ -212,7 +218,7 @@ export function SmartLogistics({ fixture = null }: { fixture?: SmartLogisticsFix
             <div className="hidden sm:block min-w-0"><p className="font-display font-semibold text-lg truncate">{section}</p><p className="hidden md:block text-xs text-steel mt-0.5">Live operations</p></div>
           </div>
           <div className="flex items-center gap-2 sm:gap-4">
-            {section !== "Orders" && <label className="hidden md:flex items-center gap-2 bg-[#f5f3ed] px-3 py-2.5 w-64 text-steel"><Icon name="search" className="w-4 h-4"/><input aria-label="Search operations" value={searchQuery} onChange={(event)=>updateSearch(event.target.value)} className="bg-transparent outline-none text-sm w-full" placeholder="Tracking, customer, truck..." /></label>}
+            {section !== "Orders" && section !== "Live trips" && <label className="hidden md:flex items-center gap-2 bg-[#f5f3ed] px-3 py-2.5 w-64 text-steel"><Icon name="search" className="w-4 h-4"/><input aria-label="Search operations" value={searchQuery} onChange={(event)=>updateSearch(event.target.value)} className="bg-transparent outline-none text-sm w-full" placeholder="Tracking, customer, truck..." /></label>}
             <button type="button" onClick={() => setModal("order")} className="bg-asphalt text-white font-semibold text-xs sm:text-sm px-3 sm:px-5 py-3 hover:bg-line whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber"><span className="sm:hidden">+ Order</span><span className="hidden sm:inline">+ New order</span></button>
           </div>
         </header>
@@ -222,7 +228,7 @@ export function SmartLogistics({ fixture = null }: { fixture?: SmartLogisticsFix
         </div>
       </main>
       {modal === "order" ? <AdminCreateOrderModal onClose={() => setModal(null)} onSaved={async () => { setModal(null); await refreshActiveModule(); }} /> : modal && <CreateModal kind={modal} onClose={() => setModal(null)} onSaved={async () => { setModal(null); await refreshActiveModule(); }} />}
-      {managedOrder && <LazyManageOrderModal order={managedOrder} trucks={trucks} drivers={drivers} initialDetails={fixture ? { payments: payments.filter((payment) => payment.order_id === managedOrder.id), proof: deliveryProofs.find((proof) => proof.order_id === managedOrder.id) ?? null } : undefined} onClose={() => setManagedOrder(null)} onSaved={async () => { await refreshActiveModule(); setManagedOrder(null); }} />}
+      {managedOrder && <LazyManageOrderModal order={managedOrder} trucks={trucks} drivers={drivers} initialDetails={fixture ? { payments: payments.filter((payment) => payment.order_id === managedOrder.id), proof: deliveryProofs.find((proof) => proof.order_id === managedOrder.id) ?? null } : undefined} onClose={() => setManagedOrder(current => current?.id === managedOrder.id ? null : current)} onDeliveryRefresh={refreshAfterDelivery} onSaved={async () => { await refreshActiveModule(); setManagedOrder(null); }} />}
       <AdminMobileBottomNav />
     </div>
   );
@@ -232,17 +238,17 @@ function Overview({ onOpen, metrics, orders, trucks }: { onOpen: (name: string) 
   const activeOrders = orders.filter((order) => ["accepted", "in_transit"].includes(order.status));
   const leadActive = activeOrders[0];
   return <>
-    <section className="bg-asphalt text-white relative overflow-hidden p-6 sm:p-9 mb-7">
+    <section className="bg-asphalt text-white relative overflow-hidden p-4 sm:p-9 mb-7">
       <div className="absolute -right-12 -top-24 w-72 h-72 border-[48px] border-amber/10 rounded-full" />
-      <div className="relative max-w-2xl"><span className="font-mono text-[10px] tracking-[.2em] text-amber">OPERATIONS CONTROL</span><h1 className="font-display font-bold text-3xl sm:text-4xl mt-3">Move smarter. Deliver better.</h1><p className="text-white/55 mt-3 text-sm sm:text-base leading-relaxed">Your logistics network at a glance — orders, live vehicles, delivery performance and revenue in one place.</p></div>
+      <div className="relative max-w-2xl"><span className="font-mono text-[10px] tracking-[.2em] text-amber">OPERATIONS CONTROL</span><h1 className="font-display font-bold text-3xl sm:text-4xl mt-3">Operations overview</h1><p className="text-white/55 mt-3 text-sm sm:text-base leading-relaxed">Your logistics network at a glance — orders, live vehicles, delivery performance and revenue in one place.</p></div>
     </section>
-    <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5 mb-7">
+    <section className="grid grid-cols-1 min-[360px]:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5 mb-7">
       <Kpi label="Total orders" value={String(metrics.totalOrders)} delta={`${metrics.activeOrders} active`} icon="box" to="/admin/operations?section=Orders" />
       <Kpi label="Available trucks" value={String(metrics.availableTrucks)} delta={`${trucks.length} fleet`} icon="truck" to="/admin/operations?section=Fleet%20%26%20drivers&fleet_status=available" />
       <Kpi label="Delivered orders" value={String(metrics.deliveredOrders)} delta="Live" icon="clock" to="/admin/operations?section=Orders&status=delivered" />
       <Kpi label="Released revenue" value={`ETB ${compactMoney(metrics.revenueEtb)}`} delta="Live" icon="wallet" to="/admin/operations?section=Finance&payment_status=released" />
     </section>
-    <section className="grid xl:grid-cols-[1.55fr_1fr] gap-5 mb-7">
+    <section className="grid xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-5 mb-7">
       <div className="bg-white border border-asphalt/10">
         <SectionHead title="Active shipments" action="Track all" onClick={() => onOpen("Live trips")} />
         <div className="divide-y divide-asphalt/10">
@@ -256,8 +262,8 @@ function Overview({ onOpen, metrics, orders, trucks }: { onOpen: (name: string) 
         <button onClick={() => onOpen("Live trips")} className="w-full p-4 text-sm text-amber hover:bg-white/5 flex items-center justify-center gap-2">{leadActive ? "Open live tracking" : "View live trips"} <Icon name="arrow" className="w-4 h-4" /></button>
       </div>
     </section>
-    <section className="grid xl:grid-cols-[1.55fr_1fr] gap-5">
-      <div className="bg-white border border-asphalt/10"><SectionHead title="Fleet activity" action="Manage fleet" onClick={() => onOpen("Fleet & drivers")} /><div className="divide-y divide-asphalt/10">{trucks.slice(0,4).map((truck)=><div key={truck.id} className="p-4 sm:px-6 flex items-center gap-4"><div className="w-10 h-10 bg-[#f5f3ed] flex items-center justify-center text-amber"><Icon name="truck" /></div><div className="min-w-0 flex-1"><div className="flex justify-between gap-3"><p className="font-mono text-xs font-semibold">{truck.plate_number}</p><span className="text-[11px] text-steel capitalize">{truck.status}</span></div><p className="text-xs text-steel mt-1 truncate">{truck.vehicle_type} · {truck.capacity_tons ?? "—"} tons</p></div></div>)}{trucks.length === 0 && <Empty label="No trucks registered yet." />}</div></div>
+    <section className="grid xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-5">
+      <div className="bg-white border border-asphalt/10"><SectionHead title="Fleet activity" action="Manage fleet" onClick={() => onOpen("Fleet & drivers")} /><div className="divide-y divide-asphalt/10">{trucks.slice(0,4).map((truck)=><div key={truck.id} className="p-4 sm:px-6 flex items-center gap-4"><div className="w-10 h-10 bg-[#f5f3ed] flex items-center justify-center text-amber"><Icon name="truck" /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap justify-between gap-2"><p className="break-all font-mono text-xs font-semibold">{truck.plate_number}</p><span className="text-[11px] text-steel capitalize">{truck.status}</span></div><p className="text-xs text-steel mt-1 truncate">{truck.vehicle_type} · {truck.capacity_tons ?? "—"} tons</p></div></div>)}{trucks.length === 0 && <Empty label="No trucks registered yet." />}</div></div>
       <div className="bg-amber p-6 sm:p-7 flex flex-col justify-between min-h-64"><div><span className="font-mono text-[10px] tracking-[.18em]">LIVE REVENUE</span><p className="font-display font-bold text-4xl mt-5">ETB {compactMoney(metrics.revenueEtb)}</p><p className="text-sm mt-2 opacity-70">Released customer payments</p></div><div><div className="h-2 bg-asphalt/20 mb-4"><div className="h-full bg-asphalt" style={{width: `${Math.min(100, metrics.revenueEtb / 50000)}%`}} /></div><p className="text-xs leading-relaxed opacity-70">Updated automatically when payment events change in Supabase.</p></div></div>
     </section>
   </>;
@@ -383,7 +389,7 @@ function ModulePage({ section, orders, customers, trucks, payments, drivers, del
       {paymentStatus!=="all"&&<button type="button" onClick={onClearFilters} className="mb-4 text-xs font-semibold text-route underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-route">Clear Finance filters</button>}
       <DataPanel title={searchQuery||paymentStatus!=="all"?"Matching payments":"Payment ledger"} empty="No matching payments.">{filteredPayments.map(p=><FinancePaymentRow key={p.id} payment={p} order={orders.find(o=>o.id===p.order_id)} driver={drivers.find(d=>d.id===orders.find(o=>o.id===p.order_id)?.driver_id)} allPayments={payments} onManage={onManage} onReload={onReload} />)}</DataPanel>
     </> : <AdminPaymentLedgerPanel key={`finance-${refreshKey}`} searchQuery={searchQuery} paymentStatus={paymentStatus} page={requestedPage} pageSize={requestedPageSize} onPage={(page)=>onFilter("page",String(page))} onPageSize={(size)=>onFilter("page_size",String(size))} onStatus={(status)=>onFilter("payment_status",status)} onClearFilters={onClearFilters} onManage={onManage} onParentReload={async()=>{}} />)}
-    {section === "Live trips" && <AdminLiveTripsPanel orders={orders} trucks={trucks} drivers={drivers} onManage={onManage} />}
+    {section === "Live trips" && (fixtureMode ? <AdminLiveTripsPanel orders={orders} trucks={trucks} drivers={drivers} onManage={onManage} /> : <AdminLiveTripsWorkspace trucks={trucks} drivers={drivers} onManage={onManage} />)}
     {section === "Reports" && <AdminReportsPanel fixtureMode={fixtureMode} fallback={reportFallback} />}
   </div>;
 }
@@ -454,7 +460,7 @@ function compactMoney(value:number) { return value >= 1_000_000 ? `${(value/1_00
 
 type ManagedOrderDetails = { payments: Payment[]; proof: DeliveryProof | null };
 
-function LazyManageOrderModal({ order, trucks, drivers, initialDetails, onClose, onSaved }: { order:AdminOrder; trucks:Truck[]; drivers:Driver[]; initialDetails?:ManagedOrderDetails; onClose:()=>void; onSaved:()=>void }) {
+function LazyManageOrderModal({ order, trucks, drivers, initialDetails, onClose, onSaved, onDeliveryRefresh }: { order:AdminOrder; trucks:Truck[]; drivers:Driver[]; initialDetails?:ManagedOrderDetails; onClose:()=>void; onSaved:()=>void; onDeliveryRefresh:()=>void|Promise<void> }) {
   const [details,setDetails]=useState<ManagedOrderDetails|null>(initialDetails ?? null);
   const [loading,setLoading]=useState(!initialDetails);
   const [error,setError]=useState("");
@@ -473,12 +479,13 @@ function LazyManageOrderModal({ order, trucks, drivers, initialDetails, onClose,
 
   if(loading)return <div className="fixed inset-0 z-50 grid place-items-center bg-asphalt/70 p-3"><div role="status" className="w-full max-w-2xl bg-white p-8 text-center text-sm text-steel">Loading this order's payment and delivery details…</div></div>;
   if(error||!details)return <div className="fixed inset-0 z-50 grid place-items-center bg-asphalt/70 p-3"><div className="w-full max-w-2xl bg-white p-6 sm:p-8"><div className="flex items-start justify-between gap-4"><div><p className="font-mono text-xs text-amber-dim">{order.tracking_id}</p><h2 className="mt-1 font-display text-2xl font-bold">Manage order</h2></div><button type="button" aria-label="Close manage order" onClick={onClose}><Icon name="close"/></button></div><p role="alert" className="mt-5 bg-route/10 p-3 text-sm text-route">{error||"Order details are unavailable."}</p><button type="button" onClick={()=>setAttempt((value)=>value+1)} className="mt-4 min-h-11 bg-asphalt px-4 py-3 text-sm font-semibold text-white">Retry details</button></div></div>;
-  return <ManageOrderModal order={order} trucks={trucks} drivers={drivers} payments={details.payments} proof={details.proof ?? undefined} onClose={onClose} onSaved={onSaved}/>;
+  return <ManageOrderModal order={order} trucks={trucks} drivers={drivers} payments={details.payments} proof={details.proof ?? undefined} onClose={onClose} onSaved={onSaved} onDeliveryRefresh={onDeliveryRefresh}/>;
 }
 
-function ManageOrderModal({ order, trucks, drivers, payments, proof, onClose, onSaved }: { order:AdminOrder; trucks:Truck[]; drivers:Driver[]; payments:Payment[]; proof?:DeliveryProof; onClose:()=>void; onSaved:()=>void }) {
+function ManageOrderModal({ order, trucks, drivers, payments, proof, onClose, onSaved, onDeliveryRefresh }: { order:AdminOrder; trucks:Truck[]; drivers:Driver[]; payments:Payment[]; proof?:DeliveryProof; onClose:()=>void; onSaved:()=>void; onDeliveryRefresh:()=>void|Promise<void> }) {
   const [activeAction,setActiveAction]=useState<ManageOrderAction|null>(null); const [error,setError]=useState("");
   const [cancelReason,setCancelReason]=useState("");
+  const [dispatchReady,setDispatchReady]=useState(false);
   const [confirmDelete,setConfirmDelete]=useState(false);
   const saving=activeAction!==null;
   const availableTrucks=trucks.filter(t=>t.status==="available"||t.id===order.truck_id);
@@ -487,7 +494,9 @@ function ManageOrderModal({ order, trucks, drivers, payments, proof, onClose, on
   const busyGuidanceId=manageOrderBusyGuidanceId(order.id);
   const busyReason=manageOrderBusyMessage(activeAction);
   const assignmentGuidanceId=`manage-order-assignment-guidance-${order.id}`;
-  const assignmentDisabledReason=!availableTrucks.length
+  const assignmentDisabledReason=!dispatchReady
+    ? "Assignment is locked until dispatch eligibility is confirmed. Review the service date and dispatch details above."
+    : !availableTrucks.length
     ? "Assignment is locked because no available truck is eligible for this order."
     : !drivers.length
       ? "Assignment is locked because no driver profiles are available."
@@ -504,6 +513,8 @@ function ManageOrderModal({ order, trucks, drivers, payments, proof, onClose, on
     <div><p className="font-mono text-[10px] uppercase tracking-[.14em] text-steel">Route</p><p className="mt-2 text-sm font-semibold">{order.pickup_address} <span className="text-steel">→</span> {order.dropoff_address}</p></div>
     <div><p className="font-mono text-[10px] uppercase tracking-[.14em] text-steel">Assigned vehicle</p><p className="mt-2 text-sm font-semibold">{assignedDriverName}</p><p className="mt-1 text-xs text-steel">Plate {assignedPlate} · {truck?.vehicle_type ?? order.vehicle_type}</p></div>
   </div>
+    <AdminOrderSchedule orderId={order.id} status={order.status} disabled={saving} onBusyChange={(busy)=>setActiveAction(busy?"schedule":null)} onDispatchReady={setDispatchReady} onUpdated={onDeliveryRefresh}/>
+    <AdminCompleteDelivery orderId={order.id} status={order.status} disabled={saving} onBusyChange={(busy)=>setActiveAction(busy?"delivery":null)} onCompleted={onDeliveryRefresh} onCloseAfterCompletion={onClose}/>
     <div className="mt-6 border border-asphalt/10 p-4"><p className="text-xs text-steel">Current workflow</p><div className="flex flex-wrap gap-2 mt-3">{["placed","accepted","in_transit","delivered","cancelled"].map(s=><span key={s} className={`px-3 py-2 text-xs capitalize ${order.status===s?(s==="cancelled"?"bg-red-100 text-red-800 font-semibold":"bg-amber text-asphalt font-semibold"):"bg-[#f5f3ed] text-steel"}`}>{s.replace("_"," ")}</span>)}</div>{order.status==="accepted"&&<AdminManageOrderActionButton orderId={order.id} action="transit" activeAction={activeAction} idleLabel="Start transit" busyLabel="Starting transit…" type="button" onClick={()=>run("transit",()=>transitionOrder(order.id,"in_transit"))} title="Start this accepted order in transit" className="bg-asphalt text-white px-4 py-3 text-sm font-semibold mt-4"/>}{!["cancelled","delivered"].includes(order.status)&&<div className="mt-4 border border-red-200 bg-red-50 p-4"><label className="text-xs font-semibold text-red-950">Admin cancellation reason<textarea value={cancelReason} disabled={saving} onChange={(event)=>setCancelReason(event.target.value)} maxLength={500} rows={3} placeholder="Required. Example: Customer request, wrong assignment, duplicate order." className="mt-2 block w-full border border-red-200 bg-white px-3 py-3 text-sm text-asphalt outline-none focus:border-route disabled:opacity-50"/></label><div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs text-red-900">Cancel removes this order from active dispatch and releases the assigned truck when safe. Payments stay in Finance for refund/correction review.</p><AdminManageOrderActionButton orderId={order.id} action="cancel" activeAction={activeAction} idleLabel="Cancel order" busyLabel="Cancelling…" type="button" onClick={cancelOrder} disabledReason={cancelReason.trim().length>=5?"":"Cancellation reason must be at least 5 characters."} title="Cancel this order and release dispatch resources when safe" className="shrink-0 bg-route px-4 py-3 text-sm font-semibold text-white"/></div></div>}{order.status==="cancelled"&&<div className="mt-4 border border-red-200 bg-red-50 p-4 text-sm text-red-900"><p className="font-semibold">Cancelled by {order.cancellation_source ?? "customer"}</p><p className="mt-2 whitespace-pre-wrap">{order.cancellation_reason ?? "No cancellation reason recorded."}</p>{order.cancelled_at&&<p className="mt-2 text-xs text-red-700">{new Date(order.cancelled_at).toLocaleString()}</p>}<p className="mt-3 text-xs text-steel">Payments are not refunded automatically. Review them in Finance.</p>{canDeleteOrder&&<div className="mt-4 border-t border-red-200 pt-4"><p className="text-xs leading-5 text-red-900">Permanent deletion is available only for cancelled, unassigned orders. The database will reject this action if any payment, receipt, delivery, commission, settlement, rating or audit history exists.</p>{!confirmDelete?<AdminManageOrderActionButton orderId={order.id} action="delete" activeAction={activeAction} idleLabel="Delete order" type="button" onClick={()=>setConfirmDelete(true)} title="Review permanent deletion for this cancelled order" className="mt-3 w-full border border-route bg-white px-4 py-3 text-sm font-semibold text-route sm:w-auto"/>:<div className="mt-3 border border-route bg-white p-3"><p className="font-semibold text-route">Permanently delete {order.tracking_id}?</p><p className="mt-1 text-xs text-red-900">This cannot be undone.</p><div className="mt-3 flex flex-col gap-2 sm:flex-row"><button type="button" disabled={saving} aria-describedby={saving?busyGuidanceId:undefined} title={saving?busyReason:"Keep this cancelled order"} onClick={()=>setConfirmDelete(false)} className="border border-asphalt/20 px-4 py-3 text-sm font-semibold text-asphalt disabled:cursor-not-allowed disabled:opacity-40">Keep order</button><AdminManageOrderActionButton orderId={order.id} action="delete" activeAction={activeAction} idleLabel="Permanently delete order" busyLabel="Deleting…" type="button" onClick={deleteOrder} title="Permanently delete this cancelled unassigned order" className="bg-route px-4 py-3 text-sm font-semibold text-white"/></div></div>}</div>}</div>}</div>
     {order.status==="in_transit"&&<ProofOfDeliveryForm orderId={order.id} activeAction={activeAction} onSubmit={(input)=>run("delivery",()=>submitDeliveryProof(input))}/>}
     {proof&&<div className="mt-5 border border-emerald-700/30 bg-emerald-50 p-4"><h3 className="font-semibold text-emerald-800">Proof of delivery recorded</h3><p className="text-sm mt-2">Received by {proof.recipient_name} · {new Date(proof.delivered_at).toLocaleString()}</p>{proof.delivery_note&&<p className="text-xs text-steel mt-2">{proof.delivery_note}</p>}<div className="flex gap-4 mt-3"><button onClick={()=>openDeliveryProof(proof.photo_path)} className="text-xs font-semibold text-amber-dim">View photo</button><button onClick={()=>openDeliveryProof(proof.signature_path)} className="text-xs font-semibold text-amber-dim">View signature</button></div></div>}

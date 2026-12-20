@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+const calls=[];let denied=null;
+// Two historical orders for the same driver retain different truck IDs.
+// Current ownership is deliberately reversed: it must never be consulted.
+const orders=[{id:'old-trip',truck_id:'old-truck',driver_id:'same-driver'},{id:'new-trip',truck_id:'new-truck',driver_id:'same-driver'},{id:'unassigned',truck_id:null},{id:'deleted',truck_id:'missing-truck'}];
+const trucks=[{id:'old-truck',plate_number:'00-OR 063439',driver_id:'other-driver'},{id:'new-truck',plate_number:'አአ-0007',driver_id:'same-driver'}];
+globalThis.financePlateDb={from(table){const call={table};calls.push(call);return {select(columns){call.columns=columns;return this},in(key,ids){call.key=key;call.ids=ids;return Promise.resolve({data:(table==='orders'?orders:trucks).filter(row=>ids.includes(row.id)),error:denied===table?{message:'denied'}:null})}}}};
+const bundle=await build({entryPoints:['src/services/admin-finance-v3-plates.service.ts'],bundle:true,write:false,format:'esm',plugins:[{name:'db',setup(b){b.onResolve({filter:/supabase\.client$/},()=>({path:'db',namespace:'db'}));b.onLoad({filter:/.*/,namespace:'db'},()=>({contents:'export const supabase=globalThis.financePlateDb'}));}}]});
+const {getFinanceV3OrderPlates}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+let result=await getFinanceV3OrderPlates(['old-trip','new-trip','unassigned','deleted','missing-order','old-trip']);
+assert.equal(result.get('old-trip'),'00-OR 063439');assert.equal(result.get('new-trip'),'አአ-0007');
+for(const id of ['unassigned','deleted','missing-order'])assert.equal(result.get(id),null);
+assert.deepEqual(calls.map(c=>[c.table,c.columns,c.key]),[['orders','id,truck_id','id'],['trucks','id,plate_number','id']]);
+assert.equal(calls[0].ids.length,5);
+trucks[1].driver_id='third-driver';trucks.push({id:'driver-current',plate_number:'WRONG-CURRENT',driver_id:'same-driver'});
+result=await getFinanceV3OrderPlates(['old-trip','new-trip']);assert.equal(result.get('old-trip'),'00-OR 063439');assert.equal(result.get('new-trip'),'አአ-0007');
+calls.length=0;assert.equal((await getFinanceV3OrderPlates([])).size,0);assert.equal(calls.length,0);
+await assert.rejects(getFinanceV3OrderPlates(Array.from({length:101},(_,i)=>String(i))),/exceeds/);assert.equal(calls.length,0);
+for(const table of ['orders','trucks']){denied=table;await assert.rejects(getFinanceV3OrderPlates(['old-trip']),/could not be loaded/);}denied=null;
+trucks[0].plate_number='   ';assert.equal((await getFinanceV3OrderPlates(['old-trip'])).get('old-trip'),null);
+trucks[0].plate_number='00-OR 063439';let rpcDenied=true;const rpcCalls=[];
+globalThis.financePlateDb.rpc=async(name,args)=>{rpcCalls.push({name,args});return name==='admin_finance_v3_report'?{error:rpcDenied?{message:'Finance denied'}:null,data:{drilldown:{page:2,pageSize:50,total:200,totalPages:4,rows:['old-trip','new-trip'].map((order_id,i)=>({id:'p'+i,order_id,tracking_id:'HT-'+order_id,driver_name:'Same historical driver',amount_etb:12.25,created_at:'2026-12-01T10:00:00Z'}))}}}:{data:{},error:null};};
+const service=await build({entryPoints:['src/services/admin-finance-v3.service.ts'],bundle:true,write:false,format:'esm',plugins:[{name:'db',setup(b){b.onResolve({filter:/supabase\.client$/},()=>({path:'db',namespace:'db'}));b.onLoad({filter:/.*/,namespace:'db'},()=>({contents:'export const supabase=globalThis.financePlateDb'}));}}]});
+const {getAdminFinanceV3Report}=await import('data:text/javascript;base64,'+Buffer.from(service.outputFiles[0].text).toString('base64'));
+calls.length=0;await assert.rejects(getAdminFinanceV3Report({range:'all'}),/Finance denied/);assert.equal(calls.length,0,'No plate reads before authorized Finance RPC');
+rpcDenied=false;const report=await getAdminFinanceV3Report({range:'all',page:2,provider:'telebirr'});
+assert.deepEqual(report.drilldown.rows.map(r=>r.plate_number),['00-OR 063439','አአ-0007']);assert.equal(report.drilldown.page,2);assert.equal(report.drilldown.total,200);assert.equal(report.drilldown.rows[0].amount_etb,12.25);
+assert.equal(rpcCalls.at(-2).args.p_provider,'telebirr');assert.equal(rpcCalls.at(-2).args.p_page,2);
+console.log('PASS Finance plates: persisted order truck, same-driver historical reassignment, text formatting/Unicode, missing records, bounded bulk reads, permission failures');
+delete globalThis.financePlateDb;

@@ -1,3 +1,5 @@
+import { AdminDriverPaymentConfirmation } from "./AdminDriverPaymentConfirmation";
+import { AdminCompleteDelivery } from "./AdminCompleteDelivery";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { CustomerLiveTripMap } from "../tracking/CustomerLiveTripMap";
 import {
@@ -20,6 +22,8 @@ interface Props {
   trucks: Truck[];
   drivers: Driver[];
   onClose: () => void;
+  onDelivered?: () => void | Promise<void>;
+  onDriverPaymentConfirmed?: () => void;
   view?: "all" | "operations" | "payments";
 }
 
@@ -37,7 +41,7 @@ function dateTime(value?: string | null) {
   return value ? new Date(value).toLocaleString() : "—";
 }
 
-export function AdminOperationsControl({ order, allOrders, trucks, drivers, onClose, view = "all" }: Props) {
+export function AdminOperationsControl({ order, allOrders, trucks, drivers, onClose, onDelivered, onDriverPaymentConfirmed, view = "all" }: Props) {
   const showOperations = view !== "payments";
   const showPayments = view !== "operations";
   const [payments, setPayments] = useState<PaymentWithReceipt[]>([]);
@@ -189,6 +193,7 @@ export function AdminOperationsControl({ order, allOrders, trucks, drivers, onCl
             <div className="py-16 text-center font-mono text-sm text-steel">Loading operation…</div>
           ) : (
             <div className="space-y-5">
+              {showPayments && <AdminCompleteDelivery orderId={order.id} status={order.status} disabled={saving} onBusyChange={setSaving} onCompleted={async () => { if (onDelivered) await onDelivered(); }} onCloseAfterCompletion={onClose} />}
               <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <Metric label="Trip status" value={label(order.status)} />
                 {showPayments && <Metric label="Payment" value={label(order.payment_status)} />}
@@ -204,8 +209,8 @@ export function AdminOperationsControl({ order, allOrders, trucks, drivers, onCl
                     <Info label="Cargo" value={order.cargo_description ?? "General cargo"} detail={order.vehicle_type} />
                     <Info label="Pickup" value={order.pickup_address} />
                     <Info label="Drop-off" value={order.dropoff_address} />
-                    <Info label="Driver" value={currentDriver?.full_name ?? currentDriver?.phone ?? "Unassigned"} />
-                    <Info label="Truck" value={currentTruck?.plate_number ?? "Unassigned"} detail={currentTruck ? `${currentTruck.vehicle_type} · ${currentTruck.capacity_tons ?? "—"} tons` : order.vehicle_type} />
+                    <Info label="Driver" value={currentDriver?.full_name ?? currentDriver?.phone ?? order.driver_name ?? (order.driver_id ? "Assigned driver · profile unavailable" : "Unassigned")} />
+                    <Info label="Truck" value={currentTruck?.plate_number ?? order.plate_number ?? (order.truck_id ? "Assigned truck · details unavailable" : "Unassigned")} detail={currentTruck ? `${currentTruck.vehicle_type} · ${currentTruck.capacity_tons ?? "—"} tons` : order.vehicle_type} />
                   </div>
                 </div>
                 {showPayments && <div className="border border-asphalt/10 bg-white p-5 sm:p-6">
@@ -303,6 +308,15 @@ export function AdminOperationsControl({ order, allOrders, trucks, drivers, onCl
                   </div>
                 </div>
               </section>}
+
+              {view === "payments" && order.status === "delivered" && order.driver_id &&
+                <AdminDriverPaymentConfirmation key={order.id}
+                  orderId={order.id} driverId={order.driver_id}
+                  driver={currentDriver?.full_name ?? order.driver_name ?? "—"}
+                  plate={currentTruck?.plate_number ?? order.plate_number ?? "—"}
+                  payments={payments}
+                  onConfirmed={() => { void loadDetails(); onDriverPaymentConfirmed?.(); }}
+                />}
 
               {showPayments && <section className="border border-asphalt/10 bg-white">
                 <div className="border-b border-asphalt/10 p-5 sm:px-6">

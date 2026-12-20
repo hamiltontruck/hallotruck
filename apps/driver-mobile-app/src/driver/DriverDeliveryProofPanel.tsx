@@ -12,6 +12,8 @@ import {
   MAX_DELIVERY_PHOTO_BYTES,
   allowedDriverPaymentResults,
   canSubmitDriverDeliveryProof,
+  isBankPaymentCompletionError,
+  isExactDriverCollection,
   type DriverDeliveryProofDraft,
   type DriverTripPaymentResult,
 } from "./driver-delivery-proof.model";
@@ -141,7 +143,8 @@ export function DriverDeliveryProofPanel({
   const receiverReady = recipientName.trim().length >= 2;
   const photoReady = Boolean(photo?.size);
   const signatureReady = signed;
-  const paymentReady = Boolean(paymentResult);
+  const paymentReady = paymentResult === "payment_not_received"
+    || (Boolean(paymentResult) && isExactDriverCollection(amountCollected, trip.priceEtb));
   const progress = [receiverReady, photoReady, signatureReady, paymentReady].filter(Boolean).length;
   const completionReady = canSubmitDriverDeliveryProof({
     receiverReady,
@@ -236,7 +239,9 @@ export function DriverDeliveryProofPanel({
       setOpen(false);
       onDelivered(trip.trackingId);
     } catch (caught) {
-      setError(t.deliveryProof.completeError);
+      setError(isBankPaymentCompletionError(caught)
+        ? t.deliveryProof.bankPaymentNeedsReview
+        : t.deliveryProof.completeError);
       setSaving(false);
       submittingRef.current = false;
     }
@@ -298,6 +303,22 @@ export function DriverDeliveryProofPanel({
             <div role="radiogroup" aria-label={t.deliveryProof.paymentStep} className="mt-3 grid gap-3">
               {allowedResults.includes("cash_received") && <div data-driver-payment-choice="cash"><PaymentChoice selected={paymentResult === "cash_received"} value="cash_received" title={t.deliveryProof.cashReceivedTitle} help={cashPaymentHelp} onSelect={(value) => { setPaymentResult(value); setAmountCollected(""); setError(""); }} disabled={saving} /></div>}
               {allowedResults.includes("bank_telebirr") && <div data-driver-payment-choice="bank-wallet"><PaymentChoice selected={paymentResult === "bank_telebirr"} value="bank_telebirr" title={t.deliveryProof.bankConfirmedTitle} help={bankPaymentHelp} onSelect={(value) => { setPaymentResult(value); setAmountCollected(""); setError(""); }} disabled={saving} /></div>}
+              {allowedResults.includes("payment_not_received") && (
+                <div data-driver-payment-choice="outstanding">
+                  <PaymentChoice
+                    selected={paymentResult === "payment_not_received"}
+                    value="payment_not_received"
+                    title={t.deliveryProof.paymentNotReceived}
+                    help={t.deliveryProof.paymentNotReceivedHelp}
+                    onSelect={(value) => {
+                      setPaymentResult(value);
+                      setAmountCollected("");
+                      setError("");
+                    }}
+                    disabled={saving}
+                  />
+                </div>
+              )}
             </div>
             {(paymentResult === "cash_received" || paymentResult === "bank_telebirr") && <label className="mt-3 block text-[11px] font-black uppercase tracking-[0.12em] text-halo-muted">{t.deliveryProof.exactCash}<input value={amountCollected} onChange={(event) => setAmountCollected(event.target.value)} inputMode="decimal" disabled={saving} className="mt-2 min-h-13 w-full rounded-2xl border border-halo-line bg-white px-4 text-sm font-black normal-case tracking-normal text-halo-navy outline-none focus:border-halo-blue disabled:opacity-60" placeholder={trip.priceEtb === null ? "ETB" : String(trip.priceEtb)} /></label>}
             <label className="mt-3 block text-[11px] font-black uppercase tracking-[0.12em] text-halo-muted">{t.deliveryProof.paymentNote}<textarea value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} maxLength={500} disabled={saving} rows={2} className="mt-2 w-full rounded-2xl border border-halo-line bg-white p-4 text-sm font-medium normal-case tracking-normal text-halo-navy outline-none focus:border-halo-blue disabled:opacity-60" placeholder={t.deliveryProof.paymentNotePlaceholder} /></label>

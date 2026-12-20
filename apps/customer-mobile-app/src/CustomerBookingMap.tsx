@@ -1,3 +1,4 @@
+import { customerCurrentPosition, isCustomerNative } from './native/customer-native';
 import { useEffect, useRef, useState } from "react";
 import maplibregl, { type GeoJSONSource, type Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -49,6 +50,7 @@ function markerElement(kind: ActiveField, pickupLabel: string, dropoffLabel: str
 }
 
 function readCurrentPosition(options: PositionOptions) {
+  if (isCustomerNative()) return customerCurrentPosition(options);
   return new Promise<GeolocationPosition>((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(resolve, reject, options);
   });
@@ -451,7 +453,7 @@ export function CustomerBookingMap({
   }, [dropoffPlace, mapReady, pickupPlace, routePreview]);
   async function useMyLocation() {
     if (locating) return;
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
+    if (!isCustomerNative() && (typeof navigator === "undefined" || !navigator.geolocation)) {
       setMapMessage(mapCopy.deviceLocationUnavailable);
       return;
     }

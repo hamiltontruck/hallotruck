@@ -34,12 +34,12 @@ function draft(overrides = {}) {
   };
 }
 
-test("delivery payment offers only the result authorized by the order", () => {
+test("delivery payment keeps collection methods scoped and allows Bank outstanding result", () => {
   assert.deepEqual(allowedDriverPaymentResults("cash"), ["cash_received"]);
-  assert.deepEqual(allowedDriverPaymentResults("bank_telebirr"), ["bank_telebirr"]);
+  assert.deepEqual(allowedDriverPaymentResults("bank_telebirr"), ["bank_telebirr", "payment_not_received"]);
   assert.match(panelSource, /data-driver-payment-choice="cash"/);
   assert.match(panelSource, /data-driver-payment-choice="bank-wallet"/);
-  assert.doesNotMatch(panelSource, /payment_not_received/);
+  assert.match(panelSource, /data-driver-payment-choice="outstanding"/);
 });
 
 test("Cash and Bank / Wallet both require the exact trip amount on matching orders", () => {

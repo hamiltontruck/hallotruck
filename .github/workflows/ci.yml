@@ -17,7 +17,8 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Allow the full browser suite and later mobile checks to finish on a shared runner.
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,7 +26,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -71,6 +72,9 @@ jobs:
         env:
           VITE_PARTNER_SMART_ORDER_V2: "false"
 
+      - name: Install Customer native-aware browser dependencies
+        working-directory: apps/customer-mobile-app
+        run: npm ci --no-audit --no-fund
       - name: Browser smoke tests
         run: npm run test:e2e-smoke
         env:
@@ -146,3 +150,6 @@ jobs:
 
       - name: Admin fleet ownership and vehicle registration history
         run: node scripts/admin-vehicle-history-service-test.mjs && node scripts/admin-fleet-ownership-browser-test.mjs
+
+      - name: Complete active-trip search and explicit selection
+        run: node scripts/admin-live-trip-search-db-test.mjs && node scripts/admin-live-trip-search-browser-test.mjs

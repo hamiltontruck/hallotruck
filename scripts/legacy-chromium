@@ -1,0 +1,7 @@
+#!/bin/sh
+for arg do
+  if [ "$arg" = "--dump-dom" ]; then
+    exec node "$(dirname "$0")/legacy-chromium-dom.mjs" "$@"
+  fi
+done
+exec "$HALLO_CHROME_BIN" "$@"
