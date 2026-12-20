@@ -207,7 +207,7 @@ def tests():
         'Admin already confirmed payment')
     sql(rpc('driver',f"driver_record_trip_payment_result({settled},'payment_not_received',null,null)"))
     assert sql(f'select payment_status from orders where id={settled}') == 'released'
-    assert sql(f'select commission_etb from driver_trip_payment_results where order_id={settled} and result_type='payment_not_received'') == '0.00'
+    assert sql(f"select commission_etb from driver_trip_payment_results where order_id={settled} and result_type='payment_not_received'") == '0.00'
     assert sql(f'select count(*) from payments where order_id={settled}') == '1'
     assert sql("""select has_function_privilege('authenticated',
       'public.driver_record_trip_payment_result_before_592(uuid,text,numeric,text)','execute')""") == 'f'
