@@ -3,7 +3,7 @@
 alter table public.profiles add column created_at timestamptz default now();
 alter table public.trucks add column plate_number text, add column created_at timestamptz;
 alter table public.orders add column cancelled_at timestamptz, add column accepted_at timestamptz;
-alter table public.driver_trip_payment_results add column collected_at timestamptz;
+alter table public.driver_trip_payment_results add column collected_at timestamptz, add column payment_id uuid;
 alter table public.driver_commission_charges add column commission_percent numeric default 2,
   add column created_at timestamptz default now(),add column updated_at timestamptz;
 alter table public.driver_commission_payments add column submitted_at timestamptz;
