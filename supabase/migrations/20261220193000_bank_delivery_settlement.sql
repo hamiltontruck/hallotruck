@@ -1,16 +1,43 @@
 begin;
 
+-- Fail closed if the protected Admin reconciliation baseline is absent.
+do $baseline$
+declare signature text;
+begin
+  foreach signature in array array[
+    'public.driver_record_trip_payment_result_before_592(uuid,text,numeric,text)',
+    'public.admin_review_customer_payment_before_592(uuid,boolean,text)',
+    'public.driver_confirm_verified_payment_before_592(uuid)',
+    'public.admin_release_confirmed_driver_payment_before_592(uuid)'
+  ] loop
+    if pg_catalog.to_regprocedure(signature) is null then
+      raise exception 'Required Admin reconciliation baseline is missing: %', signature;
+    end if;
+  end loop;
+end;
+$baseline$;
+
 -- Only cash receivables create a driver debt. Bank reports use the existing
 -- immutable outstanding -> positive history and never overwrite payment status.
-drop trigger prepare_unpaid_trip_commission on public.driver_trip_payment_results;
-create trigger prepare_unpaid_trip_commission before insert on public.driver_trip_payment_results
-for each row when (new.payment_method <> 'bank_telebirr')
-execute function private.prepare_unpaid_trip_commission();
-
-drop trigger audit_unpaid_trip_commission on public.driver_trip_payment_results;
-create trigger audit_unpaid_trip_commission after insert on public.driver_trip_payment_results
-for each row when (new.payment_method <> 'bank_telebirr')
-execute function private.audit_unpaid_trip_commission();
+-- Some deployed installations no longer have the legacy unpaid-debt triggers.
+-- Narrow triggers only where they already exist; never resurrect removed debt logic.
+do $triggers$
+declare trigger_name text;
+begin
+  foreach trigger_name in array array['prepare_unpaid_trip_commission','audit_unpaid_trip_commission'] loop
+    if exists (select 1 from pg_catalog.pg_trigger
+      where tgrelid = 'public.driver_trip_payment_results'::regclass
+        and tgname = trigger_name and not tgisinternal) then
+      execute format('drop trigger %I on public.driver_trip_payment_results', trigger_name);
+      execute format('create trigger %I %s insert on public.driver_trip_payment_results '
+        'for each row when (new.payment_method <> ''bank_telebirr'') '
+        'execute function private.%I()', trigger_name,
+        case when trigger_name = 'prepare_unpaid_trip_commission' then 'before' else 'after' end,
+        trigger_name);
+    end if;
+  end loop;
+end;
+$triggers$;
 
 -- A report can attest only to the specific payment the driver saw. A new
 -- payment created after delivery needs its own driver confirmation.
@@ -131,7 +158,8 @@ create trigger match_verified_bank_payment after update of event on public.payme
 for each row when (new.event <> 'initiated' and old.event = 'initiated')
 execute function private.match_verified_bank_payment();
 
-create or replace function public.driver_record_trip_payment_result(
+-- Preserve the public #592/#593 authorization and Admin-settlement wrapper.
+create or replace function public.driver_record_trip_payment_result_before_592(
   p_order_id uuid,
   p_result_type text,
   p_amount_collected numeric default null,
@@ -514,7 +542,8 @@ begin
 end;
 $function$;
 
-create or replace function public.admin_review_customer_payment(
+-- Preserve the public #592/#593 authorization and Admin-settlement wrapper.
+create or replace function public.admin_review_customer_payment_before_592(
   p_payment_id uuid,
   p_approve boolean,
   p_rejection_reason text default null
@@ -623,7 +652,8 @@ begin
 end;
 $function$;
 
-create or replace function public.driver_confirm_verified_payment(p_payment_id uuid)
+-- Preserve the public #592/#593 authorization and Admin-settlement wrapper.
+create or replace function public.driver_confirm_verified_payment_before_592(p_payment_id uuid)
 returns text
 language plpgsql
 security definer
@@ -738,7 +768,8 @@ begin
 end;
 $function$;
 
-create or replace function public.admin_release_confirmed_driver_payment(p_payment_id uuid)
+-- Preserve the public #592/#593 authorization and Admin-settlement wrapper.
+create or replace function public.admin_release_confirmed_driver_payment_before_592(p_payment_id uuid)
 returns text
 language plpgsql
 security definer

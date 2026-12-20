@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from subprocess import run
 from tempfile import TemporaryDirectory
+import sys
 import os
 import json
 import secrets
@@ -47,6 +48,7 @@ def fixture():
     create table payments(id uuid primary key default gen_random_uuid(), order_id uuid, provider text,
       provider_ref text, amount_etb numeric, event payment_event, raw_payload jsonb, receipt_path text,
       reviewed_by uuid, reviewed_at timestamptz, rejection_reason text, created_at timestamptz default now());
+    create table admin_driver_payment_confirmation_events(order_id uuid);
     create table driver_commission_deposits(driver_id uuid, amount_etb numeric, status text);
     create table driver_commission_payments(like driver_commission_deposits);
     create table driver_commission_charges(driver_id uuid, order_id uuid, payment_id uuid unique,
@@ -91,7 +93,13 @@ def fixture():
       for each row execute function sync_cash_driver_commission_charge();
     create trigger accrue before insert or update of payment_id on driver_payment_confirmations
       for each row execute function populate_driver_payment_confirmation_financials();
-    """)
+    """ + load('202612151901',276,288)
+        + load('202612151901',317,407) + load('202612151901',410,438))
+    if '--without-legacy-debt' in sys.argv:
+        sql('''drop trigger prepare_unpaid_trip_commission on driver_trip_payment_results;
+          drop trigger audit_unpaid_trip_commission on driver_trip_payment_results;
+          drop function private.prepare_unpaid_trip_commission();
+          drop function private.audit_unpaid_trip_commission();''')
 
 
 def rpc(actor, call):
@@ -190,6 +198,20 @@ def tests():
     assert sql('select count(*) from delivery_proofs') == '6'
     sql("insert into payments(id,order_id,event) values(md5('bad')::uuid,md5('7')::uuid,'released')")
     sql(rpc('admin',"admin_release_confirmed_driver_payment(md5('bad')::uuid)"),'Missing driver settlement evidence')
+    # The actual #592 wrapper must survive: no second payment or status downgrade
+    # when a driver disputes an already Admin-settled order.
+    sql("""insert into orders(id,driver_id,status,selected_payment_method,delivered_at,price_etb,payment_status)
+      values(md5('settled')::uuid,md5('driver')::uuid,'delivered','cash',now(),93450,'released');
+      insert into admin_driver_payment_confirmation_events values(md5('settled')::uuid);""")
+    settled = "md5('settled')::uuid"
+    sql(rpc('driver',f"driver_record_trip_payment_result({settled},'cash_received',93450,null)"),
+        'Admin already confirmed payment')
+    sql(rpc('driver',f"driver_record_trip_payment_result({settled},'payment_not_received',null,null)"))
+    assert sql(f'select payment_status from orders where id={settled}') == 'released'
+    assert sql(f'select commission_etb from driver_trip_payment_results where order_id={settled}') == '0.00'
+    assert sql(f'select count(*) from payments where order_id={settled}') == '0'
+    assert sql("""select has_function_privilege('authenticated',
+      'public.driver_record_trip_payment_result_before_592(uuid,text,numeric,text)','execute')""") == 'f'
     sql(finish(8))
     record = rpc('admin', "admin_record_payment(md5('8')::uuid,'cbe','late-8',93450,'held_escrow')")
     race(record,record)
