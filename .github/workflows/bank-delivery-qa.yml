@@ -4,6 +4,7 @@ on:
     paths:
       - .github/workflows/bank-delivery-qa.yml
       - scripts/bank-delivery-db-test.py
+      - scripts/admin-driver-payment-*
       - supabase/migrations/**
 permissions:
   contents: read
