@@ -48,6 +48,8 @@ jobs:
                   document.querySelector('[aria-current="page"]').removeAttribute('aria-current');
                   el.setAttribute('aria-current', 'page');
                 });
+                await page.waitForFunction(() => document.querySelector('[aria-current="page"]').getAnimations().length === 0);
+                await page.waitForFunction(() => document.getAnimations().length === 0);
                 const style = await tab.evaluate(el => ({
                   background: getComputedStyle(el).backgroundColor,
                   text: getComputedStyle(el).color,
