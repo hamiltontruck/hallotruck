@@ -1,5 +1,18 @@
 \set ON_ERROR_STOP on
 -- Only used after the existing isolated Admin fixtures have passed.
+alter table public.profiles add column created_at timestamptz default now();
+alter table public.trucks add column plate_number text, add column created_at timestamptz;
+alter table public.orders add column cancelled_at timestamptz, add column accepted_at timestamptz;
+alter table public.driver_trip_payment_results add column collected_at timestamptz;
+alter table public.driver_commission_charges add column commission_percent numeric default 2,
+  add column created_at timestamptz default now(),add column updated_at timestamptz;
+alter table public.driver_commission_payments add column submitted_at timestamptz;
+alter table public.financial_corrections add column created_at timestamptz default now();
+create table public.order_assignment_history(order_id uuid,action text,old_driver_id uuid,new_driver_id uuid,old_truck_id uuid,new_truck_id uuid);
+create table public.partner_driver_ownership(driver_id uuid,partner_id uuid,registration_id uuid);
+create table public.partner_organizations(id uuid,name text);
+create table public.partner_driver_registrations(id uuid,status text,reviewed_at timestamptz);
+
 do $qa$
 declare
   actor uuid := '00000000-0000-0000-0000-000000000001';
@@ -12,10 +25,11 @@ declare
   result uuid;
   before_balance numeric;
   after_balance numeric;
+  report jsonb;
   old_withholdings bigint := (select count(*) from public.driver_commission_payments where withholding_payment_id is not null);
 begin
   perform set_config('fixture.actor',actor::text,true);
-  insert into public.profiles values(driver,'driver','Full payout QA','approved');
+  insert into public.profiles(id,role,full_name,driver_status) values(driver,'driver','Full payout QA','approved');
   insert into public.orders(id,driver_id,status,price_etb,delivered_at,selected_payment_method)
     values(prior_trip,driver,'delivered',1366600,now(),'cash'),(trip,driver,'delivered',93450,now(),'bank_telebirr');
   insert into public.driver_commission_deposits values(driver,75000,'active');
@@ -28,6 +42,9 @@ begin
   -- The #596 entitlement may already exist before an Admin confirms payout.
   insert into public.driver_payment_confirmations(payment_id,order_id,driver_id,confirmed_at)
     values(payment,trip,driver,now());
+  insert into public.driver_trip_payment_results(order_id,assigned_driver_id,result_type,amount_collected,
+    payment_method,completed_at,actor_id,commission_etb,driver_gross_etb,driver_net_etb,deposit_consumed_etb,collected_at)
+  values(trip,driver,'bank_telebirr',93450,'bank_telebirr',now(),driver,1869,93450,91581,0,now());
   path := actor::text||'/admin-driver-payment/'||trip::text||'/'||gen_random_uuid()::text||'.pdf';
   insert into storage.objects(bucket_id,name,metadata)
     values('driver-commission-receipts',path,'{"mimetype":"application/pdf","size":1024}');
@@ -62,6 +79,10 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'Full payout settlement history is immutable' then raise; end if;
   end;
+  report := public.admin_subject_trip_finance(driver,null,null,null);
+  assert (report->'driver'->>'recorded_deposit_applied_etb')::numeric=1869;
+  assert (report->'driver'->>'recorded_driver_net_etb')::numeric=91581;
+  assert (report->'commission'->>'effective_commission_etb')::numeric=29201;
   perform public.admin_reverse_payment(payment,1000,'QA partial refund','partial_refund',gen_random_uuid());
   assert (select available_deposit_etb=45819 from private.driver_cash_wallet_state(driver));
   assert not exists(select 1 from public.driver_commission_withholding_credits where source_payment_id=payment);
@@ -76,7 +97,7 @@ declare
   path text;
 begin
   perform set_config('fixture.actor',actor::text,true);
-  insert into public.profiles values(driver,'driver','Low deposit QA','approved');
+  insert into public.profiles(id,role,full_name,driver_status) values(driver,'driver','Low deposit QA','approved');
   insert into public.orders(id,driver_id,status,price_etb,delivered_at,selected_payment_method)
     values(trip,driver,'delivered',93450,now(),'bank_telebirr');
   insert into public.driver_commission_deposits values(driver,500,'active');

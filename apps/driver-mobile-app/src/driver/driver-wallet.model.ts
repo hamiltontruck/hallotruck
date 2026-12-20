@@ -197,7 +197,7 @@ export function mergeDriverWalletSettlements(trips: unknown, settlements: unknow
     const result = normalizeDriverWalletTrip({ ...row, id: row?.payment_id,
       result_type: "bank_telebirr", payment_method: "bank_telebirr", amount_collected: 0,
       driver_gross_etb: row?.gross_etb,
-      completed_at: order?.delivered_at ?? row?.settled_at });
+      completed_at: row?.completed_at ?? order?.delivered_at ?? row?.settled_at });
     if (!result || result.payoutEtb !== result.grossEtb
       || Math.abs(result.commissionEtb - Math.round(result.grossEtb * 2) / 100) > 0.005
       || Math.abs(result.netEtb + result.commissionEtb - result.grossEtb) > 0.005) {

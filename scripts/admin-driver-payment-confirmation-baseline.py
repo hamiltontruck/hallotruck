@@ -4,6 +4,7 @@ import sys
 
 root, output = map(Path, sys.argv[1:])
 sources = (
+    ("supabase/migrations/20260827101439_immutable_financial_corrections.sql", "admin_platform_commission_accruals"),
     ("supabase/migrations/20260829013000_lock_customer_cancel_and_charge_unpaid_commission.sql", "audit_unpaid_trip_commission"),
     ("supabase/migrations/20260828120000_assigned_driver_payment_confirmation_gate.sql", "admin_review_customer_payment"),
     ("supabase/migrations/20260828120000_assigned_driver_payment_confirmation_gate.sql", "driver_report_payment_not_received"),
