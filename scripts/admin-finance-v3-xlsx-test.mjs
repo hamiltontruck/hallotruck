@@ -33,7 +33,7 @@ function unzip(buffer) {
 
 const fixture = {
   tracking_id: "HT-FIN-TEST-001", provider: "cbe", provider_ref: "00001234",
-  event: "released", amount_etb: 30350.75, driver_name: "=1+1",
+  event: "released", amount_etb: 30350.75, driver_name: "=1+1", plate_number: "00-OR 063439",
   pickup_address: "Adaamaa, Itoophiyaa & <depot>",
   dropoff_address: "ሂርና, ኢትዮጵያ\nGate 2\t_x0041_",
   created_at: "2026-12-12T23:59:59.123456+00:00",
@@ -48,22 +48,23 @@ test("real ZIP/OOXML workbook and safe typed payment cells", () => {
   assert.match(parts.get("xl/workbook.xml"), /name="Payment ledger"/);
   assert.match(parts.get("xl/styles.xml"), /numFmtId="164" formatCode="yyyy-mm-dd hh:mm:ss"/);
   const sheet = parts.get("xl/worksheets/sheet1.xml");
-  assert.match(sheet, /<autoFilter ref="A1:I2"\/>/);
+  assert.match(sheet, /<autoFilter ref="A1:J2"\/>/);
   assert.match(sheet, /state="frozen"/);
+  assert.match(sheet, /<c r="G2" s="0" t="inlineStr"><is><t xml:space="preserve">00-OR 063439<\/t>/);
   assert.match(sheet, /<c r="C2" s="0" t="inlineStr"><is><t xml:space="preserve">00001234<\/t>/);
   assert.match(sheet, /<c r="E2" s="2" t="n"><v>30350\.75<\/v>/);
   assert.match(sheet, /<c r="F2" s="0" t="inlineStr"><is><t xml:space="preserve">=1\+1<\/t>/);
   assert.ok(sheet.includes("Adaamaa, Itoophiyaa &amp; &lt;depot&gt; → ሂርና, ኢትዮጵያ\nGate 2\t_x005F_x0041_"));
   assert.ok(sheet.includes(fixture.created_at));
   assert.doesNotMatch(sheet, /<f(?:\s|>)/);
-  const serial = Number(sheet.match(/<c r="I2" s="3" t="n"><v>([^<]+)<\/v>/)[1]);
+  const serial = Number(sheet.match(/<c r="J2" s="3" t="n"><v>([^<]+)<\/v>/)[1]);
   const local = new Date((serial - 25569) * 86400000).toISOString();
   assert.ok(local.startsWith("2026-12-13T02:59:59.12"), local);
 });
 
 test("empty report remains a valid header-only export", () => {
   const sheet = unzip(buildFinanceV3Xlsx([])).get("xl/worksheets/sheet1.xml");
-  assert.match(sheet, /<dimension ref="A1:I1"\/>/);
+  assert.match(sheet, /<dimension ref="A1:J1"\/>/);
   assert.equal((sheet.match(/<row r=/g) || []).length, 1);
 });
 
@@ -73,10 +74,19 @@ test("100 loaded rows retained, null fields blank, signed and zero amounts numer
     provider_ref: null, driver_name: null, amount_etb: i === 0 ? 0 : -i,
   }));
   const sheet = unzip(buildFinanceV3Xlsx(rows)).get("xl/worksheets/sheet1.xml");
-  assert.match(sheet, /<dimension ref="A1:I101"\/>/);
+  assert.match(sheet, /<dimension ref="A1:J101"\/>/);
   assert.equal((sheet.match(/<row r=/g) || []).length, 101);
   assert.match(sheet, /<c r="E2" s="2" t="n"><v>0<\/v>/);
   assert.match(sheet, /<c r="E101" s="2" t="n"><v>-99<\/v>/);
   assert.match(sheet, /<c r="C2" s="0" t="inlineStr"><is><t xml:space="preserve"><\/t>/);
   assert.ok(sheet.includes("HT-SYNTHETIC-99"));
+});
+
+
+test("plates remain inline text including numeric-only, Unicode, formula-like and missing values", () => {
+  for (const plate of ["0000123", "00-OR 063439", "አአ-00123", "=1+1", null]) {
+    const sheet = unzip(buildFinanceV3Xlsx([{...fixture, plate_number: plate}])).get("xl/worksheets/sheet1.xml");
+    assert.ok(sheet.includes(`<c r="G2" s="0" t="inlineStr"><is><t xml:space="preserve">${plate ?? ""}</t>`));
+    assert.doesNotMatch(sheet, /<f(?:\s|>)/);
+  }
 });

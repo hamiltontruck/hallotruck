@@ -10,6 +10,7 @@ type ExportRow = {
   event: string;
   amount_etb: number;
   driver_name: string | null;
+  plate_number?: string | null;
   pickup_address: string;
   dropoff_address: string;
   created_at: string;
@@ -105,7 +106,7 @@ const styles = `<styleSheet xmlns="${NS}">
 </styleSheet>`;
 
 export function buildFinanceV3Xlsx(rows: readonly ExportRow[]): ArrayBuffer {
-  const headers = ["Tracking", "Provider", "Reference", "Event", "Amount ETB", "Driver", "Route", "Created (original)", "Created (EAT)"];
+  const headers = ["Tracking", "Provider", "Reference", "Event", "Amount ETB", "Driver", "Plate Number", "Route", "Created (original)", "Created (EAT)"];
   const header = `<row r="1">${headers.map((label, i) => textCell(String.fromCharCode(65 + i) + "1", label, 1)).join("")}</row>`;
   const data = rows.map((row, index) => {
     const n = index + 2;
@@ -115,12 +116,13 @@ export function buildFinanceV3Xlsx(rows: readonly ExportRow[]): ArrayBuffer {
       textCell("A" + n, row.tracking_id), textCell("B" + n, row.provider),
       textCell("C" + n, row.provider_ref ?? ""), textCell("D" + n, row.event),
       numberCell("E" + n, row.amount_etb, 2), textCell("F" + n, row.driver_name ?? ""),
-      textCell("G" + n, `${row.pickup_address} → ${row.dropoff_address}`),
-      textCell("H" + n, row.created_at), numberCell("I" + n, eat, 3),
+      textCell("G" + n, row.plate_number ?? ""),
+      textCell("H" + n, `${row.pickup_address} → ${row.dropoff_address}`),
+      textCell("I" + n, row.created_at), numberCell("J" + n, eat, 3),
     ].join("")}</row>`;
   }).join("");
-  const range = `A1:I${rows.length + 1}`;
-  const columns = [21, 23, 30, 19, 17, 25, 75, 37, 24].map((width, i) =>
+  const range = `A1:J${rows.length + 1}`;
+  const columns = [21, 23, 30, 19, 17, 25, 24, 75, 37, 24].map((width, i) =>
     `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join("");
   return zipParts({
     "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',

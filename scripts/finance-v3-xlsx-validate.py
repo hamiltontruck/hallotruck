@@ -14,7 +14,7 @@ import openpyxl
 root = Path(sys.argv[1] if len(sys.argv) > 1 else 'verification/finance-v3-xlsx')
 manifest = json.loads((root / 'browser-results.json').read_text())
 results = []
-headers = ['Tracking', 'Provider', 'Reference', 'Event', 'Amount ETB', 'Driver', 'Route', 'Created (original)', 'Created (EAT)']
+headers = ['Tracking', 'Provider', 'Reference', 'Event', 'Amount ETB', 'Driver', 'Plate Number', 'Route', 'Created (original)', 'Created (EAT)']
 for sample in manifest['samples']:
     filename = sample['file']
     expected = sample['expected']
@@ -22,7 +22,7 @@ for sample in manifest['samples']:
         with (root / filename).open(encoding='utf-8', newline='') as stream:
             records = list(csv.reader(stream))
         assert len(records) == len(expected) + 1
-        assert records[0] == headers[:7] + ['Created']
+        assert records[0] == ['Tracking', 'Provider', 'Reference', 'Event', 'Amount ETB', 'Driver', 'Route', 'Created']
         for row, source in zip(records[1:], expected):
             assert row[0] == source['tracking_id']
             assert Decimal(row[4]) == Decimal(str(source['amount_etb']))
@@ -39,9 +39,9 @@ for sample in manifest['samples']:
     workbook = openpyxl.load_workbook(root / filename, data_only=False)
     assert workbook.sheetnames == ['Payment ledger']
     sheet = workbook.active
-    assert sheet.max_row == len(expected) + 1 and sheet.max_column == 9
+    assert sheet.max_row == len(expected) + 1 and sheet.max_column == 10
     assert [c.value for c in sheet[1]] == headers
-    assert sheet.auto_filter.ref == f'A1:I{len(expected)+1}' and sheet.freeze_panes == 'A2'
+    assert sheet.auto_filter.ref == f'A1:J{len(expected)+1}' and sheet.freeze_panes == 'A2'
     total = Decimal(0)
     for index, source in enumerate(expected, 2):
         row = list(sheet[index])
@@ -54,12 +54,14 @@ for sample in manifest['samples']:
             displayed = Decimal(re.sub(r'[^0-9.-]', '', sample['domAmounts'][index-2]))
             assert displayed == Decimal(str(source['amount_etb'])).quantize(Decimal(1), rounding=ROUND_HALF_UP)
         assert (row[5].value or '') == (source['driver_name'] or '')
-        assert row[6].value == source['pickup_address'] + ' → ' + source['dropoff_address']
-        assert row[7].value == source['created_at']
+        assert (row[6].value or '') == (source.get('plate_number') or '')
+        assert row[6].data_type != 'n', 'Plate must remain text'
+        assert row[7].value == source['pickup_address'] + ' → ' + source['dropoff_address']
+        assert row[8].value == source['created_at']
         stamp = datetime.fromisoformat(source['created_at'].replace('Z', '+00:00'))
         eat = (stamp.astimezone(timezone.utc) + timedelta(hours=3)).replace(tzinfo=None)
-        assert abs((row[8].value - eat).total_seconds()) < .002
-        assert row[8].number_format == 'yyyy-mm-dd hh:mm:ss'
+        assert abs((row[9].value - eat).total_seconds()) < .002
+        assert row[9].number_format == 'yyyy-mm-dd hh:mm:ss'
         assert all(c.data_type != 'f' for c in row)
     results.append({'file': filename, 'status': 'PASS', 'rows': len(expected), 'total_etb': str(total), 'reader': 'openpyxl', 'zip_crc': 'PASS'})
 report = {'reader_version': openpyxl.__version__, 'classification': manifest['classification'], 'results': results}

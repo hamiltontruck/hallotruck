@@ -20,10 +20,12 @@ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/us
 try{
  const context=await browser.newContext({acceptDownloads:true,timezoneId:'Africa/Addis_Ababa',locale:'en-US',...(state?{storageState:state}:{})});
  await context.route('**/*',r=>[origin,qaOrigin].includes(new URL(r.request().url()).origin)?r.continue():r.abort());
- const page=await context.newPage();let source;let authorizedProfile=false;
+ const page=await context.newPage();let source;let authorizedProfile=false;let assignmentsRead=false;const assignments=new Map(),plates=new Map();
  page.on('response',async response=>{
   if(!response.url().startsWith(qaOrigin))return;
   if(response.url().includes('/rest/v1/rpc/admin_finance_v3_report')&&response.ok())source=await response.json();
+  if(new URL(response.url()).pathname==='/rest/v1/orders'&&response.ok()){const rows=await response.json();for(const row of rows)assignments.set(row.id,row.truck_id);assignmentsRead=true;}
+  if(new URL(response.url()).pathname==='/rest/v1/trucks'&&response.ok()){for(const row of await response.json())plates.set(row.id,typeof row.plate_number==='string'&&row.plate_number.trim()?row.plate_number:null);}
   if(response.url().includes('/rest/v1/profiles')&&response.ok()){
    const data=await response.json();const rows=Array.isArray(data)?data:[data];authorizedProfile=authorizedProfile||rows.some(p=>p?.role==='admin'&&p?.driver_status!=='suspended');
   }
@@ -36,8 +38,11 @@ try{
  await page.getByRole('button',{name:'Excel page',exact:true}).waitFor();
  for(let i=0;i<100&&(!source||!await page.getByRole('button',{name:'Excel page',exact:true}).isEnabled());i++)await page.waitForTimeout(200);
  assert.ok(authorizedProfile,'Genuine QA Admin profile response required');assert.ok(source?.drilldown?.rows,'Genuine QA Finance RPC response required');
- const expected=source.drilldown.rows;const articles=await page.locator('article').allTextContents();
+ const syntheticSession=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('sb-')&&k.endsWith('-auth-token')).some(k=>{try{return /^hallo-admin-qa-admin-.*@example\.test$/.test(JSON.parse(localStorage.getItem(k))?.user?.email||'');}catch{return false;}}));assert.ok(syntheticSession,'Only the existing synthetic QA Admin session is permitted');
+ assert.ok(!source.drilldown.rows.length||assignmentsRead,'Authorized QA order assignments response required');
+ const expected=source.drilldown.rows.map(row=>({...row,plate_number:plates.get(assignments.get(row.order_id))??null}));const articles=await page.locator('article').allTextContents();
  for(const row of expected)assert.ok(articles.some(t=>t.includes(row.tracking_id)&&t.includes(row.driver_name||'Unassigned driver')),'Source row not displayed');
+ assert.deepEqual(await page.locator('[data-finance-plate]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-finance-plate'))),expected.map(row=>row.plate_number||''));
  const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Excel page',exact:true}).click();const file=await pending;assert.equal(file.suggestedFilename(),'hallo-finance-v3-page.xlsx');assert.equal(await file.failure(),null);await file.saveAs(path.join(out,'authenticated-page.xlsx'));
  const mime=await page.evaluate(()=>window.__xlsxType);assert.equal(mime,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
  await page.screenshot({path:path.join(out,'authenticated-finance.png'),fullPage:true});

@@ -18,6 +18,7 @@ import {
   type FinanceV3KpiKey,
   type FinanceV3Report,
 } from "../services/admin-finance-v3.service";
+import { useLanguage } from "../i18n/LanguageProvider";
 import { supabase } from "../services/supabase.client";
 
 type Props = { fixture?: FinanceDashboardData };
@@ -122,6 +123,7 @@ function fixtureReport(
           amount_etb: numberOf(payment.amount_etb), event: payment.event, created_at: payment.created_at, reviewed_at: payment.reviewed_at ?? null,
           tracking_id: order?.tracking_id ?? payment.order_id, customer_name: order?.customer_name ?? null,
           driver_name: profileById.get(order?.driver_id ?? "")?.full_name ?? null,
+          plate_number: order?.plate_number ?? null,
           pickup_address: order?.pickup_address ?? "", dropoff_address: order?.dropoff_address ?? "", vehicle_type: order?.vehicle_type ?? "",
         };
       }),
@@ -316,5 +318,8 @@ function Breakdown({ title, rows }: { title: string; rows: FinanceV3BreakdownRow
 }
 
 function PaymentRow({ row }: { row: FinanceV3Report["drilldown"]["rows"][number] }) {
-  return <article className="min-w-0 p-4 sm:p-5"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="font-display text-lg">{formatEtb(row.amount_etb)}</strong><span className="bg-amber/15 px-2.5 py-1 text-[10px] font-semibold capitalize text-amber-dim">{row.event.replace(/_/g, " ")}</span></div><p className="mt-2 break-words font-mono text-xs">{row.tracking_id}</p><p className="mt-1 break-words text-xs text-steel">{row.pickup_address} → {row.dropoff_address}</p><p className="mt-1 break-words text-xs text-steel">{row.customer_name ?? "Customer"} · {row.driver_name ?? "Unassigned driver"}</p><p className="mt-1 break-words text-xs text-steel">{row.provider}{row.provider_ref ? ` · ${row.provider_ref}` : ""}</p></div><time className="shrink-0 text-[10px] text-steel">{new Date(row.created_at).toLocaleString()}</time></div></article>;
+  const { language } = useLanguage();
+  const plateLabel = language === "om" ? "Lakkoofsa gabatee" : language === "am" ? "የሰሌዳ ቁጥር" : "Plate Number";
+  const missingPlate = language === "om" ? "Hin argamne" : language === "am" ? "አልተገኘም" : "Unavailable";
+  return <article className="min-w-0 p-4 sm:p-5"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="font-display text-lg">{formatEtb(row.amount_etb)}</strong><span className="bg-amber/15 px-2.5 py-1 text-[10px] font-semibold capitalize text-amber-dim">{row.event.replace(/_/g, " ")}</span></div><p className="mt-2 break-words font-mono text-xs">{row.tracking_id}</p><p className="mt-1 break-words text-xs text-steel">{row.pickup_address} → {row.dropoff_address}</p><p className="mt-1 break-words text-xs text-steel">{row.customer_name ?? "Customer"} · {row.driver_name ?? "Unassigned driver"} · <span data-finance-plate={row.plate_number ?? ""}>{plateLabel}: {row.plate_number ?? missingPlate}</span></p><p className="mt-1 break-words text-xs text-steel">{row.provider}{row.provider_ref ? ` · ${row.provider_ref}` : ""}</p></div><time className="shrink-0 text-[10px] text-steel">{new Date(row.created_at).toLocaleString()}</time></div></article>;
 }

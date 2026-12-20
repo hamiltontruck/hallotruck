@@ -49,6 +49,7 @@ with tempfile.TemporaryDirectory(prefix='finance-xlsx-lo-') as profile:
                     assert sheet.getCellByPosition(0,index).String == row['tracking_id']
                     assert sheet.getCellByPosition(2,index).String == (row['provider_ref'] or '')
                     assert sheet.getCellByPosition(5,index).String == (row['driver_name'] or '')
+                    assert sheet.getCellByPosition(6,index).String == (row.get('plate_number') or '')
                     assert abs(sheet.getCellByPosition(4,index).Value-row['amount_etb']) < .000001
                 count = len(expected)
                 sheet.getCellByPosition(10,0).String = 'QA calculated page total'
@@ -59,7 +60,7 @@ with tempfile.TemporaryDirectory(prefix='finance-xlsx-lo-') as profile:
                 if count:
                     sort_field = SortField()
                     sort_field.Field, sort_field.SortAscending = 4, False
-                    data_range = sheet.getCellRangeByPosition(0,1,8,count)
+                    data_range = sheet.getCellRangeByPosition(0,1,9,count)
                     sort_descriptor = data_range.createSortDescriptor()
                     assert any(item.Name == 'SortFields' for item in sort_descriptor)
                     for item in sort_descriptor:
@@ -76,7 +77,7 @@ with tempfile.TemporaryDirectory(prefix='finance-xlsx-lo-') as profile:
                     filter_field = TableFilterField()
                     filter_field.Field, filter_field.IsNumeric = 1, False
                     filter_field.StringValue, filter_field.Operator = provider, uno.Enum('com.sun.star.sheet.FilterOperator','EQUAL')
-                    area = sheet.getCellRangeByPosition(0,0,8,count)
+                    area = sheet.getCellRangeByPosition(0,0,9,count)
                     descriptor = area.createFilterDescriptor(True)
                     descriptor.ContainsHeader = True
                     descriptor.setFilterFields((filter_field,))
@@ -97,6 +98,7 @@ with tempfile.TemporaryDirectory(prefix='finance-xlsx-lo-') as profile:
                         source = by_tracking[read_sheet.getCellByPosition(0,index).String]
                         assert read_sheet.getCellByPosition(2,index).String == (source['provider_ref'] or '')
                         assert read_sheet.getCellByPosition(5,index).String == (source['driver_name'] or '')
+                        assert read_sheet.getCellByPosition(6,index).String == (source.get('plate_number') or '')
                         assert abs(read_sheet.getCellByPosition(4,index).Value-source['amount_etb']) < .000001
                 finally:
                     reopened.close(True)

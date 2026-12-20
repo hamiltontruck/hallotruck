@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/utils/finance-v3-xlsx.ts'
       - 'src/pages/AdminFinanceDashboardV3.tsx'
+      - 'src/services/admin-finance-v3*.ts'
       - 'scripts/*finance*v3*xlsx*'
       - '.github/workflows/finance-v3-xlsx-qa.yml'
   workflow_dispatch:
@@ -31,6 +32,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends libreoffice-calc python3-uno python3-openpyxl fonts-noto-core
       - name: Build unpublished fixture app
         run: npm run build
+      - name: Historical order plate lookup regressions
+        run: node scripts/admin-finance-v3-plates-test.mjs
       - name: Actual browser downloads and responsive fixture QA
         run: node scripts/finance-v3-xlsx-browser-qa.mjs
       - name: Finance route authorization with synthetic Auth transport
