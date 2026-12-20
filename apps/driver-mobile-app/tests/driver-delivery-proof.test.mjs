@@ -36,7 +36,7 @@ function draft(overrides = {}) {
 
 test("payment options follow the customer-selected method", () => {
   assert.deepEqual(allowedDriverPaymentResults("cash"), ["cash_received"]);
-  assert.deepEqual(allowedDriverPaymentResults("bank_telebirr"), ["bank_telebirr"]);
+  assert.deepEqual(allowedDriverPaymentResults("bank_telebirr"), ["bank_telebirr", "payment_not_received"]);
 });
 
 test("cash completion requires the exact trip amount", () => {
@@ -56,7 +56,7 @@ test("cash completion requires the exact trip amount", () => {
   assert.equal(mismatch.ok, false);
 });
 
-test("bank wallet requires the exact trip amount and not-received stays unavailable", () => {
+test("bank wallet requires exact collection and cash keeps its collection requirement", () => {
   const bank = validateDriverDeliveryProofDraft(draft({
     paymentResult: "bank_telebirr",
     amountCollected: "12000",
@@ -157,7 +157,7 @@ test("panel supports camera, gallery, signature and locked submission", () => {
   assert.match(panelSource, /aria-label=\{t\.deliveryProof\.signatureStep\}/);
   assert.match(panelSource, /submittingRef\.current/);
   assert.match(panelSource, /submitDriverDeliveryProof/);
-  assert.doesNotMatch(panelSource, /payment_not_received/);
+  assert.match(panelSource, /paymentNotReceivedHelp/);
   assert.match(panelSource, /canSubmitDriverDeliveryProof/);
   assert.match(panelSource, /disabled=\{saving \|\| !completionReady\}/);
 });
@@ -181,4 +181,16 @@ test("delivery proof renders above the workspace bottom navigation through a doc
   assert.match(panelSource, /createPortal/);
   assert.match(panelSource, /document\.body/);
   assert.match(panelSource, /fixed inset-0 z-\[100\]/);
+});
+
+
+test("Bank/Telebirr delivery accepts outstanding payment without confirming receipt", () => {
+  const result = validateDriverDeliveryProofDraft(draft({paymentResult: "payment_not_received", amountCollected: ""}), {
+    orderStatus: "in_transit", selectedPaymentMethod: "bank_telebirr", tripAmountEtb: 12000,
+  });
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.paymentResult, "payment_not_received");
+    assert.equal(result.amountCollected, null);
+  }
 });
