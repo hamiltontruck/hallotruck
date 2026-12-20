@@ -55,7 +55,16 @@ function normalizedNote(value: string, maxLength: number): string {
 export function allowedDriverPaymentResults(
   method: DriverSelectedPaymentMethod,
 ): DriverTripPaymentResult[] {
-  return method === "cash" ? ["cash_received"] : ["bank_telebirr"];
+  return method === "cash" ? ["cash_received"] : ["bank_telebirr", "payment_not_received"];
+}
+
+export function isExactDriverCollection(amount: string, tripAmountEtb: number | null): boolean {
+  const collected = Number(amount);
+  return tripAmountEtb !== null
+    && Number.isFinite(tripAmountEtb)
+    && tripAmountEtb > 0
+    && Number.isFinite(collected)
+    && Math.abs(collected - tripAmountEtb) <= 0.005;
 }
 
 export function validateDriverDeliveryProofDraft(
@@ -97,7 +106,7 @@ export function validateDriverDeliveryProofDraft(
       return { ok: false, error: "The required trip amount is unavailable. Refresh the trip before finishing." };
     }
     const amount = Number(draft.amountCollected);
-    if (!Number.isFinite(amount) || Math.abs(amount - context.tripAmountEtb) > 0.005) {
+    if (!isExactDriverCollection(draft.amountCollected, context.tripAmountEtb)) {
       return {
         ok: false,
         error: `Enter the exact collected amount: ETB ${context.tripAmountEtb.toLocaleString()}.`,
@@ -123,4 +132,11 @@ export function deliveryPhotoExtension(file: File): string {
   if (mime === "image/heic") return "heic";
   if (mime === "image/heif") return "heif";
   return "jpg";
+}
+
+
+export function isBankPaymentCompletionError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return error.message.includes("No HALLO Bank / Telebirr platform payment exists for this order")
+    || error.message.includes("Bank / Telebirr payment must equal the trip amount");
 }
