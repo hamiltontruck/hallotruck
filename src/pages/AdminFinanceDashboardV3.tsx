@@ -225,7 +225,15 @@ export function AdminFinanceDashboardV3({ fixture }: Props) {
     download(FINANCE_XLSX_FILENAME, buildFinanceV3Xlsx(report.drilldown.rows), FINANCE_XLSX_MIME);
   }
 
-  return <main className="min-h-screen overflow-x-hidden bg-[#f5f3ed] p-4 text-asphalt sm:p-7 lg:p-10">
+  return <main className="finance-v3-report min-h-screen overflow-x-hidden bg-[#f5f3ed] p-4 text-asphalt sm:p-7 lg:p-10">
+    <style>{`@media print {
+      .finance-v3-report, .finance-v3-report * { visibility: visible !important; }
+      .finance-v3-report { position: absolute; inset: 0; width: 100%; min-height: 0; overflow: visible !important; padding: 0 !important; background: white !important; }
+      .finance-v3-report * { color: #111827 !important; }
+      .finance-v3-report section { background: white !important; }
+      .finance-v3-report button { display: none !important; }
+      .finance-v3-report article { break-inside: avoid; }
+    }`}</style>
     <div className="mx-auto max-w-[1500px]">
       <section className="bg-asphalt p-5 text-white sm:p-8">
         <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-end">

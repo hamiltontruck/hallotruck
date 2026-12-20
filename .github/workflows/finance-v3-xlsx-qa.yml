@@ -29,7 +29,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libreoffice-calc python3-uno python3-openpyxl fonts-noto-core
+          sudo apt-get install -y --no-install-recommends libreoffice-calc python3-uno python3-openpyxl fonts-noto-core poppler-utils
       - name: Build unpublished fixture app
         run: npm run build
       - name: Historical order plate lookup regressions

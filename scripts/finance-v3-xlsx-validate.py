@@ -2,6 +2,7 @@
 import csv
 import json
 import sys
+import subprocess
 import zipfile
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
@@ -64,6 +65,16 @@ for sample in manifest['samples']:
         assert row[9].number_format == 'yyyy-mm-dd hh:mm:ss'
         assert all(c.data_type != 'f' for c in row)
     results.append({'file': filename, 'status': 'PASS', 'rows': len(expected), 'total_etb': str(total), 'reader': 'openpyxl', 'zip_crc': 'PASS'})
+pdf = root / 'finance-print.pdf'
+if pdf.exists():
+    text = subprocess.check_output(['pdftotext', '-layout', str(pdf), '-'], text=True)
+    text = re.sub(r'\s+', ' ', text)
+    source = next(sample['expected'] for sample in manifest['samples'] if sample['file'] == 'unicode.xlsx')
+    for row in source:
+        assert row['tracking_id'] in text, 'Finance print output must contain ledger rows'
+        if row.get('plate_number'):
+            assert row['plate_number'] in text, 'Finance print must retain plate text'
+    results.append({'file': 'finance-print.pdf', 'status': 'PASS', 'rows': len(source), 'reader': 'pdftotext', 'tracking_and_plate_content': 'PASS'})
 report = {'reader_version': openpyxl.__version__, 'classification': manifest['classification'], 'results': results}
 (root / 'openpyxl-results.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
 print(json.dumps(report, ensure_ascii=False, indent=2))
