@@ -285,6 +285,7 @@ export function DriverWalletView({
           <div><dt className="font-black text-halo-navy">{t.wallet.customerCollections}</dt><dd className="mt-1">{formatWalletEtb(trip.amountCollectedEtb)}</dd></div>
           <div><dt className="font-black text-halo-navy">{t.wallet.accepted}</dt><dd className="mt-1">{trip.acceptedAt ? dateLabel(trip.acceptedAt, language) : "—"}</dd></div>
           <div><dt className="font-black text-halo-navy">{t.wallet.delivered}</dt><dd className="mt-1">{dateLabel(trip.deliveredAt || trip.completedAt, language)}</dd></div>
+          {trip.payoutEtb !== null && <div><dt className="font-black text-halo-navy">{t.wallet.fullPayout}</dt><dd className="mt-1">{formatWalletEtb(trip.payoutEtb)}</dd></div>}
           <div><dt className="font-black text-halo-navy">{t.wallet.depositUsed}</dt><dd className="mt-1">{formatWalletEtb(trip.depositConsumedEtb)}</dd></div>
         </dl>
       </article>)}

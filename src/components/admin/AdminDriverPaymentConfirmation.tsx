@@ -3,9 +3,9 @@ import { useLanguage } from "../../i18n/LanguageProvider";
 import { supabase } from "../../services/supabase.client";
 
 const copy = {
-  en: ["Confirm Driver Payment", "Driver", "Plate number", "Order ID", "Payment held by", "HALLO", "Driver received full payment", "Existing payment", "New direct payment", "Gross payment", "Method", "Cash", "Bank", "Telebirr", "Transaction ID", "Receipt", "Admin confirmation reason", "Net payment to driver", "Commission due", "Confirmation recorded.", "Could not confirm payment. Check the payment details and receipt.", "Use a JPG, PNG, WebP or PDF receipt up to 5 MB.", "Saving…", "HALLO commission (2%)", "Upload payment receipt", "Cancel", "Loading order assignment…", "Could not load the current order assignment.", "Bank provider", "Previously uploaded receipt", "Choose a receipt to continue.", "This request was already recorded. Review the saved receipt in the Payment Ledger."],
-  om: ["Kaffaltii konkolaachisaa mirkaneessi", "Konkolaachisaa", "Lakkoofsa gabatee", "ID ajajaa", "Kaffaltii kan qabate", "HALLO", "Konkolaachisaan kaffaltii guutuu fudhate", "Kaffaltii jiru", "Kaffaltii kallattii haaraa", "Maallaqa waliigalaa (ETB)", "Mala kaffaltii", "Maallaqa callaa", "Baankii", "Telebirr", "ID daldalaa", "Nagahee", "Sababa mirkaneessa bulchaa", "Maallaqa qulqulluu konkolaachisaa", "Komishinii kaffalamuu qabu", "Mirkaneessi galmaa’eera.", "Kaffaltiin hin mirkanoofne. Odeeffannoo fi nagahee ilaali.", "Nagahee JPG, PNG, WebP ykn PDF hanga 5 MB fayyadami.", "Galmeessaa jira…", "Komishinii HALLO (2%)", "Nagahee kaffaltii olkaa’i", "Haqi", "Ramaddii ajajaa fe’aa jira…", "Ramaddii ajajaa ammaa fe’uun hin danda’amne.", "Baankii", "Nagahee duraan olkaa’ame", "Itti fufuuf nagahee filadhu.", "Gaaffiin kun duraan galmaa’eera. Nagahee galmee kaffaltii keessatti ilaali."],
-  am: ["የአሽከርካሪ ክፍያ አረጋግጥ", "አሽከርካሪ", "የሰሌዳ ቁጥር", "የትዕዛዝ መለያ", "ክፍያውን የያዘው", "HALLO", "አሽከርካሪው ሙሉ ክፍያ ተቀብሏል", "ነባር ክፍያ", "አዲስ ቀጥታ ክፍያ", "ጠቅላላ መጠን (ብር)", "የክፍያ ዘዴ", "ጥሬ ገንዘብ", "ባንክ", "ቴሌብር", "የግብይት መለያ", "ደረሰኝ", "የአስተዳዳሪ ማረጋገጫ ምክንያት", "የአሽከርካሪው የተጣራ ክፍያ", "የሚከፈል ኮሚሽን", "ማረጋገጫው ተመዝግቧል።", "ክፍያውን ማረጋገጥ አልተቻለም። ዝርዝሩንና ደረሰኙን ያረጋግጡ።", "እስከ 5 MB የሆነ JPG፣ PNG፣ WebP ወይም PDF ደረሰኝ ይጠቀሙ።", "በመመዝገብ ላይ…", "የHALLO ኮሚሽን (2%)", "የክፍያ ደረሰኝ ያስገቡ", "ሰርዝ", "የትዕዛዙ ምደባ በመጫን ላይ…", "የአሁኑን የትዕዛዝ ምደባ መጫን አልተቻለም።", "የባንክ አቅራቢ", "ቀድሞ የተጫነ ደረሰኝ", "ለመቀጠል ደረሰኝ ይምረጡ።", "ይህ ጥያቄ ቀድሞ ተመዝግቧል። የተቀመጠውን ደረሰኝ በክፍያ መዝገቡ ይመልከቱ።"],
+  en: ["Confirm Driver Payment", "Driver", "Plate number", "Order ID", "Payment held by", "HALLO", "Driver received full payment", "Existing payment", "New direct payment", "Gross payment", "Method", "Cash", "Bank", "Telebirr", "Transaction ID", "Receipt", "Admin confirmation reason", "Full payout to driver", "Commission due", "Confirmation recorded.", "Could not confirm payment. Check the payment details and receipt.", "Use a JPG, PNG, WebP or PDF receipt up to 5 MB.", "Saving…", "Driver deposit commission (2%)", "Upload payment receipt", "Cancel", "Loading order assignment…", "Could not load the current order assignment.", "Bank provider", "Previously uploaded receipt", "Choose a receipt to continue.", "This request was already recorded. Review the saved receipt in the Payment Ledger.", "Confirm the full gross payout to the driver. The 2% commission is charged once to the driver deposit; do not deduct it from this payout."],
+  om: ["Kaffaltii konkolaachisaa mirkaneessi", "Konkolaachisaa", "Lakkoofsa gabatee", "ID ajajaa", "Kaffaltii kan qabate", "HALLO", "Konkolaachisaan kaffaltii guutuu fudhate", "Kaffaltii jiru", "Kaffaltii kallattii haaraa", "Maallaqa waliigalaa (ETB)", "Mala kaffaltii", "Maallaqa callaa", "Baankii", "Telebirr", "ID daldalaa", "Nagahee", "Sababa mirkaneessa bulchaa", "Kaffaltii guutuu konkolaachisaaf", "Komishinii kaffalamuu qabu", "Mirkaneessi galmaa’eera.", "Kaffaltiin hin mirkanoofne. Odeeffannoo fi nagahee ilaali.", "Nagahee JPG, PNG, WebP ykn PDF hanga 5 MB fayyadami.", "Galmeessaa jira…", "Komishinii deposit konkolaachisaa (2%)", "Nagahee kaffaltii olkaa’i", "Haqi", "Ramaddii ajajaa fe’aa jira…", "Ramaddii ajajaa ammaa fe’uun hin danda’amne.", "Baankii", "Nagahee duraan olkaa’ame", "Itti fufuuf nagahee filadhu.", "Gaaffiin kun duraan galmaa’eera. Nagahee galmee kaffaltii keessatti ilaali.", "Kaffaltii guutuu konkolaachisaaf raawwatame mirkaneessi. Komishiniin 2% deposit irraa yeroo tokko murama; kaffaltii kana keessaa hin hir’isin."],
+  am: ["የአሽከርካሪ ክፍያ አረጋግጥ", "አሽከርካሪ", "የሰሌዳ ቁጥር", "የትዕዛዝ መለያ", "ክፍያውን የያዘው", "HALLO", "አሽከርካሪው ሙሉ ክፍያ ተቀብሏል", "ነባር ክፍያ", "አዲስ ቀጥታ ክፍያ", "ጠቅላላ መጠን (ብር)", "የክፍያ ዘዴ", "ጥሬ ገንዘብ", "ባንክ", "ቴሌብር", "የግብይት መለያ", "ደረሰኝ", "የአስተዳዳሪ ማረጋገጫ ምክንያት", "ለአሽከርካሪው ሙሉ ክፍያ", "የሚከፈል ኮሚሽን", "ማረጋገጫው ተመዝግቧል።", "ክፍያውን ማረጋገጥ አልተቻለም። ዝርዝሩንና ደረሰኙን ያረጋግጡ።", "እስከ 5 MB የሆነ JPG፣ PNG፣ WebP ወይም PDF ደረሰኝ ይጠቀሙ።", "በመመዝገብ ላይ…", "ከአሽከርካሪ ተቀማጭ ኮሚሽን (2%)", "የክፍያ ደረሰኝ ያስገቡ", "ሰርዝ", "የትዕዛዙ ምደባ በመጫን ላይ…", "የአሁኑን የትዕዛዝ ምደባ መጫን አልተቻለም።", "የባንክ አቅራቢ", "ቀድሞ የተጫነ ደረሰኝ", "ለመቀጠል ደረሰኝ ይምረጡ።", "ይህ ጥያቄ ቀድሞ ተመዝግቧል። የተቀመጠውን ደረሰኝ በክፍያ መዝገቡ ይመልከቱ።", "ለአሽከርካሪው ሙሉ ክፍያ ያረጋግጡ። 2% ኮሚሽን ከተቀማጩ አንድ ጊዜ ይቀነሳል፤ ከዚህ ክፍያ አይቀንሱ።"],
 } as const;
 
 const extensions: Record<string, string> = {
@@ -44,7 +44,7 @@ function useDriverPaymentConfirmationCopy() {
 
 export function useDriverPaymentConfirmationLabels() {
   const copy = useDriverPaymentConfirmationCopy();
-  return { title: copy[0], loadingAssignment: copy[25], assignmentError: copy[26] };
+  return { title: copy[0], loadingAssignment: copy[26], assignmentError: copy[27], cancel: copy[25] };
 }
 
 interface Props {
@@ -62,7 +62,7 @@ interface Props {
 export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plate, payments = [], ledgerPayment, trackingId, onCancel, onConfirmed }: Props) {
   const [title, driverLabel, plateLabel, orderLabel, custodyLabel, hallo, direct, existing,
     newPayment, gross, method, cash, bank, telebirr, transaction, receipt, reason, net,
-    due, success, failure, fileError, savingLabel, commissionLabel, uploadLabel, cancel, , , bankProvider, previousReceipt, missingReceipt, existingConfirmation] = useDriverPaymentConfirmationCopy();
+    due, success, failure, fileError, savingLabel, commissionLabel, uploadLabel, cancel, , , bankProvider, previousReceipt, missingReceipt, existingConfirmation, payoutHelp] = useDriverPaymentConfirmationCopy();
   const [open, setOpen] = useState(false);
   const [custody, setCustody] = useState(ledgerPayment?.event === "released" ? "driver" : "hallo");
   const [paymentId, setPaymentId] = useState(ledgerPayment?.id ?? "");
@@ -213,9 +213,9 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
 
   const breakdown = cents > 0 && <dl className="grid gap-2 rounded bg-[#f5f3ed] p-3 text-sm">
     <div className="flex flex-wrap justify-between gap-x-3"><dt>{gross}</dt><dd>{formatMoney(cents)}</dd></div>
-    <div className="flex flex-wrap justify-between gap-x-3"><dt>{commissionLabel}</dt><dd>{custody === "hallo" ? "− " : ""}{formatMoney(commission)}</dd></div>
+    <div className="flex flex-wrap justify-between gap-x-3"><dt>{commissionLabel}</dt><dd>{formatMoney(commission)}</dd></div>
     <div className="flex flex-wrap justify-between gap-x-3 border-t border-asphalt/15 pt-2 font-semibold">
-      <dt>{custody === "hallo" ? net : due}</dt><dd>{formatMoney(custody === "hallo" ? cents - commission : commission)}</dd>
+      <dt>{custody === "hallo" ? net : due}</dt><dd>{formatMoney(custody === "hallo" ? cents : commission)}</dd>
     </div>
   </dl>;
 
@@ -228,6 +228,7 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
         <div><dt>{driverLabel}</dt><dd className="break-words font-semibold">{driver}</dd></div>
         <div><dt>{plateLabel}</dt><dd className="break-words font-semibold">{plate}</dd></div>
       </dl>
+      {custody === "hallo" && <p className="rounded border border-amber/30 bg-amber/10 p-3 text-sm">{payoutHelp}</p>}
       {ledgerPayment && breakdown}
       <fieldset disabled={saving} className="grid min-w-0 gap-3">
         {ledgerPayment ? <p className="text-sm">{custodyLabel} · {custody === "hallo" ? hallo : direct}</p> : <>
@@ -239,7 +240,7 @@ export function AdminDriverPaymentConfirmation({ orderId, driverId, driver, plat
             const payment = candidates.find(item => item.id === event.target.value);
             setPaymentId(event.target.value);
             setAmount(payment ? String(payment.amount_etb) : "");
-            setReference(payment?.provider_ref ?? "");
+            setReference(custody === "driver" ? payment?.provider_ref ?? "" : "");
           }}>
           <option value="">{custody === "driver" ? newPayment : "—"}</option>
           {candidates.map(payment => <option key={payment.id} value={payment.id}>{payment.provider} · {payment.amount_etb} · {payment.provider_ref ?? "—"}</option>)}

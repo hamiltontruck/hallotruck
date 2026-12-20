@@ -26,4 +26,7 @@ SQLPY
 
 psql -X -q -v ON_ERROR_STOP=1 -v qa593_payment_sql="$fixture_dir/qa593-payment.sql" -v transition_sql="$fixture_dir/transition.sql" \
   -f "$repo_root/scripts/admin-driver-payment-confirmation-fixture.sql"
+psql -X -q -v ON_ERROR_STOP=1 \
+  -f "$repo_root/supabase/migrations/20261220224503_admin_full_payout_deposit_commission.sql" \
+  -f "$repo_root/scripts/admin-driver-payment-full-payout-fixture.sql"
 printf '%s\n' 'Admin Driver Payment Confirmation database fixture passed'

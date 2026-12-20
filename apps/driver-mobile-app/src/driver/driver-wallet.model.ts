@@ -33,6 +33,7 @@ export type DriverWalletTrip = {
   resultType: "cash_received" | "bank_telebirr" | "payment_not_received";
   paymentMethod: "cash" | "bank_telebirr" | "none";
   amountCollectedEtb: number;
+  payoutEtb: number | null;
   grossEtb: number;
   commissionEtb: number;
   netEtb: number;
@@ -154,6 +155,7 @@ export function normalizeDriverWalletTrip(value: unknown): DriverWalletTrip | nu
       resultType,
       paymentMethod,
       amountCollectedEtb: requiredMoney(row.amount_collected, "amount_collected"),
+      payoutEtb: optionalMoney(row.payout_etb),
       grossEtb: requiredMoney(row.driver_gross_etb, "driver_gross_etb"),
       commissionEtb: requiredMoney(row.commission_etb, "commission_etb"),
       netEtb: requiredMoney(row.driver_net_etb, "driver_net_etb"),
@@ -183,4 +185,27 @@ export function walletResultLabel(result: DriverWalletTrip["resultType"]): strin
   if (result === "cash_received") return "Cash received";
   if (result === "bank_telebirr") return "Bank / Telebirr";
   return "Payment outstanding";
+}
+
+// An Admin settlement projects a new financial event without rewriting the
+// immutable delivery/outstanding result. Display one card for that order.
+export function mergeDriverWalletSettlements(trips: unknown, settlements: unknown): DriverWalletTrip[] {
+  if (!Array.isArray(settlements)) throw new Error("Driver payout history returned an invalid response.");
+  const settled = settlements.map(value => {
+    const row = recordOf(value);
+    const order = recordOf(Array.isArray(row?.orders) ? row.orders[0] : row?.orders);
+    const result = normalizeDriverWalletTrip({ ...row, id: row?.payment_id,
+      result_type: "bank_telebirr", payment_method: "bank_telebirr", amount_collected: 0,
+      driver_gross_etb: row?.gross_etb,
+      completed_at: order?.delivered_at ?? row?.settled_at });
+    if (!result || result.payoutEtb !== result.grossEtb
+      || Math.abs(result.commissionEtb - Math.round(result.grossEtb * 2) / 100) > 0.005
+      || Math.abs(result.netEtb + result.commissionEtb - result.grossEtb) > 0.005) {
+      throw new Error("Driver full payout returned inconsistent amounts.");
+    }
+    return result;
+  });
+  const settledOrders = new Set(settled.map(row => row.orderId));
+  return [...settled, ...normalizeDriverWalletTrips(trips).filter(row => !settledOrders.has(row.orderId))]
+    .sort((a,b) => Date.parse(b.completedAt) - Date.parse(a.completedAt)).slice(0,20);
 }
