@@ -1,0 +1,26 @@
+name: Bank delivery QA
+on:
+  pull_request:
+    paths:
+      - .github/workflows/bank-delivery-qa.yml
+      - scripts/bank-delivery-db-test.py
+      - supabase/migrations/**
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run the settlement suite in disposable PostgreSQL 17
+        run: |
+          docker run --rm --entrypoint bash \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/repo,readonly" \
+            postgres:17-bookworm -euc '
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends python3
+              gosu postgres python3 /repo/scripts/bank-delivery-db-test.py
+            '
