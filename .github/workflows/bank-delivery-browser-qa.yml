@@ -1,0 +1,28 @@
+name: Bank delivery browser fixtures
+on:
+  pull_request:
+    paths:
+      - .github/workflows/bank-delivery-browser-qa.yml
+      - supabase/migrations/**
+      - scripts/driver-delivery-proof-action-e2e-smoke.mjs
+      - scripts/admin-finance-separation-browser-test.mjs
+permissions:
+  contents: read
+jobs:
+  browser-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - name: Driver delivery proof
+        run: node scripts/driver-delivery-proof-action-e2e-smoke.mjs
+      - name: Admin Finance
+        if: success() || failure()
+        run: node scripts/admin-finance-separation-browser-test.mjs
