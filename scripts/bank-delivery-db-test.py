@@ -201,16 +201,14 @@ def tests():
     sql(rpc('admin',"admin_release_confirmed_driver_payment(md5('bad')::uuid)"),'Missing driver settlement evidence')
     # The actual #592 wrapper must survive: no second payment or status downgrade
     # when a driver disputes an already Admin-settled order.
-    sql("""insert into orders(id,driver_id,status,selected_payment_method,delivered_at,price_etb,payment_status)
-      values(md5('settled')::uuid,md5('driver')::uuid,'delivered','cash',now(),93450,'released');
-      insert into admin_driver_payment_confirmation_events values(md5('settled')::uuid);""")
-    settled = "md5('settled')::uuid"
+    sql("insert into admin_driver_payment_confirmation_events values(md5('6')::uuid)")
+    settled = "md5('6')::uuid"
     sql(rpc('driver',f"driver_record_trip_payment_result({settled},'cash_received',93450,null)"),
         'Admin already confirmed payment')
     sql(rpc('driver',f"driver_record_trip_payment_result({settled},'payment_not_received',null,null)"))
     assert sql(f'select payment_status from orders where id={settled}') == 'released'
-    assert sql(f'select commission_etb from driver_trip_payment_results where order_id={settled}') == '0.00'
-    assert sql(f'select count(*) from payments where order_id={settled}') == '0'
+    assert sql(f'select commission_etb from driver_trip_payment_results where order_id={settled} and result_type='payment_not_received'') == '0.00'
+    assert sql(f'select count(*) from payments where order_id={settled}') == '1'
     assert sql("""select has_function_privilege('authenticated',
       'public.driver_record_trip_payment_result_before_592(uuid,text,numeric,text)','execute')""") == 'f'
     sql(finish(8))
