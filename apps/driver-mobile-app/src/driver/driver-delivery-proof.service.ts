@@ -204,13 +204,15 @@ export async function submitDriverDeliveryProof(
     if (signatureUpload.error) throw new Error(signatureUpload.error.message);
     uploaded.push(signaturePath);
 
-    const { data, error } = await client.rpc("driver_finish_trip", {
+    const directBank = validated.paymentResult === "bank_received_by_driver";
+    const { data, error } = await client.rpc(directBank ? "driver_finish_trip_direct_bank" : "driver_finish_trip", {
       p_order_id: input.orderId,
       p_recipient_name: validated.recipientName,
       p_delivery_note: validated.deliveryNote || null,
       p_photo_path: photoPath,
       p_signature_path: signaturePath,
-      p_result_type: validated.paymentResult,
+      ...(directBank ? { p_provider: validated.bankProvider, p_reference: validated.bankReference }
+        : { p_result_type: validated.paymentResult }),
       p_amount_collected: validated.amountCollected,
       p_payment_note: validated.paymentNote || null,
     });

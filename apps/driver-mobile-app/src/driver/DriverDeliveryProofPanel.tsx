@@ -1,3 +1,4 @@
+import { DIRECT_BANK_PROVIDERS, directBankCopy, validDirectBankDetails } from "./driver-direct-bank.model";
 import {
   useEffect,
   useRef,
@@ -99,6 +100,9 @@ export function DriverDeliveryProofPanel({
   const [signed, setSigned] = useState(false);
   const [paymentResult, setPaymentResult] = useState<DriverTripPaymentResult | "">("");
   const [amountCollected, setAmountCollected] = useState("");
+  const [bankProvider, setBankProvider] = useState("");
+  const [bankReference, setBankReference] = useState("");
+  const bankCopy = directBankCopy(language);
   const [paymentNote, setPaymentNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -144,7 +148,8 @@ export function DriverDeliveryProofPanel({
   const photoReady = Boolean(photo?.size);
   const signatureReady = signed;
   const paymentReady = paymentResult === "payment_not_received"
-    || (Boolean(paymentResult) && isExactDriverCollection(amountCollected, trip.priceEtb));
+    || (Boolean(paymentResult) && isExactDriverCollection(amountCollected, trip.priceEtb)
+      && (paymentResult !== "bank_received_by_driver" || validDirectBankDetails(bankProvider, bankReference)));
   const progress = [receiverReady, photoReady, signatureReady, paymentReady].filter(Boolean).length;
   const completionReady = canSubmitDriverDeliveryProof({
     receiverReady,
@@ -230,6 +235,8 @@ export function DriverDeliveryProofPanel({
         paymentResult,
         amountCollected,
         paymentNote,
+        bankProvider,
+        bankReference,
       };
       await submitDriverDeliveryProof({
         expectedUserId: userId,
@@ -302,6 +309,7 @@ export function DriverDeliveryProofPanel({
             <div className="mt-3 rounded-2xl bg-halo-soft p-3"><p className="text-[10px] font-black uppercase tracking-[0.12em] text-halo-muted">{t.deliveryProof.customerChoice}</p><div className="mt-1 flex items-center justify-between gap-3"><strong className="text-sm text-halo-navy">{trip.selectedPaymentMethod === "cash" ? "Cash" : "Bank / Telebirr"}</strong><strong className="text-sm text-halo-blue">{formatEtb(trip.priceEtb)}</strong></div></div>
             <div role="radiogroup" aria-label={t.deliveryProof.paymentStep} className="mt-3 grid gap-3">
               {allowedResults.includes("cash_received") && <div data-driver-payment-choice="cash"><PaymentChoice selected={paymentResult === "cash_received"} value="cash_received" title={t.deliveryProof.cashReceivedTitle} help={cashPaymentHelp} onSelect={(value) => { setPaymentResult(value); setAmountCollected(""); setError(""); }} disabled={saving} /></div>}
+              {allowedResults.includes("bank_received_by_driver") && <div data-driver-payment-choice="direct-bank"><PaymentChoice selected={paymentResult === "bank_received_by_driver"} value="bank_received_by_driver" title={bankCopy.title} help={bankCopy.help} onSelect={(value) => { setPaymentResult(value); setAmountCollected(""); setError(""); }} disabled={saving} /></div>}
               {allowedResults.includes("bank_telebirr") && <div data-driver-payment-choice="bank-wallet"><PaymentChoice selected={paymentResult === "bank_telebirr"} value="bank_telebirr" title={t.deliveryProof.bankConfirmedTitle} help={bankPaymentHelp} onSelect={(value) => { setPaymentResult(value); setAmountCollected(""); setError(""); }} disabled={saving} /></div>}
               {allowedResults.includes("payment_not_received") && (
                 <div data-driver-payment-choice="outstanding">
@@ -320,7 +328,11 @@ export function DriverDeliveryProofPanel({
                 </div>
               )}
             </div>
-            {(paymentResult === "cash_received" || paymentResult === "bank_telebirr") && <label className="mt-3 block text-[11px] font-black uppercase tracking-[0.12em] text-halo-muted">{t.deliveryProof.exactCash}<input value={amountCollected} onChange={(event) => setAmountCollected(event.target.value)} inputMode="decimal" disabled={saving} className="mt-2 min-h-13 w-full rounded-2xl border border-halo-line bg-white px-4 text-sm font-black normal-case tracking-normal text-halo-navy outline-none focus:border-halo-blue disabled:opacity-60" placeholder={trip.priceEtb === null ? "ETB" : String(trip.priceEtb)} /></label>}
+            {paymentResult === "bank_received_by_driver" && <div className="mt-3 grid min-w-0 gap-3">
+              <label className="text-xs font-bold">{bankCopy.provider}<select aria-label={bankCopy.provider} value={bankProvider} onChange={e => setBankProvider(e.target.value)} disabled={saving} className="mt-2 min-h-13 w-full min-w-0 rounded-2xl border border-halo-line bg-white px-3"><option value="">—</option>{DIRECT_BANK_PROVIDERS.map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+              <label className="text-xs font-bold">{bankCopy.reference}<input aria-label={bankCopy.reference} value={bankReference} onChange={e => setBankReference(e.target.value)} maxLength={120} disabled={saving} className="mt-2 min-h-13 w-full min-w-0 rounded-2xl border border-halo-line bg-white px-3" /></label>
+            </div>}
+            {(paymentResult === "cash_received" || paymentResult === "bank_telebirr" || paymentResult === "bank_received_by_driver") && <label className="mt-3 block text-[11px] font-black uppercase tracking-[0.12em] text-halo-muted">{t.deliveryProof.exactCash}<input value={amountCollected} onChange={(event) => setAmountCollected(event.target.value)} inputMode="decimal" disabled={saving} className="mt-2 min-h-13 w-full rounded-2xl border border-halo-line bg-white px-4 text-sm font-black normal-case tracking-normal text-halo-navy outline-none focus:border-halo-blue disabled:opacity-60" placeholder={trip.priceEtb === null ? "ETB" : String(trip.priceEtb)} /></label>}
             <label className="mt-3 block text-[11px] font-black uppercase tracking-[0.12em] text-halo-muted">{t.deliveryProof.paymentNote}<textarea value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} maxLength={500} disabled={saving} rows={2} className="mt-2 w-full rounded-2xl border border-halo-line bg-white p-4 text-sm font-medium normal-case tracking-normal text-halo-navy outline-none focus:border-halo-blue disabled:opacity-60" placeholder={t.deliveryProof.paymentNotePlaceholder} /></label>
           </section>
 

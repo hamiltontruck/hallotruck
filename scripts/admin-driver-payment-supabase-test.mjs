@@ -428,3 +428,49 @@ assert.equal(Number(fullSummary.available_deposit_etb),45799);
 assert.equal(Number(fullSummary.commission_charged_etb),1869);
 assert.equal(Number(fullSummary.gross_released_etb),93450);
 console.log("PASS authenticated local Supabase full gross payout, concurrent exact-once deposit charge, real receipt upload and Driver/Admin access control");
+
+// Driver-owned bank collection is separate from the unchanged HALLO/Admin workflow.
+const adminBeforeDirect = sql(`select string_agg(md5(prosrc),',' order by proname) from pg_proc where proname in
+  ('admin_confirm_driver_payment','admin_review_customer_payment','admin_release_confirmed_driver_payment')`);
+sql(readFileSync(new URL('../supabase/migrations/20261221175048_driver_direct_bank_collection.sql',import.meta.url),'utf8'));
+assert.equal(sql(`select string_agg(md5(prosrc),',' order by proname) from pg_proc where proname in
+  ('admin_confirm_driver_payment','admin_review_customer_payment','admin_release_confirmed_driver_payment')`),adminBeforeDirect);
+sql(`alter table public.driver_trip_payment_results add column if not exists payment_id uuid references public.payments(id),
+  add column if not exists collected_at timestamptz,add column if not exists commission_due_after_etb numeric;`);
+const bankDriver = await account('driver','approved');
+const driverBankOrder = randomUUID();
+const driverBankDuplicateOrder = randomUUID();
+const platformBankOrder = randomUUID();
+sql(`insert into public.driver_commission_deposits values(${uuid(bankDriver.id)},1000,'active');
+  insert into public.orders(id,driver_id,status,price_etb,delivered_at,payment_status,selected_payment_method)
+  values(${uuid(driverBankOrder)},${uuid(bankDriver.id)},'delivered',25100,now(),'unpaid','bank_telebirr'),
+  (${uuid(driverBankDuplicateOrder)},${uuid(bankDriver.id)},'delivered',25100,now(),'unpaid','bank_telebirr'),
+  (${uuid(platformBankOrder)},${uuid(bankDriver.id)},'delivered',25100,now(),'held_escrow','bank_telebirr');
+  insert into public.payments(order_id,provider,provider_ref,amount_etb,event)
+  values(${uuid(platformBankOrder)},'cbe','qa-driver-protected-platform',25100,'held_escrow');`);
+const driverBankArgs = {p_order_id:driverBankOrder,p_provider:'cbe',p_reference:'qa-direct-driver-reference',p_amount_etb:25100,p_note:null};
+for (const actor of [admin,driver,suspended]) assert.ok((await rpc('driver_confirm_direct_bank_payment',actor.token,driverBankArgs)).status>=400);
+assert.ok((await rpc('driver_confirm_direct_bank_payment',anon,driverBankArgs)).status>=400);
+assert.ok((await rpc('driver_confirm_direct_bank_payment',bankDriver.token,{...driverBankArgs,p_amount_etb:25099})).status>=400);
+const driverBankResults = await Promise.all([rpc('driver_confirm_direct_bank_payment',bankDriver.token,driverBankArgs),rpc('driver_confirm_direct_bank_payment',bankDriver.token,driverBankArgs)]);
+assert.equal(isOk(driverBankResults[0],'Driver direct Bank collection'),isOk(driverBankResults[1],'Driver idempotent direct Bank retry'));
+assert.equal(sql(`select count(*) from public.driver_commission_charges where order_id=${uuid(driverBankOrder)}`),'1');
+assert.equal(sql(`select amount_collected||':'||commission_etb||':'||driver_net_etb||':'||deposit_consumed_etb from public.driver_trip_payment_results
+  where order_id=${uuid(driverBankOrder)} and result_type='bank_telebirr'`),'25100:502.00:24598.00:502.00');
+assert.equal(sql(`select raw_payload->>'collection_custody' from public.payments where order_id=${uuid(driverBankOrder)}`),'driver');
+const bankDriverSummary = isOk(await rpc('driver_financial_summary',bankDriver.token,{p_driver_id:bankDriver.id}),'Driver collection wallet')[0];
+assert.equal(Number(bankDriverSummary.available_deposit_etb),498);
+assert.ok((await rpc('driver_confirm_direct_bank_payment',bankDriver.token,{...driverBankArgs,p_order_id:driverBankDuplicateOrder})).status>=400,'Duplicate bank reference accepted');
+assert.equal(sql(`select count(*) from public.payments where order_id=${uuid(driverBankDuplicateOrder)}`),'0');
+assert.ok((await rpc('driver_confirm_direct_bank_payment',bankDriver.token,{...driverBankArgs,p_order_id:platformBankOrder,p_reference:'another-driver-reference'})).status>=400,'HALLO platform receipt converted to a direct driver collection');
+assert.equal(sql(`select event from public.payments where order_id=${uuid(platformBankOrder)}`),'held_escrow');
+console.log('PASS authenticated direct Driver Bank collection: exact single deposit charge, duplicate reference rejection, ownership, lost-response retry and unchanged HALLO/Admin escrow workflow');
+
+const historicalDriverOrder = randomUUID();
+sql(`insert into public.orders(id,driver_id,status,price_etb,delivered_at,payment_status,selected_payment_method)
+ values(${uuid(historicalDriverOrder)},${uuid(bankDriver.id)},'delivered',25100,now(),'unpaid','bank_telebirr');
+ insert into public.driver_trip_payment_results(order_id,assigned_driver_id,actor_id,result_type,amount_collected,payment_method,completed_at)
+ values(${uuid(historicalDriverOrder)},${uuid(driver.id)},${uuid(driver.id)},'payment_not_received',0,'bank_telebirr',now())`);
+assert.ok((await rpc('driver_confirm_direct_bank_payment',bankDriver.token,{...driverBankArgs,p_order_id:historicalDriverOrder,p_reference:'qa-historical-driver'})).status>=400);
+assert.equal(sql(`select count(*) from public.payments where order_id=${uuid(historicalDriverOrder)}`),'0');
+console.log('PASS historical Driver reassignment cannot redirect another Driver collection');

@@ -1,3 +1,5 @@
+import { directBankCopy } from "./driver-direct-bank.model";
+import { DriverDirectBankPaymentForm } from "./DriverDirectBankPaymentForm";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   driverDepositConsumedEtb,
@@ -192,6 +194,7 @@ export function DriverWalletView({
   const blocked = commission?.blocked ?? (due !== null ? due > 0.005 : false);
 
   function resultLabel(trip: DriverWalletTrip) {
+    if (trip.directBankCollection) return directBankCopy(language).title;
     if (trip.resultType === "cash_received") return t.wallet.cashReceived;
     if (trip.resultType === "bank_telebirr") return t.wallet.bankTelebirr;
     return t.wallet.paymentOutstanding;
@@ -288,6 +291,8 @@ export function DriverWalletView({
           {trip.payoutEtb !== null && <div><dt className="font-black text-halo-navy">{t.wallet.fullPayout}</dt><dd className="mt-1">{formatWalletEtb(trip.payoutEtb)}</dd></div>}
           <div><dt className="font-black text-halo-navy">{t.wallet.depositUsed}</dt><dd className="mt-1">{formatWalletEtb(trip.depositConsumedEtb)}</dd></div>
         </dl>
+        {trip.resultType === "payment_not_received" && trip.paymentMethod === "bank_telebirr" && <DriverDirectBankPaymentForm
+          userId={userId} orderId={trip.orderId} tripAmountEtb={trip.tripAmountEtb} language={language} onConfirmed={async () => { await load(true); }} />}
       </article>)}
     </section>
   </div>;

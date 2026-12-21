@@ -39,10 +39,10 @@ export async function fetchDriverWalletTrips(expectedUserId: string): Promise<Dr
   const client = await requireExpectedDriver(expectedUserId);
   const { data, error } = await client
     .from("driver_trip_payment_results")
-    .select("id,order_id,result_type,amount_collected,payment_method,completed_at,commission_etb,driver_gross_etb,driver_net_etb,deposit_consumed_etb,commission_due_after_etb,orders!inner(tracking_id,pickup_address,dropoff_address,vehicle_type,distance_km,price_etb,cargo_description,selected_payment_method,accepted_at,delivered_at,truck_id)")
+    .select("id,order_id,result_type,amount_collected,payment_method,completed_at,commission_etb,driver_gross_etb,driver_net_etb,deposit_consumed_etb,commission_due_after_etb,payments(raw_payload),orders!inner(tracking_id,pickup_address,dropoff_address,vehicle_type,distance_km,price_etb,cargo_description,selected_payment_method,accepted_at,delivered_at,truck_id)")
     .eq("assigned_driver_id", expectedUserId)
     .order("completed_at", { ascending: false })
-    .limit(20);
+    .limit(40);
   if (error) throw new Error(error.message);
   const { data: settlements, error: settlementError } = await client
     .from("driver_full_payout_settlements")
@@ -74,4 +74,16 @@ export function subscribeToDriverWallet(
     channel = null;
     void client.removeChannel(active);
   };
+}
+
+
+export async function confirmDriverDirectBankPayment(input: {
+  userId: string; orderId: string; provider: string; reference: string; amountEtb: number;
+}): Promise<void> {
+  const client = await requireExpectedDriver(input.userId);
+  const { error } = await client.rpc("driver_confirm_direct_bank_payment", {
+    p_order_id: input.orderId, p_provider: input.provider, p_reference: input.reference.trim(),
+    p_amount_etb: input.amountEtb, p_note: null,
+  });
+  if (error) throw new Error(error.message);
 }
