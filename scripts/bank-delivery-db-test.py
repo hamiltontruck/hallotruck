@@ -221,6 +221,31 @@ def tests():
     sql(rpc('driver', f'driver_confirm_verified_payment({late_id})'))
     assert sql(rpc('admin', f'admin_release_confirmed_driver_payment({late_id})')) == 'released'
     print('PASS isolated authenticated bank, Telebirr, concurrent retries, cash and ledger reconciliation')
+    admin_bodies = sql("select string_agg(md5(prosrc),',' order by proname) from pg_proc where proname in ('admin_review_customer_payment','admin_confirm_driver_payment','admin_release_confirmed_driver_payment')")
+    sql(load('20261221175048'))
+    assert sql("select string_agg(md5(prosrc),',' order by proname) from pg_proc where proname in ('admin_review_customer_payment','admin_confirm_driver_payment','admin_release_confirmed_driver_payment')") == admin_bodies
+    sql("""insert into orders(id,driver_id,status,selected_payment_method,price_etb,payment_status)
+      select md5(i::text)::uuid,md5('driver')::uuid,'in_transit','bank_telebirr',25100,'unpaid' from generate_series(9,11)i;
+      insert into storage.objects select 'delivery-proofs',id::text||suffix from orders
+      cross join (values('/photo'),('/signature')) files(suffix) where id in (md5('9')::uuid,md5('10')::uuid,md5('11')::uuid)""")
+    def direct_finish(i, provider='cbe', reference='qa-direct-9'):
+        order = f"md5('{i}')::uuid"
+        return rpc('driver',f"driver_finish_trip_direct_bank({order},'Receiver',null,{order}::text||'/photo',{order}::text||'/signature','{provider}','{reference}',25100,null)")
+    sql(direct_finish(9, reference=''), 'Exact trip amount')
+    assert sql("select count(*) from delivery_proofs where order_id=md5('9')::uuid") == '0'
+    before = float(sql("select available_deposit_etb from private.driver_cash_wallet_state(md5('driver')::uuid)"))
+    assert len(set(race(direct_finish(9),direct_finish(9)))) == 1
+    assert float(sql("select available_deposit_etb from private.driver_cash_wallet_state(md5('driver')::uuid)")) == before-502
+    assert sql("select commission_etb,deposit_consumed_etb,driver_net_etb from driver_trip_payment_results where order_id=md5('9')::uuid and result_type='bank_telebirr'") == '502.00|502.00|24598.00'
+    assert sql("select count(*) from driver_commission_charges where order_id=md5('9')::uuid") == '1'
+    sql(finish(10).replace('bank_telebirr','payment_not_received'))
+    late_direct = rpc('driver',"driver_confirm_direct_bank_payment(md5('10')::uuid,'telebirr','qa-direct-10',25100,null)")
+    assert len(set(race(late_direct,late_direct))) == 1
+    sql("insert into payments(id,order_id,provider,provider_ref,amount_etb,event,receipt_path) values(md5('platform-11')::uuid,md5('11')::uuid,'cbe','qa-platform-11',25100,'held_escrow','receipt')")
+    sql(finish(11).replace('bank_telebirr','payment_not_received'))
+    sql(rpc('driver',"driver_confirm_direct_bank_payment(md5('11')::uuid,'cbe','qa-direct-11',25100,null)"),'Existing platform payment')
+    assert sql("select event from payments where id=md5('platform-11')::uuid") == 'held_escrow'
+    print('PASS direct Driver bank/Telebirr: atomic completion, post-delivery collection, exact single commission, concurrent retry and HALLO escrow isolation; Admin bodies unchanged')
 
 
 with TemporaryDirectory() as root:

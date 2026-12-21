@@ -36,7 +36,7 @@ function draft(overrides = {}) {
 
 test("delivery payment keeps collection methods scoped and allows Bank outstanding result", () => {
   assert.deepEqual(allowedDriverPaymentResults("cash"), ["cash_received"]);
-  assert.deepEqual(allowedDriverPaymentResults("bank_telebirr"), ["bank_telebirr", "payment_not_received"]);
+  assert.deepEqual(allowedDriverPaymentResults("bank_telebirr"), ["bank_telebirr", "bank_received_by_driver", "payment_not_received"]);
   assert.match(panelSource, /data-driver-payment-choice="cash"/);
   assert.match(panelSource, /data-driver-payment-choice="bank-wallet"/);
   assert.match(panelSource, /data-driver-payment-choice="outstanding"/);

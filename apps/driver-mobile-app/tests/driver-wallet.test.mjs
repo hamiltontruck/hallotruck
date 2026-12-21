@@ -114,7 +114,7 @@ test("wallet component loads sources independently and preserves confirmed snaps
   assert.match(componentSource, /setTrips\(tripsResult\.value\)/);
 });
 
-test("Driver wallet composes secure commission settlement while trip payment actions stay read-only", () => {
+test("Driver wallet delegates collection and commission actions to guarded services", () => {
   assert.match(componentSource, /DriverCommissionPaymentPanel/);
   assert.match(componentSource, /language={language}/);
   assert.doesNotMatch(componentSource, /DriverPendingPaymentActions/);
@@ -144,4 +144,16 @@ test("full Admin payout replaces outstanding card without double counting or hid
   assert.equal(trip.resultType,"bank_telebirr");
   assert.throws(()=>mergeDriverWalletSettlements([outstanding],[{...settlement,payout_etb:91581}]),/inconsistent/);
   assert.equal(mergeDriverWalletSettlements([outstanding],[])[0].resultType,"payment_not_received");
+});
+
+
+test("direct Bank collection replaces only its own outstanding card and shows actual collection", () => {
+ const orders={tracking_id:"HT-DIRECT",pickup_address:"Adama",dropoff_address:"Chiro",delivered_at:"2026-12-21T17:00:00Z"};
+ const negative={id:"negative",order_id:"trip",result_type:"payment_not_received",payment_method:"bank_telebirr",completed_at:orders.delivered_at,
+   amount_collected:0,driver_gross_etb:0,driver_net_etb:0,commission_etb:0,deposit_consumed_etb:0,commission_due_after_etb:0,orders};
+ const positive={...negative,id:"positive",result_type:"bank_telebirr",amount_collected:25100,driver_gross_etb:25100,driver_net_etb:24598,commission_etb:502,deposit_consumed_etb:502,
+   payments:{raw_payload:{source:"driver_collection",collection_custody:"driver"}}};
+ const rows=mergeDriverWalletSettlements([negative,positive],[]);
+ assert.equal(rows.length,1);assert.equal(rows[0].directBankCollection,true);assert.equal(rows[0].amountCollectedEtb,25100);assert.equal(rows[0].depositConsumedEtb,502);
+ assert.equal(mergeDriverWalletSettlements([negative,{...positive,payments:null}],[]).length,2,"Existing HALLO history must not be reclassified as Driver cash");
 });

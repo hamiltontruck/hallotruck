@@ -34,6 +34,7 @@ export type DriverWalletTrip = {
   paymentMethod: "cash" | "bank_telebirr" | "none";
   amountCollectedEtb: number;
   payoutEtb: number | null;
+  directBankCollection: boolean;
   grossEtb: number;
   commissionEtb: number;
   netEtb: number;
@@ -156,6 +157,7 @@ export function normalizeDriverWalletTrip(value: unknown): DriverWalletTrip | nu
       paymentMethod,
       amountCollectedEtb: requiredMoney(row.amount_collected, "amount_collected"),
       payoutEtb: optionalMoney(row.payout_etb),
+      directBankCollection: recordOf(recordOf(Array.isArray(row.payments) ? row.payments[0] : row.payments)?.raw_payload)?.collection_custody === "driver",
       grossEtb: requiredMoney(row.driver_gross_etb, "driver_gross_etb"),
       commissionEtb: requiredMoney(row.commission_etb, "commission_etb"),
       netEtb: requiredMoney(row.driver_net_etb, "driver_net_etb"),
@@ -206,6 +208,10 @@ export function mergeDriverWalletSettlements(trips: unknown, settlements: unknow
     return result;
   });
   const settledOrders = new Set(settled.map(row => row.orderId));
-  return [...settled, ...normalizeDriverWalletTrips(trips).filter(row => !settledOrders.has(row.orderId))]
+  const normalized = Array.isArray(trips) ? trips.map(normalizeDriverWalletTrip).filter((row): row is DriverWalletTrip => row !== null) : [];
+  if (!Array.isArray(trips)) throw new Error("Driver trip history returned an invalid response.");
+  const directOrders = new Set(normalized.filter(row => row.directBankCollection && row.resultType !== "payment_not_received").map(row => row.orderId));
+  return [...settled, ...normalized.filter(row => !settledOrders.has(row.orderId)
+    && !(row.resultType === "payment_not_received" && directOrders.has(row.orderId)))]
     .sort((a,b) => Date.parse(b.completedAt) - Date.parse(a.completedAt)).slice(0,20);
 }

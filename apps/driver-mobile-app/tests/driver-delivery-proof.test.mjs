@@ -36,7 +36,7 @@ function draft(overrides = {}) {
 
 test("payment options follow the customer-selected method", () => {
   assert.deepEqual(allowedDriverPaymentResults("cash"), ["cash_received"]);
-  assert.deepEqual(allowedDriverPaymentResults("bank_telebirr"), ["bank_telebirr", "payment_not_received"]);
+  assert.deepEqual(allowedDriverPaymentResults("bank_telebirr"), ["bank_telebirr", "bank_received_by_driver", "payment_not_received"]);
 });
 
 test("cash completion requires the exact trip amount", () => {
@@ -143,7 +143,7 @@ test("service preserves assignment, storage and atomic RPC boundaries", () => {
   assert.match(serviceSource, /\.eq\("driver_id", userId\)/);
   assert.match(serviceSource, /\.in\("status", \["accepted", "in_transit"\]\)/);
   assert.match(serviceSource, /DELIVERY_BUCKET = "delivery-proofs"/);
-  assert.match(serviceSource, /client\.rpc\("driver_finish_trip"/);
+  assert.match(serviceSource, /client\.rpc\(directBank \? "driver_finish_trip_direct_bank" : "driver_finish_trip"/);
   assert.match(serviceSource, /p_result_type: validated\.paymentResult/);
   assert.match(serviceSource, /fetchExistingProof\(client, input\.orderId\)/);
   assert.match(serviceSource, /reconcileCompletedTrip\(client, input\.orderId\)/);
@@ -213,4 +213,14 @@ test("payment step is ready only after the exact positive collection or an outst
   assert.equal(deliveryProofModel.isExactDriverCollection("12000.25", 12000.25), true);
   assert.equal(deliveryProofModel.isExactDriverCollection("12000", null), false);
   assert.match(panelSource, /isExactDriverCollection\(amountCollected, trip\.priceEtb\)/);
+});
+
+
+test("direct driver Bank collection requires actual provider/reference and exact amount", () => {
+  const context = {orderStatus:"in_transit",selectedPaymentMethod:"bank_telebirr",tripAmountEtb:25100};
+  const input = draft({paymentResult:"bank_received_by_driver",amountCollected:"25100",bankProvider:"cbe",bankReference:"actual-driver-reference"});
+  assert.equal(validateDriverDeliveryProofDraft(input,context).ok,true);
+  assert.equal(validateDriverDeliveryProofDraft({...input,bankReference:""},context).ok,false);
+  assert.equal(validateDriverDeliveryProofDraft({...input,amountCollected:"25099"},context).ok,false);
+  assert.equal(validateDriverDeliveryProofDraft(input,{...context,selectedPaymentMethod:"cash"}).ok,false);
 });
