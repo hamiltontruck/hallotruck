@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,existsSync,mkdirSync} from 'node:fs';
 import {createServer} from 'node:http';
+import {createRequire} from 'node:module';
+import {dirname} from 'node:path';
+const require=createRequire(import.meta.url);
 import {build} from 'esbuild';
 import {chromium} from 'playwright-core';
 const root=process.cwd();
@@ -16,7 +19,7 @@ const q=new URL(location.href).searchParams;const language=q.get('lang')||'en';w
 createRoot(document.getElementById('root')).render(q.get('view')==='wallet'
  ? <DriverDirectBankPaymentForm userId="qa-driver" orderId="qa-order" tripAmountEtb={25100} language={language} onConfirmed={async()=>{window.completed=true}}/>
  : <DriverDeliveryProofPanel trip={{id:'qa-order',trackingId:'QA-DIRECT-BANK',status:'in_transit',selectedPaymentMethod:'bank_telebirr',priceEtb:25100}} userId="qa-driver" language={language} onDelivered={()=>{window.completed=true}}/>);`;
-const bundle=await build({stdin:{contents:entry,resolveDir:root,loader:'jsx'},bundle:true,write:false,format:'esm',jsx:'automatic',plugins:[{name:'isolated-driver-services',setup(b){
+const bundle=await build({stdin:{contents:entry,resolveDir:root,loader:'jsx'},bundle:true,write:false,format:'esm',jsx:'automatic',alias:{react:dirname(require.resolve('react/package.json')),'react-dom':dirname(require.resolve('react-dom/package.json'))},plugins:[{name:'isolated-driver-services',setup(b){
  b.onResolve({filter:/driver-wallet\.service$/},()=>({path:'wallet',namespace:'qa'}));
  b.onResolve({filter:/driver-delivery-proof\.service$/},()=>({path:'delivery',namespace:'qa'}));
  b.onLoad({filter:/.*/,namespace:'qa'},args=>({contents:args.path==='wallet'

@@ -465,3 +465,12 @@ assert.equal(sql(`select count(*) from public.payments where order_id=${uuid(dri
 assert.ok((await rpc('driver_confirm_direct_bank_payment',bankDriver.token,{...driverBankArgs,p_order_id:platformBankOrder,p_reference:'another-driver-reference'})).status>=400,'HALLO platform receipt converted to a direct driver collection');
 assert.equal(sql(`select event from public.payments where order_id=${uuid(platformBankOrder)}`),'held_escrow');
 console.log('PASS authenticated direct Driver Bank collection: exact single deposit charge, duplicate reference rejection, ownership, lost-response retry and unchanged HALLO/Admin escrow workflow');
+
+const historicalDriverOrder = randomUUID();
+sql(`insert into public.orders(id,driver_id,status,price_etb,delivered_at,payment_status,selected_payment_method)
+ values(${uuid(historicalDriverOrder)},${uuid(bankDriver.id)},'delivered',25100,now(),'unpaid','bank_telebirr');
+ insert into public.driver_trip_payment_results(order_id,assigned_driver_id,actor_id,result_type,amount_collected,payment_method,completed_at)
+ values(${uuid(historicalDriverOrder)},${uuid(driver.id)},${uuid(driver.id)},'payment_not_received',0,'bank_telebirr',now())`);
+assert.ok((await rpc('driver_confirm_direct_bank_payment',bankDriver.token,{...driverBankArgs,p_order_id:historicalDriverOrder,p_reference:'qa-historical-driver'})).status>=400);
+assert.equal(sql(`select count(*) from public.payments where order_id=${uuid(historicalDriverOrder)}`),'0');
+console.log('PASS historical Driver reassignment cannot redirect another Driver collection');

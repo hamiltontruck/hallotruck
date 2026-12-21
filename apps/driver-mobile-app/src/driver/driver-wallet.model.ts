@@ -126,6 +126,7 @@ export function normalizeDriverWalletTrip(value: unknown): DriverWalletTrip | nu
   const pickupAddress = requiredText(order?.pickup_address);
   const dropoffAddress = requiredText(order?.dropoff_address);
   const completedAt = requiredText(row.completed_at);
+  const paymentPayload = recordOf(recordOf(Array.isArray(row.payments) ? row.payments[0] : row.payments)?.raw_payload);
   const resultType = row.result_type === "cash_received"
     || row.result_type === "bank_telebirr"
     || row.result_type === "payment_not_received"
@@ -157,7 +158,8 @@ export function normalizeDriverWalletTrip(value: unknown): DriverWalletTrip | nu
       paymentMethod,
       amountCollectedEtb: requiredMoney(row.amount_collected, "amount_collected"),
       payoutEtb: optionalMoney(row.payout_etb),
-      directBankCollection: recordOf(recordOf(Array.isArray(row.payments) ? row.payments[0] : row.payments)?.raw_payload)?.collection_custody === "driver",
+      directBankCollection: row.result_type === "bank_telebirr" && paymentPayload?.source === "driver_collection"
+        && paymentPayload?.collection_custody === "driver" && paymentPayload?.driver_declared_received === true,
       grossEtb: requiredMoney(row.driver_gross_etb, "driver_gross_etb"),
       commissionEtb: requiredMoney(row.commission_etb, "commission_etb"),
       netEtb: requiredMoney(row.driver_net_etb, "driver_net_etb"),

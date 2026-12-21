@@ -40,6 +40,9 @@ begin
       and existing.raw_payload->>'confirmed_by'=actor::text then return existing.id; end if;
     raise exception 'A different payment was already confirmed for this order';
   end if;
+  if exists(select 1 from public.driver_trip_payment_results r where r.order_id=o.id and r.assigned_driver_id is distinct from actor) then
+    raise exception 'Historical driver assignment requires reconciliation';
+  end if;
   -- An existing platform receipt (including initiated/failed) must not become a driver collection.
   if exists(select 1 from public.payments where order_id=o.id) then
     raise exception 'Existing platform payment must be reconciled through its current workflow';

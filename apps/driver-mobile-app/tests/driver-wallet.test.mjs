@@ -152,7 +152,7 @@ test("direct Bank collection replaces only its own outstanding card and shows ac
  const negative={id:"negative",order_id:"trip",result_type:"payment_not_received",payment_method:"bank_telebirr",completed_at:orders.delivered_at,
    amount_collected:0,driver_gross_etb:0,driver_net_etb:0,commission_etb:0,deposit_consumed_etb:0,commission_due_after_etb:0,orders};
  const positive={...negative,id:"positive",result_type:"bank_telebirr",amount_collected:25100,driver_gross_etb:25100,driver_net_etb:24598,commission_etb:502,deposit_consumed_etb:502,
-   payments:{raw_payload:{source:"driver_collection",collection_custody:"driver"}}};
+   payments:{raw_payload:{source:"driver_collection",collection_custody:"driver",driver_declared_received:true}}};
  const rows=mergeDriverWalletSettlements([negative,positive],[]);
  assert.equal(rows.length,1);assert.equal(rows[0].directBankCollection,true);assert.equal(rows[0].amountCollectedEtb,25100);assert.equal(rows[0].depositConsumedEtb,502);
  assert.equal(mergeDriverWalletSettlements([negative,{...positive,payments:null}],[]).length,2,"Existing HALLO history must not be reclassified as Driver cash");
