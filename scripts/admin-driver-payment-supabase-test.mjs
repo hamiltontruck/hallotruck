@@ -435,8 +435,8 @@ const adminBeforeDirect = sql(`select string_agg(md5(prosrc),',' order by pronam
 sql(readFileSync(new URL('../supabase/migrations/20261221175048_driver_direct_bank_collection.sql',import.meta.url),'utf8'));
 assert.equal(sql(`select string_agg(md5(prosrc),',' order by proname) from pg_proc where proname in
   ('admin_confirm_driver_payment','admin_review_customer_payment','admin_release_confirmed_driver_payment')`),adminBeforeDirect);
-sql(`alter table public.driver_trip_payment_results add column payment_id uuid references public.payments(id),
-  add column collected_at timestamptz,add column commission_due_after_etb numeric;`);
+sql(`alter table public.driver_trip_payment_results add column if not exists payment_id uuid references public.payments(id),
+  add column if not exists collected_at timestamptz,add column if not exists commission_due_after_etb numeric;`);
 const bankDriver = await account('driver','approved');
 const driverBankOrder = randomUUID();
 const driverBankDuplicateOrder = randomUUID();

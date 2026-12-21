@@ -222,6 +222,14 @@ def tests():
     assert sql(rpc('admin', f'admin_release_confirmed_driver_payment({late_id})')) == 'released'
     print('PASS isolated authenticated bank, Telebirr, concurrent retries, cash and ledger reconciliation')
     admin_bodies = sql("select string_agg(md5(prosrc),',' order by proname) from pg_proc where proname in ('admin_review_customer_payment','admin_confirm_driver_payment','admin_release_confirmed_driver_payment')")
+    # Exercise the production commission-position baseline rather than the
+    # pre-593 cash-only helper used by the earlier historical scenarios.
+    sql("alter table driver_commission_payments add column withholding_payment_id uuid; create table driver_commission_withholding_credits(driver_id uuid,amount_etb numeric)")
+    current = load('20261220224503')
+    position = current[current.index('create or replace function private.driver_commission_position('):current.index('create or replace function public.admin_confirm_driver_payment(')]
+    current = load('202612151901')
+    wallet_state = current[current.index('create or replace function private.driver_cash_wallet_state('):current.index('create or replace function public.my_driver_commission_summary(')]
+    sql(position+wallet_state)
     sql(load('20261221175048'))
     assert sql("select string_agg(md5(prosrc),',' order by proname) from pg_proc where proname in ('admin_review_customer_payment','admin_confirm_driver_payment','admin_release_confirmed_driver_payment')") == admin_bodies
     sql("""insert into orders(id,driver_id,status,selected_payment_method,price_etb,payment_status)

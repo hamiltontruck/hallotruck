@@ -291,7 +291,7 @@ const en = {
     bankPaymentNeedsReview: "Bank / Telebirr payment is missing or does not match the trip amount. If you have not received payment, choose Payment not received to finish delivery. Otherwise ask Admin to reconcile the payment.",
     cashReceivedTitle: "Cash received",
     cashReceivedHelp: "I received the exact trip amount in cash.",
-    bankConfirmedTitle: "Bank / Telebirr confirmed",
+    bankConfirmedTitle: "HALLO Bank / Telebirr payment",
     bankConfirmedHelp: "Confirm the platform Bank / Telebirr payment shown for this trip.",
   },
   wallet: {
@@ -875,7 +875,7 @@ const om = {
     bankPaymentNeedsReview: "Kaffaltiin Bank/Telebirr hin galmoofne ykn gatii imalaa waliin wal hin gitu. Yoo kaffaltii hin argatin, Kaffaltiin hin fudhatamne filadhu. Yoo argatte, Admin kaffaltii akka sirreessu gaafadhu.",
     cashReceivedTitle: "Maallaqni callaan fudhatame",
     cashReceivedHelp: "Gatii imalaa guutuu maallaqa callaan fudhadheera.",
-    bankConfirmedTitle: "Bank / Telebirr mirkanaa'e",
+    bankConfirmedTitle: "Kaffaltii Bank / Telebirr HALLO",
     bankConfirmedHelp: "Kaffaltii Bank / Telebirr imala kanaaf mul'atu mirkaneessi.",
   },
   wallet: {
@@ -1459,7 +1459,7 @@ const am = {
     bankPaymentNeedsReview: "የባንክ / ቴሌብር ክፍያ አልተመዘገበም ወይም ከጉዞው ዋጋ ጋር አይዛመድም። ክፍያ ካልተቀበሉ ክፍያ አልተቀበለም ይምረጡ። ክፍያ ከተቀበሉ አስተዳዳሪውን እንዲያስተካክል ይጠይቁ።",
     cashReceivedTitle: "ጥሬ ገንዘብ ተቀብሏል",
     cashReceivedHelp: "የጉዞውን ሙሉ መጠን በጥሬ ገንዘብ ተቀብያለሁ።",
-    bankConfirmedTitle: "Bank / Telebirr ተረጋግጧል",
+    bankConfirmedTitle: "የHALLO ባንክ / ቴሌብር ክፍያ",
     bankConfirmedHelp: "ለዚህ ጉዞ የሚታየውን የBank / Telebirr ክፍያ ያረጋግጡ።",
   },
   wallet: {

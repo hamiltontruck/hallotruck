@@ -6,6 +6,8 @@ on:
       - supabase/migrations/**
       - scripts/driver-delivery-proof-action-e2e-smoke.mjs
       - scripts/admin-finance-separation-browser-test.mjs
+      - scripts/driver-direct-bank-browser-test.mjs
+      - apps/driver-mobile-app/**
 permissions:
   contents: read
 jobs:
@@ -26,3 +28,18 @@ jobs:
       - name: Admin Finance
         if: success() || failure()
         run: node scripts/admin-finance-separation-browser-test.mjs
+
+      - name: Build native Driver styles for direct Bank collection browser QA
+        run: npm ci --prefix apps/driver-mobile-app --no-audit --no-fund && npm run build --prefix apps/driver-mobile-app
+        env:
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_ANON_KEY: ci-anon-key
+      - name: Direct Driver Bank and Telebirr collection
+        run: node scripts/driver-direct-bank-browser-test.mjs
+      - name: Upload direct collection screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: driver-direct-bank-browser
+          path: artifacts/driver-direct-bank
+          if-no-files-found: ignore

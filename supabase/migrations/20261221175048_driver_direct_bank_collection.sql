@@ -1,4 +1,9 @@
 begin;
+do $$ begin
+  if to_regprocedure('private.driver_commission_position(uuid)') is null then
+    raise exception 'Current Driver commission wallet baseline is required';
+  end if;
+end $$;
 -- Driver-declared direct customer collection. Never consumes or verifies HALLO escrow.
 create function public.driver_confirm_direct_bank_payment(
   p_order_id uuid,p_provider text,p_reference text,p_amount_etb numeric,p_note text default null
