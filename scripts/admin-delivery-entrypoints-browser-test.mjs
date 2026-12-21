@@ -108,7 +108,7 @@ try{
   const form = page.locator('[id^="driver-payment-"] form');
   await form.waitFor();
   const content = await form.innerText();
-  for (const value of ['HT-2026-6B5D76','Abiyu Nagash','ET-87665','ETB 10,100','− ETB 202','ETB 9,898']) {
+  for (const value of ['HT-2026-6B5D76','Abiyu Nagash','ET-87665','ETB 10,100','ETB 202']) {
    assert.ok(content.includes(value), language+' driver confirmation missing '+value);
   }
   if (css) for (const width of [320,360,390,412,430]) {
@@ -116,6 +116,9 @@ try{
    assert(await form.evaluate(node => node.scrollWidth <= node.clientWidth && document.documentElement.scrollWidth <= innerWidth), language+' confirmation overflow at '+width);
   }
   if (language === 'en') {
+   assert.ok(content.includes('Full payout to driver'));
+   assert.ok(!content.includes('ETB 9,898'));
+   assert.ok(content.includes('charged once to the driver deposit'));
    assert.deepEqual(await form.locator('select[name="method"] option').allTextContents(), ['Cash','Bank','Telebirr']);
    await form.getByLabel('Transaction ID',{exact:true}).fill('QA-PAYOUT');
    await form.getByLabel('Admin confirmation reason',{exact:true}).fill('Synthetic verified payout');

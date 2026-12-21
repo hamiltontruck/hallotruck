@@ -4,6 +4,7 @@ on:
     paths:
       - .github/workflows/bank-delivery-qa.yml
       - scripts/bank-delivery-db-test.py
+      - scripts/admin-driver-payment-*
       - supabase/migrations/**
 permissions:
   contents: read
@@ -24,4 +25,5 @@ jobs:
               apt-get install -y -qq --no-install-recommends python3
               gosu postgres python3 /repo/scripts/bank-delivery-db-test.py
               gosu postgres python3 /repo/scripts/bank-delivery-db-test.py --without-legacy-debt
+              gosu postgres bash /repo/scripts/admin-driver-payment-confirmation-db-test.sh
             '

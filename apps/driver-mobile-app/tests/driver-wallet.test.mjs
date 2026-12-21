@@ -7,6 +7,7 @@ import {
   normalizeDriverCommissionSummary,
   normalizeDriverFinancialSummary,
   normalizeDriverWalletTrips,
+  mergeDriverWalletSettlements,
   walletResultLabel,
 } from "../.test-dist-wallet/driver-wallet.model.js";
 
@@ -125,4 +126,22 @@ test("Driver wallet composes secure commission settlement while trip payment act
 test("App routes only Driver wallet to the production wallet view", () => {
   assert.match(appSource, /DriverWalletView/);
   assert.doesNotMatch(appSource, /CustomerPaymentsView|role === "customer"/);
+});
+
+
+test("full Admin payout replaces outstanding card without double counting or hiding deposit use", () => {
+  const orders = { tracking_id: "HT-QA", pickup_address: "Adama", dropoff_address: "Jimma", delivered_at: "2026-12-21T01:09:27Z" };
+  const outstanding = {id:"old",order_id:"trip",result_type:"payment_not_received",payment_method:"bank_telebirr",completed_at:orders.delivered_at,
+    amount_collected:0,driver_gross_etb:0,driver_net_etb:0,commission_etb:0,deposit_consumed_etb:0,commission_due_after_etb:0,orders};
+  const settlement = {payment_id:"payment",order_id:"trip",gross_etb:93450,payout_etb:93450,
+    commission_etb:1869,driver_net_etb:91581,deposit_consumed_etb:1869,commission_due_after_etb:0,orders};
+  const [trip] = mergeDriverWalletSettlements([outstanding],[settlement]);
+  assert.equal(mergeDriverWalletSettlements([outstanding],[settlement]).length,1);
+  assert.equal(trip.payoutEtb,93450);
+  assert.equal(trip.netEtb,91581);
+  assert.equal(trip.depositConsumedEtb,1869);
+  assert.equal(trip.amountCollectedEtb,0);
+  assert.equal(trip.resultType,"bank_telebirr");
+  assert.throws(()=>mergeDriverWalletSettlements([outstanding],[{...settlement,payout_etb:91581}]),/inconsistent/);
+  assert.equal(mergeDriverWalletSettlements([outstanding],[])[0].resultType,"payment_not_received");
 });

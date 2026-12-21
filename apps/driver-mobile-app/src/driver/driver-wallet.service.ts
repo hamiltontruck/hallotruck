@@ -3,7 +3,7 @@ import { mobileSupabase } from "../auth/mobile-supabase";
 import {
   normalizeDriverCommissionSummary,
   normalizeDriverFinancialSummary,
-  normalizeDriverWalletTrips,
+  mergeDriverWalletSettlements,
   type DriverCommissionSummary,
   type DriverFinancialSummary,
   type DriverWalletTrip,
@@ -44,7 +44,13 @@ export async function fetchDriverWalletTrips(expectedUserId: string): Promise<Dr
     .order("completed_at", { ascending: false })
     .limit(20);
   if (error) throw new Error(error.message);
-  return normalizeDriverWalletTrips(data ?? []);
+  const { data: settlements, error: settlementError } = await client
+    .from("driver_full_payout_settlements")
+    .select("payment_id,order_id,gross_etb,payout_etb,commission_etb,driver_net_etb,deposit_consumed_etb,commission_due_after_etb,completed_at,settled_at,orders!inner(tracking_id,pickup_address,dropoff_address,vehicle_type,distance_km,price_etb,cargo_description,selected_payment_method,accepted_at,delivered_at,truck_id)")
+    .eq("driver_id", expectedUserId)
+    .order("completed_at", { ascending: false }).limit(20);
+  if (settlementError) throw new Error(settlementError.message);
+  return mergeDriverWalletSettlements(data ?? [], settlements ?? []);
 }
 
 export function subscribeToDriverWallet(

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { spawn, execFileSync } from "node:child_process";
 
@@ -381,3 +382,49 @@ assert.equal(evidenceRow593.missingProof, false);
 assert.equal(evidenceRow593.missingTripPaymentResult, true);
 
 console.log("PASS PR 593 authenticated existing delivery evidence");
+
+
+// Apply the prospective policy only after all legacy settlement scenarios pass.
+// The harness asserts a loopback-only Supabase endpoint before any writes.
+sql(readFileSync(new URL("../supabase/migrations/20261220224503_admin_full_payout_deposit_commission.sql", import.meta.url), "utf8"));
+const fullDriver = await account("driver", "approved");
+const fullOrder = randomUUID();
+const fullPayment = randomUUID();
+sql(`insert into public.orders(id,driver_id,status,price_etb,delivered_at,payment_status,selected_payment_method)
+  values(${uuid(fullOrder)},${uuid(fullDriver.id)},'delivered',93450,now(),'held_escrow','bank_telebirr');
+  insert into public.driver_commission_deposits values(${uuid(fullDriver.id)},47668,'active');
+  insert into public.payments(id,order_id,provider,provider_ref,amount_etb,event)
+  values(${uuid(fullPayment)},${uuid(fullOrder)},'cbe','qa-full-customer-http',93450,'held_escrow');`);
+const fullReceipt = receiptFor(fullOrder);
+isOk(await upload(admin,fullReceipt), "full gross private payout receipt");
+const fullArgs = {...callFor(fullOrder,fullPayment,"hallo","cbe","qa-full-payout-http",fullReceipt),
+  p_driver_id:fullDriver.id,p_amount_etb:93450};
+for (const actor of [fullDriver,suspended]) {
+  assert.ok((await confirm(actor,fullArgs)).status>=400,"Unauthorized full payout accepted");
+}
+assert.ok((await rpc("admin_confirm_driver_payment",anon,fullArgs)).status>=400);
+for (const response of await Promise.all([confirm(admin,fullArgs),confirm(admin,fullArgs)])) {
+  assert.equal(isOk(response,"concurrent full gross confirmation"),fullPayment);
+}
+let fullRead;
+for (let attempt=0;attempt<50;attempt++) {
+  fullRead = await request("/rest/v1/driver_full_payout_settlements?select=*",{token:fullDriver.token});
+  if(fullRead.status===200) break;
+  await new Promise(resolve=>setTimeout(resolve,100));
+}
+const fullRows = isOk(fullRead,"Driver full payout RLS read");
+assert.equal(fullRows.length,1);
+for (const [key,value] of Object.entries({payout_etb:93450,commission_etb:1869,driver_net_etb:91581,
+  deposit_consumed_etb:1869,deposit_after_etb:45799,commission_due_after_etb:0})) {
+  assert.equal(Number(fullRows[0][key]),value,key);
+}
+assert.deepEqual(isOk(await request("/rest/v1/driver_full_payout_settlements?select=payment_id",{token:driver.token}),"Unrelated Driver RLS"),[]);
+assert.ok((await request("/rest/v1/driver_full_payout_settlements?select=payment_id")).status>=400);
+assert.ok((await request("/rest/v1/driver_full_payout_settlements",{token:fullDriver.token,method:"POST",body:fullRows[0]})).status>=400);
+assert.equal(sql(`select count(*) from public.driver_commission_charges where payment_id=${uuid(fullPayment)}`),"1");
+assert.equal(sql(`select count(*) from public.driver_commission_payments where withholding_payment_id=${uuid(fullPayment)}`),"0");
+const fullSummary = isOk(await rpc("driver_financial_summary",fullDriver.token,{p_driver_id:fullDriver.id}),"Driver full payout wallet")[0];
+assert.equal(Number(fullSummary.available_deposit_etb),45799);
+assert.equal(Number(fullSummary.commission_charged_etb),1869);
+assert.equal(Number(fullSummary.gross_released_etb),93450);
+console.log("PASS authenticated local Supabase full gross payout, concurrent exact-once deposit charge, real receipt upload and Driver/Admin access control");
