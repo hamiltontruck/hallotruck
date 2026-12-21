@@ -2,7 +2,7 @@
 
 The current `apps/customer-mobile-app` customer experience is bundled inside an Android WebView. It is separate from the older Kotlin project in `mobile/customer/android`, and from HALLO Driver. No live website is configured as `server.url`.
 
-- Release namespace: `com.hallotruck.customer`. Debug/testing uses **HALLO Shipper Test**, `com.hallotruck.customer.preview`, version 1.0.2 (3), so a legacy app with another signing certificate cannot prevent a fresh test installation.
+- Release namespace: `com.hallotruck.customer`. Debug/testing uses **HALLO Shipper Test**, `com.hallotruck.customer.preview`, version 1.0.3 (4), so a legacy app with another signing certificate cannot prevent a fresh test installation.
 - Android 8.0/API 26 and newer. Capacitor 8.7.1; Java 21; Node 24.
 - The HALLO Shipper branding master supplies adaptive, round and legacy launcher icons and the Android splash.
 - Optional foreground location is requested only when the customer chooses My Location. Manual address search remains available. There is no background location permission.
@@ -24,15 +24,33 @@ cd android
 
 ## Google sign-in
 
-Native sign-in opens a browser Custom Tab, with PKCE enabled in the native Supabase client. Its HTTPS return URL is:
+Android 1.0.3 (4) uses AndroidX Credential Manager and Google's native Sign in with Google account picker. It does not open Edge/Chrome or load Google login inside the WebView. A cancelled picker returns to the existing signed-out form; errors do not fall back to a browser. Web Google OAuth remains unchanged. Unsupported native platforms fail without opening a browser.
 
-`https://hamiltontruck.github.io/hallotruck/customer-mobile/?native_auth=1`
+The app-local Capacitor plugin `HalloGoogleSignIn` requests a Google ID token with the HALLO Web OAuth client audience:
 
-The isolated Test app uses `?native_auth=preview` and the fixed `com.hallotruck.customer.preview://auth/callback` intent. `App.getInfo()` chooses the proper return URL; arbitrary destinations are rejected.
+`203556584043-1dqqr9sjvkad6pbt0iq57irmf2jjgje3.apps.googleusercontent.com`
 
-The published Customer page relays only a bounded authorization code to the fixed `com.hallotruck.customer://auth/callback` Android intent. The native client exchanges the code using its own stored verifier; implicit access/refresh tokens and arbitrary redirect destinations are never relayed. The HTTPS return URL must be allowed in Supabase Auth redirect URLs, alongside the existing Customer web return URLs. Publishing this web callback is required before distributing an APK with Google sign-in.
+This is a public client ID, not a client secret. Each attempt generates a fresh random nonce. Google receives its SHA-256 digest; Supabase `signInWithIdToken` receives the original nonce and validates the returned identity token before establishing the existing Customer session. Customer role checks and new-account onboarding remain in the existing auth boundary. Tokens and nonces must not be logged, added to URLs, sent to diagnostics or saved by the native bridge. An in-flight native picker is limited to one request and is cancelled on Activity destruction.
 
-PIN/email sign-in and registration continue to use the existing Customer role boundary. Password recovery opens the hosted Customer recovery flow so email links never point at Android localhost. Google account consent needs a real account and is not exercised by the automated unauthenticated startup test.
+### Required Google Cloud configuration
+
+In **HALLO Logistics OAuth** (`hallo-logistics-oauth`), create an OAuth **Android** client for each distributed signing identity. Register the exact Android package and the SHA-1 fingerprint of the certificate that signs the distributed APK. Registering the CI runner's temporary debug certificate does not configure the operator-signed app. Keep the existing Web client and Supabase callback; this change requests ID tokens for that existing Web client audience and does not replace Supabase provider settings.
+
+The previously delivered **HALLO Shipper Test 1.0.2** APK was signature-verified locally; its public signing identity is:
+
+- Package: `com.hallotruck.customer.preview`
+- SHA-1: `55:80:E4:71:05:46:41:6B:A9:F8:DA:2D:94:C1:E4:81:60:B0:C5:7A`
+- SHA-256: `51:D3:6B:45:E2:5F:5A:87:3B:AC:DA:50:73:89:2D:4A:7F:A8:93:68:00:84:6B:94:B6:E5:0F:90:C5:BF:39:A6`
+
+A new preview APK must be signed with that same operator-owned key for these values and in-place updates to remain valid. Release package `com.hallotruck.customer` needs its own production signing certificate registration; do not assume the preview fingerprint applies. Google Play builds use the Play app-signing certificate. Google Play services must be installed and usable on the test device.
+
+After registration and propagation, test an actual account on the signed Android APK: picker cancellation, successful returning-account sign-in, new Customer onboarding, wrong-role rejection and signed-out retry. Automated token-bridge tests use synthetic credentials; they do not prove Google Console configuration or account consent. CI compiles/lints the native plugin and runs the existing native UI regression suite. Real Google authentication requires a configured signing identity and device account.
+
+Google OAuth **brand verification** and browser-visible Supabase domains are separate configuration work. Changing native sign-in does not verify branding or hide the backend URL from web network tools. Keep the owner Search Console tag on the homepage.
+
+### Compatibility with older APKs
+
+The existing hosted HTTPS-to-app PKCE callbacks remain available for older APKs. Their bounded authorization-code relay still accepts only the fixed production/preview Android destinations. New Android sign-in does not use that browser handoff. PIN/email sign-in, registration and hosted password recovery keep their existing behavior.
 
 ## CI and distribution
 

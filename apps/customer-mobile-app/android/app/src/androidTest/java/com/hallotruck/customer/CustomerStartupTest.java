@@ -38,6 +38,11 @@ public class CustomerStartupTest {
             scenario.onActivity(activity -> assertEquals("com.hallotruck.customer.preview", activity.getPackageName()));
             assertEquals("\"android\"", js(scenario,"window.Capacitor.getPlatform()"));
             assertEquals("\"https://localhost\"", js(scenario,"location.origin"));
+            assertEquals("true", js(scenario,"window.Capacitor.isPluginAvailable('HalloGoogleSignIn')"));
+            js(scenario,"window.__googleBridgeValidation = null; window.Capacitor.Plugins.HalloGoogleSignIn.signIn({nonce:'invalid'}).then(() => window.__googleBridgeValidation='unexpected-success', error => window.__googleBridgeValidation=error.code)");
+            untilTrue(scenario,"window.__googleBridgeValidation !== null");
+            assertEquals("\"GOOGLE_SIGN_IN_INVALID_REQUEST\"", js(scenario,"window.__googleBridgeValidation"));
+            assertEquals("\"https://localhost\"", js(scenario,"location.origin"));
             scenario.onActivity(activity -> assertEquals("Location is requested only on user action", PackageManager.PERMISSION_DENIED,
                 ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_FINE_LOCATION)));
             js(scenario,"document.querySelector('button.customer-information-link').click()");

@@ -1,15 +1,13 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { beginCustomerGoogleSignIn } from '../auth/google-sign-in';
-import { customerNativeAuthRedirect, nativeAuthCode } from './auth-callback';
+import { nativeAuthCode } from './auth-callback';
+import { signInWithNativeGoogle, type NativeGoogleSignIn } from './google-native-sign-in';
+const NativeGoogle = registerPlugin<NativeGoogleSignIn>('HalloGoogleSignIn');
 export const isCustomerNative = () => Capacitor.isNativePlatform();
 export async function openNativeGoogleSignIn(client: SupabaseClient): Promise<boolean> {
   if (!isCustomerNative()) return false;
-  const { Browser } = await import('@capacitor/browser');
-  const { App } = await import('@capacitor/app');
-  const info = await App.getInfo();
-  const url = await beginCustomerGoogleSignIn(client, customerNativeAuthRedirect(info.id));
-  await Browser.open({ url });
+  if (Capacitor.getPlatform() !== 'android') throw new Error('Native Google sign-in is available on Android.');
+  await signInWithNativeGoogle(client, NativeGoogle);
   return true;
 }
 export async function initializeCustomerNative(client: SupabaseClient | null): Promise<void> {

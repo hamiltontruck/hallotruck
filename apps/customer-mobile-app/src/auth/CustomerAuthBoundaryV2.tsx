@@ -1,4 +1,5 @@
 import { isCustomerNative, openNativeGoogleSignIn } from '../native/customer-native';
+import { nativeGoogleWasCancelled } from '../native/google-native-sign-in';
 import { CustomerInformationLinks } from "../CustomerInformation";
 import { customerIdleSessionKey, startCustomerIdleSession } from "./customer-idle-session";
 import { Mail, LockKeyhole, Eye, EyeOff } from "lucide-react";
@@ -692,7 +693,7 @@ export function CustomerAuthBoundary({ children }: CustomerAuthBoundaryProps) {
       const url = await beginCustomerGoogleSignIn(client, redirectTo);
       window.location.assign(url);
     } catch (error) {
-      setState({ kind: "signed-out", error: friendlyAuthError(error instanceof Error ? error.message : undefined, language), notice: null });
+      setState({ kind: "signed-out", error: nativeGoogleWasCancelled(error) ? null : friendlyAuthError(error instanceof Error ? error.message : undefined, language), notice: null });
       setAuthenticating(false);
       loginLockRef.current = false;
     }
