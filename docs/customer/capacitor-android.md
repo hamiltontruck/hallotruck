@@ -2,7 +2,7 @@
 
 The current `apps/customer-mobile-app` customer experience is bundled inside an Android WebView. It is separate from the older Kotlin project in `mobile/customer/android`, and from HALLO Driver. No live website is configured as `server.url`.
 
-- Release namespace: `com.hallotruck.customer`. Debug/testing uses **HALLO Shipper Test**, `com.hallotruck.customer.preview`, version 1.0.3 (4), so a legacy app with another signing certificate cannot prevent a fresh test installation.
+- Release namespace: `com.hallotruck.customer`. Debug/testing uses **HALLO Shipper Test**, `com.hallotruck.customer.preview`, version 1.0.4 (5), so a legacy app with another signing certificate cannot prevent a fresh test installation.
 - Android 8.0/API 26 and newer. Capacitor 8.7.1; Java 21; Node 24.
 - The HALLO Shipper branding master supplies adaptive, round and legacy launcher icons and the Android splash.
 - Optional foreground location is requested only when the customer chooses My Location. Manual address search remains available. There is no background location permission.
@@ -51,6 +51,22 @@ Google OAuth **brand verification** and browser-visible Supabase domains are sep
 ### Compatibility with older APKs
 
 The existing hosted HTTPS-to-app PKCE callbacks remain available for older APKs. Their bounded authorization-code relay still accepts only the fixed production/preview Android destinations. New Android sign-in does not use that browser handoff. PIN/email sign-in, registration and hosted password recovery keep their existing behavior.
+
+## Optional fingerprint app lock (Android 1.0.4)
+
+Profile includes **Fingerprint app lock**, default OFF. It protects an already signed-in Customer's app surface when returning from the background or starting the app. It is not a new account login method or a credential vault: Google/email authentication, Customer role checks, existing Supabase session storage and the thirty-minute idle sign-out remain unchanged. Browser users do not see this setting.
+
+The app uses AndroidX BiometricPrompt with `BIOMETRIC_STRONG`. Android verifies an enrolled strong biometric (fingerprint or supported strong face authentication). The app never reads or stores biometric templates, passwords, PINs, or an additional session token. Only an account-specific ON/OFF preference is persisted in app-private preferences; a successful unlock is kept only in native memory and cleared on pause/destruction.
+
+Turning ON or OFF requires a successful system biometric prompt. Cancellation, failure, a background transition during a prompt, or unavailable hardware cannot unlock the protected app surface. React hides the existing app content from interaction and accessibility while locked, retaining booking state in memory. This is a local UI privacy lock, not a replacement for OS screen lock or encryption of existing session storage.
+
+If biometrics are unavailable, **Sign out and use Google/email** signs out the current Supabase session first, then clears that account's local biometric preference. It never disables the preference while leaving the same authenticated account visible. An expired/revoked server session still requires normal authentication; biometrics do not restore it. The setting is independently scoped to the signed-in account and phone.
+
+Device acceptance must cover setup with an enrolled fingerprint, cancelled ON/OFF prompts, lock on background and cold start, successful unlock, unavailable/removed enrollment, sign-out recovery, account switching and existing session expiry. Browser fixtures mock the native biometric service and do not prove fingerprint hardware authentication. The emulator checks actual plugin registration, default state and rejection of invalid account requests without requiring an enrolled fingerprint.
+
+## Tracking contact controls
+
+Tracking preserves bottom-navigation clearance in the scrolling page so both Call and Chat can be reached above the navigation. Chat's message row can shrink within the visible app viewport while its composer remains accessible with the keyboard. Browser fixtures cover contact hit targets and message submission at 320, 360, 390 and 430px and a reduced viewport.
 
 ## CI and distribution
 
