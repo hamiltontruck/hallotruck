@@ -1,3 +1,5 @@
+import { isDriverNative, openDriverNativeGoogleSignIn, driverHostedAuthUrl } from './native/driver-native';
+import { nativeGoogleWasCancelled } from './native/google-native-sign-in';
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "./supabase";
 import { Mail, LockKeyhole, Eye, EyeOff } from "lucide-react";
@@ -128,7 +130,7 @@ export function Login() {
       const normalizedEmail = normalizeEmail(email);
       if (mode === "reset") {
         // The existing root portal owns the complete recovery callback and PIN policy.
-        const redirectTo = new URL("../", driverAuthRedirect(window.location.href, import.meta.env.BASE_URL)).href;
+        const redirectTo = new URL("../", isDriverNative() ? driverHostedAuthUrl : driverAuthRedirect(window.location.href, import.meta.env.BASE_URL)).href;
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, { redirectTo });
         if (resetError) throw resetError;
         setConfirmation(ui.sent);
@@ -141,7 +143,7 @@ export function Login() {
         const { data, error: signupError } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { emailRedirectTo: window.location.href, data: { full_name: normalizedName, phone: normalizedPhone, role: "driver", language: LANGUAGE_LABELS[language] } },
+          options: { emailRedirectTo: isDriverNative() ? driverHostedAuthUrl : window.location.href, data: { full_name: normalizedName, phone: normalizedPhone, role: "driver", language: LANGUAGE_LABELS[language] } },
         });
         if (signupError) throw signupError;
         if (!data.session) { setMode("login"); setPassword(""); setConfirmPassword(""); setConfirmation(text.confirmation); }
@@ -163,10 +165,11 @@ export function Login() {
     submitting.current = true; setBusy(true); resetFeedback();
     try {
       if (!navigator.onLine) throw new Error(text.offline);
+      if (await openDriverNativeGoogleSignIn(supabase)) return;
       const url = await beginGoogleSignIn(supabase, driverAuthRedirect(window.location.href, import.meta.env.BASE_URL));
       window.location.assign(url);
     } catch (reason) {
-      setError(isNetworkFailure(reason) ? text.network : reason instanceof Error ? reason.message : ui.googleFailed);
+      if (!nativeGoogleWasCancelled(reason)) setError(isNetworkFailure(reason) ? text.network : reason instanceof Error ? reason.message : ui.googleFailed);
     } finally { submitting.current = false; setBusy(false); }
   }
   const signup = mode === "signup";
