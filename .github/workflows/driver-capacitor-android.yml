@@ -107,3 +107,8 @@ jobs:
       - run: node node_modules/playwright-core/cli.js install --with-deps chromium
       - run: node apps/driver-mobile-app/scripts/biometric-browser-test.mjs
       - run: node apps/driver-mobile-app/scripts/google-login-browser-test.mjs
+      - name: Build actual Driver styles for chat viewport regression
+        run: |
+          npm ci --prefix apps/driver-mobile-app
+          npm run build --prefix apps/driver-mobile-app
+      - run: node apps/driver-mobile-app/scripts/customer-chat-browser-test.mjs
