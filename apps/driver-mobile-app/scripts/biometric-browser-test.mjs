@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createServer} from 'node:http';
+import {createRequire} from 'node:module';
+import {dirname,resolve} from 'node:path';
+import {build} from 'esbuild';
+import {chromium} from 'playwright-core';
+const require=createRequire(import.meta.url),app=resolve(dirname(new URL(import.meta.url).pathname),'..');
+const bundle=await build({stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';import {createPortal} from 'react-dom';import {DriverBiometricGate,DriverBiometricSetting} from './DriverBiometricLock';const root=createRoot(document.getElementById('root'));window.changeAccount=(userId)=>root.render(<DriverBiometricGate userId={userId} language={window.f.language}><main id="private"><input aria-label="Trip draft" defaultValue="trip"/><DriverBiometricSetting language={window.f.language}/>{createPortal(<div id="proof" style={{position:'fixed',inset:0,zIndex:99999}}>Private delivery proof</div>,document.body)}</main></DriverBiometricGate>);window.changeAccount('00000000-0000-4000-8000-000000000001');`,resolveDir:resolve(app,'src'),loader:'tsx'},bundle:true,write:false,jsx:'automatic',format:'iife',loader:{'.css':'empty'},alias:{react:dirname(require.resolve('react/package.json')),'react-dom':dirname(require.resolve('react-dom/package.json'))},plugins:[{name:'fixtures',setup(api){api.onResolve({filter:/^(?:@capacitor\/(?:core|app)|\.\/supabase)$/},a=>({path:a.path,namespace:'fixture'}));api.onLoad({filter:/.*/,namespace:'fixture'},({path})=>({loader:'js',contents:path.endsWith('supabase')?`export const supabase={auth:{signOut:async()=>{f.events.push('signOut');return {error:f.signOutError?new Error('failed'):null}}}}`:path.endsWith('/app')?`export const App={addListener:async(n,fn)=>{f.listener=fn;return {remove:async()=>{}}}}`:`export const Capacitor={isNativePlatform:()=>f.native,getPlatform:()=>'android'};export const registerPlugin=()=>({getStatus:async()=>({...f.status}),unlock:async()=>f.prompt(),setEnabled:async({enabled})=>{await f.prompt();f.status.enabled=enabled;return {...f.status}},forgetAccount:async()=>f.events.push('forgetAccount')});`}));}}]});
+const css=readFileSync(resolve(app,'src/driver-biometric-lock.css'),'utf8');
+const server=createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/fixture.js'?'application/javascript':'text/html');res.end(req.url==='/fixture.js'?bundle.outputFiles[0].text:`<html><head><style>${css}</style></head><body><div id="root"></div><script src="/fixture.js"></script></body></html>`)});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+try{
+ for(const language of ['en','om','am']){
+  const page=await browser.newPage({viewport:{width:360,height:780}});
+  await page.addInitScript(({language})=>{window.f={native:true,language,status:{available:true,enabled:false,locked:false},events:[]};f.prompt=()=>new Promise((resolve,reject)=>{f.finish=success=>{if(!success)return reject(Error('cancel'));f.status.locked=false;resolve({...f.status})}});f.emit=active=>{if(!active)f.status.locked=f.status.enabled;f.listener({isActive:active})}}, {language});
+  await page.goto(`http://127.0.0.1:${server.address().port}`);
+  const toggle=page.getByRole('switch');await toggle.waitFor();
+  // The proof portal deliberately outranks the lock; it must still be masked.
+  await page.locator('#proof').evaluate(e=>e.style.pointerEvents='none');
+  await page.getByRole('textbox').fill('retained trip draft');
+  await toggle.click();await page.evaluate(()=>f.finish(true));
+  await page.waitForFunction(()=>document.querySelector('[role=switch]').getAttribute('aria-checked')==='true');
+  await page.evaluate(()=>f.emit(false));await page.getByRole('dialog').waitFor();
+  assert(await page.locator('#proof').evaluate(e=>e.inert&&getComputedStyle(e).display==='none'));
+  assert(await page.locator('#private').evaluate(e=>!!e.closest('[inert]')));
+  await page.evaluate(()=>f.emit(true));const unlock=page.locator('.driver-biometric-unlock');
+  await unlock.click();await page.evaluate(()=>f.finish(false));await page.getByRole('alert').waitFor();
+  await unlock.click();await page.evaluate(()=>{f.emit(false);f.finish(true)});assert(await page.getByRole('dialog').isVisible());
+  await page.evaluate(()=>{f.status.locked=true;f.emit(true)});await unlock.click();await page.evaluate(()=>f.finish(true));await page.getByRole('dialog').waitFor({state:'detached'});
+  assert.equal(await page.getByRole('textbox').inputValue(),'retained trip draft');assert(await page.locator('#proof').evaluate(e=>!e.inert&&getComputedStyle(e).display!=='none'));
+  await toggle.click();await page.evaluate(()=>f.finish(false));assert.equal(await toggle.getAttribute('aria-checked'),'true');
+  await page.evaluate(()=>{f.status.locked=true;window.changeAccount('00000000-0000-4000-8000-000000000002')});await page.getByRole('dialog').waitFor();
+  await page.evaluate(()=>f.signOutError=true);await page.locator('.driver-biometric-signout').click();await page.getByRole('alert').waitFor();assert.deepEqual(await page.evaluate(()=>f.events),['signOut']);
+  await page.evaluate(()=>f.signOutError=false);await page.locator('.driver-biometric-signout').click();await page.waitForFunction(()=>f.events.length===3);assert.deepEqual(await page.evaluate(()=>f.events),['signOut','signOut','forgetAccount']);await page.close();
+ }
+ const web=await browser.newPage();await web.addInitScript(()=>window.f={native:false,language:'en'});await web.goto(`http://127.0.0.1:${server.address().port}`);await web.locator('#private').waitFor();assert.equal(await web.getByRole('switch').count(),0);await web.close();
+ console.log('PASS: Driver lock, cancel, background race, portal privacy, draft retention, account isolation, signout ordering, EN/OM/AM and web fallback.');
+}finally{await browser.close();await new Promise(r=>server.close(r))}

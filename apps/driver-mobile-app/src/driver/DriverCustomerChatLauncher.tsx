@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import "./driver-customer-chat.css";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   fetchDriverCustomerChatMessages,
@@ -75,6 +77,20 @@ export function DriverCustomerChatLauncher({ userId, orderId, trackingId, langua
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [viewport, setViewport] = useState({ top: 0, height: window.innerHeight });
+  useEffect(() => {
+    if (!open) return;
+    const update = () => setViewport({ top: window.visualViewport?.offsetTop ?? 0, height: window.visualViewport?.height ?? window.innerHeight });
+    update();
+    window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    return () => {
+      window.visualViewport?.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [open]);
 
   const refresh = useCallback(async (id: string) => {
     const rows = await fetchDriverCustomerChatMessages(userId, id);
@@ -135,8 +151,8 @@ export function DriverCustomerChatLauncher({ userId, orderId, trackingId, langua
       💬 {t.button}
     </button>
 
-    {open && <div className="fixed inset-0 z-[95] bg-[#eef3f8]" data-driver-customer-chat-shell>
-      <section className="mx-auto flex min-h-[100dvh] w-full max-w-[560px] flex-col bg-white shadow-[0_0_60px_rgba(16,33,61,.12)]" role="dialog" aria-modal="true" aria-label={t.title} data-driver-customer-chat>
+    {open && createPortal(<div className="driver-customer-chat-shell" style={{ top: viewport.top, height: viewport.height }} data-driver-customer-chat-shell>
+      <section className="driver-customer-chat-dialog" role="dialog" aria-modal="true" aria-label={t.title} data-driver-customer-chat>
         <header className="border-b border-white/10 bg-halo-navy px-4 pb-4 pt-[calc(14px+env(safe-area-inset-top))] text-white">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -148,7 +164,7 @@ export function DriverCustomerChatLauncher({ userId, orderId, trackingId, langua
           </div>
         </header>
 
-        <div className="border-b border-halo-line bg-white px-4 py-3">
+        <div data-driver-chat-summary className="border-b border-halo-line bg-white px-4 py-3">
           <div className="flex items-center gap-3 rounded-2xl border border-halo-line bg-halo-canvas p-3">
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-halo-soft text-lg font-black text-halo-blue">C</div>
             <div className="min-w-0 flex-1">
@@ -164,7 +180,7 @@ export function DriverCustomerChatLauncher({ userId, orderId, trackingId, langua
           </div>
         </div>
 
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-halo-canvas px-3 py-4">
+        <div ref={scrollRef} data-driver-chat-messages className="min-h-0 flex-1 overflow-y-auto bg-halo-canvas px-3 py-4">
           <p className="mx-auto mb-4 max-w-[320px] text-center text-[10px] leading-4 text-halo-muted">{t.privacy}</p>
           {loading && <p className="py-10 text-center text-xs font-bold text-halo-muted">…</p>}
           {!loading && messages.length === 0 && !error && <p className="mx-auto max-w-xs rounded-2xl border border-halo-line bg-white px-4 py-5 text-center text-xs font-bold leading-5 text-halo-muted">{t.empty}</p>}
@@ -188,6 +204,7 @@ export function DriverCustomerChatLauncher({ userId, orderId, trackingId, langua
               rows={2}
               maxLength={4000}
               placeholder={t.placeholder}
+              aria-label={t.placeholder}
               className="min-h-[54px] w-full resize-none rounded-2xl border border-halo-line bg-halo-canvas px-3 py-3 text-sm text-halo-navy outline-none focus:border-halo-blue focus:ring-2 focus:ring-halo-blue/10"
             />
             <button type="submit" disabled={sending || !threadId || !body.trim()} className="h-[54px] min-w-[74px] rounded-2xl bg-halo-blue px-4 text-sm font-black text-white shadow-sm disabled:opacity-35">{sending ? "…" : t.send}</button>
@@ -195,6 +212,6 @@ export function DriverCustomerChatLauncher({ userId, orderId, trackingId, langua
           <button type="button" onClick={() => setOpen(false)} className="mt-2 min-h-11 w-full rounded-xl border border-halo-line bg-white text-xs font-black text-halo-navy">{t.close}</button>
         </form>
       </section>
-    </div>}
+    </div>, document.body)}
   </>;
 }
