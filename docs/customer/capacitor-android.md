@@ -2,7 +2,7 @@
 
 The current `apps/customer-mobile-app` customer experience is bundled inside an Android WebView. It is separate from the older Kotlin project in `mobile/customer/android`, and from HALLO Driver. No live website is configured as `server.url`.
 
-- Release namespace: `com.hallotruck.customer`. Debug/testing uses **HALLO Shipper Test**, `com.hallotruck.customer.preview`, version 1.0.5 (6), so a legacy app with another signing certificate cannot prevent a fresh test installation.
+- Release namespace: `com.hallotruck.customer`. Debug/testing uses **HALLO Shipper Test**, `com.hallotruck.customer.preview`, version 1.0.6 (7), so a legacy app with another signing certificate cannot prevent a fresh test installation.
 - Android 8.0/API 26 and newer. Capacitor 8.7.1; Java 21; Node 24.
 - The HALLO Shipper branding master supplies adaptive, round and legacy launcher icons and the Android splash.
 - Optional foreground location is requested only when the customer chooses My Location. Manual address search remains available. There is no background location permission.

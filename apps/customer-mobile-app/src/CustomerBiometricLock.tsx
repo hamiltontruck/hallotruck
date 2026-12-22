@@ -79,8 +79,16 @@ export function CustomerBiometricGate({ userId, children }: { userId: string; ch
     {locked && <section className="customer-biometric-screen" role="dialog" aria-modal="true" aria-label={c.locked}>
       <div><strong>HALLO Shipper</strong><h1>{status ? c.locked : c.checking}</h1>
         {error && <p role="alert">{c.error}</p>}
-        <button type="button" disabled={busy} onClick={() => { void act(); }}>{c.unlock}</button>
-        <button type="button" disabled={busy} onClick={() => { void signOut(); }}>{c.signOut}</button>
+        <button type="button" className="customer-biometric-signout" disabled={busy} onClick={() => { void signOut(); }}>{c.signOut}</button>
+        <button type="button" className="customer-biometric-unlock" aria-label={c.unlock} aria-busy={busy} disabled={busy} onClick={() => { void act(); }}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+            <path d="M5 5a10 10 0 0 1 14 0"/>
+            <path d="M3 13a9 9 0 0 1 18 0c0 2-.1 3.7-.4 5.5"/>
+            <path d="M6 18c.3-1.7.5-3.4.5-5a5.5 5.5 0 0 1 11 0c0 2.4-.3 4.7-.8 7"/>
+            <path d="M8 21c.7-2.6 1-5.2 1-8a3 3 0 0 1 6 0c0 3.3-.4 6.2-1.2 9"/>
+            <path d="M12 13c0 3-.3 5.7-1 8"/>
+          </svg>
+        </button>
       </div>
     </section>}
   </LockContext.Provider>;

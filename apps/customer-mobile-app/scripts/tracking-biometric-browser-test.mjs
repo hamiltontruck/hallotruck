@@ -86,7 +86,8 @@ try {
     await page.evaluate(()=>window.__fixture.emit(false));await page.getByRole('dialog').waitFor();
     assert(await page.locator('#private-account').evaluate(el=>el.closest('[inert]')!==null));
     await page.evaluate(()=>window.__fixture.emit(true));
-    const unlock=page.getByRole('dialog').locator('button').first();await unlock.click();await page.evaluate(()=>window.__fixture.finish(false));
+    await page.screenshot({path:resolve(output,`fingerprint-locked-${language}.png`)});
+    const unlock=page.locator('.customer-biometric-unlock');await unlock.click();await page.evaluate(()=>window.__fixture.finish(false));
     await page.getByRole('alert').waitFor();assert(await page.getByRole('dialog').isVisible());
     await unlock.click();await page.evaluate(()=>window.__fixture.emit(false));await page.evaluate(()=>window.__fixture.finish(true));
     assert(await page.getByRole('dialog').isVisible(),'Stale success must not unlock background app');
@@ -94,14 +95,14 @@ try {
     await unlock.click();await page.evaluate(()=>window.__fixture.finish(true));await page.getByRole('dialog').waitFor({state:'detached'});
     assert.equal(await page.getByRole('textbox',{name:'Draft'}).inputValue(),'booking draft');
     await page.screenshot({path:resolve(output,`fingerprint-${language}.png`)});
-    await page.evaluate(()=>window.__fixture.emit(false));await page.getByRole('dialog').locator('button').last().click();
+    await page.evaluate(()=>window.__fixture.emit(false));await page.locator('.customer-biometric-signout').click();
     await page.waitForFunction(()=>window.__fixture.events.length===2);
     assert.deepEqual(await page.evaluate(()=>window.__fixture.events),['signOut','forgetAccount']);await page.close();
   }
   const cold=await browser.newPage({viewport:{width:360,height:780}});await fixture(cold,{enabled:true});await cold.goto(origin+'?lock');
   await cold.getByRole('dialog').waitFor();assert(await cold.locator('#private-account').evaluate(el=>el.closest('[inert]')!==null));
   assert.equal(await cold.getByRole('textbox',{name:'Draft'}).count(),0,'Cold start must hide account from accessibility');
-  await cold.getByRole('dialog').locator('button').first().click();await cold.evaluate(()=>window.__fixture.finish(true));
+  await cold.locator('.customer-biometric-unlock').click();await cold.evaluate(()=>window.__fixture.finish(true));
   await cold.getByRole('dialog').waitFor({state:'detached'});
   await cold.getByRole('switch').click();await cold.evaluate(()=>window.__fixture.finish(false));await cold.getByRole('alert').waitFor();
   assert.equal(await cold.getByRole('switch').getAttribute('aria-checked'),'true','Cancelled OFF must stay enabled');
