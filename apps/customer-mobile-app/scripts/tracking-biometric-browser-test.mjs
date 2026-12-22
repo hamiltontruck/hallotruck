@@ -55,7 +55,7 @@ async function fixture(page, options={}) {
 }
 try {
   for(const width of [320,360,390,430]){
-    const page=await browser.newPage({viewport:{width,height:780}});await fixture(page);
+    const page=await browser.newPage({viewport:{width,height:780},isMobile:true,hasTouch:true});await fixture(page);
     await page.goto(origin);
     const contact=page.locator('.customer-track-contact');await contact.waitFor();
     await page.locator('.customer-track-page').evaluate(el=>{el.scrollTop=el.scrollHeight});
@@ -64,7 +64,7 @@ try {
       const bounds=await button.boundingBox();assert(bounds.y+bounds.height<=nav.y,`Contact hidden below nav at ${width}`);
     }
     assert.equal(await contact.locator('a').getAttribute('href'),'tel:0911000000');
-    await contact.locator('button').click();await page.getByRole('dialog').waitFor();
+    await contact.locator('button').tap();await page.getByRole('dialog').waitFor();
     const composer=page.getByRole('textbox',{name:'Message driver'});
     const notCovered=locator=>locator.evaluate(el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit)});
     await page.screenshot({path:resolve(output,`chat-open-${width}.png`)});
@@ -74,7 +74,7 @@ try {
     const input=await page.getByRole('textbox',{name:'Message driver'}).boundingBox();assert(input.y>=0&&input.y+input.height<=420);
     assert(await notCovered(composer),`Keyboard composer covered at ${width}px`);
     assert(await notCovered(page.getByRole('button',{name:'Send',exact:true})),`Send covered at ${width}px`);
-    await page.getByRole('button',{name:'Send',exact:true}).click();await page.getByText('Trip update',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Send',exact:true}).tap();await page.getByText('Trip update',{exact:true}).waitFor();
     await page.screenshot({path:resolve(output,`chat-${width}.png`)});await page.close();
   }
   for(const language of ['en','om','am']){
