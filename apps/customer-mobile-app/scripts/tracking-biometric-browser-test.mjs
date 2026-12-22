@@ -25,7 +25,7 @@ const bundle = await build({
   stdin: { contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {CustomerTrackingPage} from './CustomerTrackingPage';import {CustomerBiometricGate,CustomerBiometricSetting} from './CustomerBiometricLock';
     const id='00000000-0000-4000-8000-000000000001';
     const tracking=<div className="customer-app-shell customer-final-shell"><div className="phone-stage customer-final-stage"><CustomerTrackingPage userId={id} onHome={()=>{}} onOrders={()=>{}}/><nav className="customer-final-bottom-nav"><button>Home</button><button>Book</button><button>Orders</button><button>Profile</button></nav></div></div>;
-    createRoot(document.getElementById('root')).render(location.search.includes('lock')?<CustomerBiometricGate userId={id}><main id="private-account"><h1>Customer account</h1><input aria-label="Draft" defaultValue="retained draft"/><CustomerBiometricSetting/></main></CustomerBiometricGate>:tracking);`, resolveDir: resolve(app, 'src'), loader: 'tsx' },
+    const root=createRoot(document.getElementById('root'));window.__changeAccount=(userId)=>root.render(<CustomerBiometricGate userId={userId}><main id="private-account"><h1>Customer account</h1><input aria-label="Draft" defaultValue="retained draft"/><CustomerBiometricSetting/></main></CustomerBiometricGate>);if(location.search.includes('lock'))window.__changeAccount(id);else root.render(tracking);`, resolveDir: resolve(app, 'src'), loader: 'tsx' },
   bundle: true, write: false, format: 'iife', jsx: 'automatic', loader: {'.css':'empty'},
   alias: { react: dirname(require.resolve('react/package.json')), 'react-dom': dirname(require.resolve('react-dom/package.json')) },
   plugins: [{name:'fixtures',setup(api){
@@ -36,7 +36,7 @@ const bundle = await build({
     });
     api.onLoad({filter:/.*/,namespace:'fixture'},({path})=>({loader:'tsx',resolveDir:root,contents:mocks[path]??(path.endsWith('/app')?
       `export const App={addListener:async(n,fn)=>{window.__fixture.listener=fn;return {remove:async()=>{}}}};`:
-      `export const Capacitor={isNativePlatform:()=>window.__fixture.native,getPlatform:()=>window.__fixture.native?'android':'web'};export const registerPlugin=()=>({getStatus:async()=>({...window.__fixture.status}),unlock:async()=>window.__fixture.prompt(),setEnabled:async({enabled})=>{await window.__fixture.prompt();window.__fixture.status.enabled=enabled;return {...window.__fixture.status}},forgetAccount:async()=>{window.__fixture.events.push('forgetAccount')}});`)}));
+      `export const Capacitor={isNativePlatform:()=>window.__fixture.native,getPlatform:()=>window.__fixture.native?'android':'web'};export const registerPlugin=()=>({getStatus:async()=>{if(window.__fixture.blockStatus)await new Promise(resolve=>window.__fixture.releaseStatus=resolve);return {...window.__fixture.status}},unlock:async()=>window.__fixture.prompt(),setEnabled:async({enabled})=>{await window.__fixture.prompt();window.__fixture.status.enabled=enabled;return {...window.__fixture.status}},forgetAccount:async()=>{window.__fixture.events.push('forgetAccount')}});`)}));
   }}],
 });
 const server=createServer((req,res)=>{
@@ -102,6 +102,12 @@ try {
   await cold.getByRole('switch').click();await cold.evaluate(()=>window.__fixture.finish(true));
   await cold.waitForFunction(()=>document.querySelector('[role=switch]').getAttribute('aria-checked')==='false');
   await cold.evaluate(()=>window.__fixture.emit(false));assert.equal(await cold.getByRole('dialog').count(),0,'Disabled lock must not block the app');await cold.close();
+  const swap=await browser.newPage();await fixture(swap);await swap.goto(origin+'?lock');await swap.getByRole('textbox',{name:'Draft'}).waitFor();
+  await swap.evaluate(()=>{window.__fixture.blockStatus=true;window.__changeAccount('00000000-0000-4000-8000-000000000002')});
+  await swap.getByRole('dialog').waitFor();assert.equal(await swap.getByRole('textbox',{name:'Draft'}).count(),0,'A different account must not inherit unlocked UI');
+  await swap.waitForFunction(()=>typeof window.__fixture.releaseStatus==='function');
+  await swap.evaluate(()=>{window.__fixture.status={enabled:true,available:true,locked:true};window.__fixture.releaseStatus()});
+  assert(await swap.getByRole('dialog').isVisible());await swap.close();
   const web=await browser.newPage();await fixture(web,{native:false,enabled:true});await web.goto(origin+'?lock');
   await web.getByRole('heading',{name:'Customer account'}).waitFor();assert.equal(await web.getByRole('switch').count(),0);assert.equal(await web.getByRole('dialog').count(),0);await web.close();
   console.log('PASS: tracking Call/Chat above nav at 320/360/390/430px; chat composer/send with reduced viewport; biometric opt-in, cancellation, stale success, draft retention, sign-out ordering and unchanged web in EN/OM/AM. Native biometric services are mocked.');

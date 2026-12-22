@@ -10,7 +10,11 @@ export function CustomerBiometricGate({ userId, children }: { userId: string; ch
   const native = hasNativeBiometricLock();
   const { language } = useCustomerLanguage();
   const c = biometricCopy(language);
-  const [status, setStatus] = useState<BiometricLockStatus | null>(null);
+  const [storedStatus, setStoredStatus] = useState<{ userId: string; value: BiometricLockStatus | null } | null>(null);
+  const status = storedStatus?.userId === userId ? storedStatus.value : null;
+  function setStatus(value: BiometricLockStatus | null | ((previous: BiometricLockStatus | null) => BiometricLockStatus | null)) {
+    setStoredStatus(previous => ({ userId, value: typeof value === 'function' ? value(previous?.userId === userId ? previous.value : null) : value }));
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const current = useRef(status);
