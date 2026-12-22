@@ -43,7 +43,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: node node_modules/playwright-core/cli.js install --with-deps chromium
       - name: Tracking contact and biometric app-lock fixtures
         run: node apps/customer-mobile-app/scripts/tracking-biometric-browser-test.mjs
       - uses: actions/upload-artifact@v4
