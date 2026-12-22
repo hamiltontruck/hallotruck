@@ -11,7 +11,7 @@ const app = resolve(dirname(new URL(import.meta.url).pathname), '..');
 const root = resolve(app, '../..');
 const output = resolve(root, 'artifacts/shipper-tracking-biometric');
 mkdirSync(output, { recursive: true });
-const css = ['styles.css', 'customer-tracking-v4.css', 'customer-final-ui.css', 'customer-android-responsive.css', 'customer-biometric-lock.css']
+const css = ['styles.css', 'customer-tracking-v4.css', 'customer-final-ui.css', 'customer-android-responsive.css', 'customer-biometric-lock.css', 'customer-smart-places.css']
   .map(file => readFileSync(resolve(app, 'src', file), 'utf8')).join('\n');
 const mocks = {
   'customer-tracking.service': `export const loadCustomerTrackingData=async()=>({orders:[{id:'order',tracking_id:'HT-fixture',status:'in_transit',pickup_address:'Dire Dawa',dropoff_address:'Jimma'}],assignments:[{order_id:'order',driver_name:'Assigned Driver',driver_phone:'0911000000',plate_number:'3-44641'}],liveTrips:[]});export const subscribeCustomerTracking=async()=>()=>{};`,
@@ -24,7 +24,7 @@ const mocks = {
 const bundle = await build({
   stdin: { contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {CustomerTrackingPage} from './CustomerTrackingPage';import {CustomerBiometricGate,CustomerBiometricSetting} from './CustomerBiometricLock';
     const id='00000000-0000-4000-8000-000000000001';
-    const tracking=<div className="customer-app-shell customer-final-shell"><div className="phone-stage customer-final-stage"><CustomerTrackingPage userId={id} onHome={()=>{}} onOrders={()=>{}}/><nav className="customer-final-bottom-nav"><button>Home</button><button>Book</button><button>Orders</button><button>Profile</button></nav></div></div>;
+    const tracking=<div className="customer-app-shell customer-final-shell"><div className="phone-stage customer-final-stage"><CustomerTrackingPage userId={id} onHome={()=>{}} onOrders={()=>{}}/><nav className="customer-final-bottom-nav customer-four-nav"><button>Home</button><button>Book</button><button>Orders</button><button>Profile</button></nav></div></div>;
     const root=createRoot(document.getElementById('root'));window.__changeAccount=(userId)=>root.render(<CustomerBiometricGate userId={userId}><main id="private-account"><h1>Customer account</h1><input aria-label="Draft" defaultValue="retained draft"/><CustomerBiometricSetting/></main></CustomerBiometricGate>);if(location.search.includes('lock'))window.__changeAccount(id);else root.render(tracking);`, resolveDir: resolve(app, 'src'), loader: 'tsx' },
   bundle: true, write: false, format: 'iife', jsx: 'automatic', loader: {'.css':'empty'},
   alias: { react: dirname(require.resolve('react/package.json')), 'react-dom': dirname(require.resolve('react-dom/package.json')) },
@@ -65,9 +65,15 @@ try {
     }
     assert.equal(await contact.locator('a').getAttribute('href'),'tel:0911000000');
     await contact.locator('button').click();await page.getByRole('dialog').waitFor();
+    const composer=page.getByRole('textbox',{name:'Message driver'});
+    const notCovered=locator=>locator.evaluate(el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit)});
+    await page.screenshot({path:resolve(output,`chat-open-${width}.png`)});
+    assert(await notCovered(composer),`Composer covered by navigation at ${width}px`);
     await page.setViewportSize({width,height:420});
     await page.getByRole('textbox',{name:'Message driver'}).fill('Trip update');
     const input=await page.getByRole('textbox',{name:'Message driver'}).boundingBox();assert(input.y>=0&&input.y+input.height<=420);
+    assert(await notCovered(composer),`Keyboard composer covered at ${width}px`);
+    assert(await notCovered(page.getByRole('button',{name:'Send',exact:true})),`Send covered at ${width}px`);
     await page.getByRole('button',{name:'Send',exact:true}).click();await page.getByText('Trip update',{exact:true}).waitFor();
     await page.screenshot({path:resolve(output,`chat-${width}.png`)});await page.close();
   }
