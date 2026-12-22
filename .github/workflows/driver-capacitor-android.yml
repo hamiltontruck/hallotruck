@@ -106,3 +106,4 @@ jobs:
       - run: npm ci
       - run: node node_modules/playwright-core/cli.js install --with-deps chromium
       - run: node apps/driver-mobile-app/scripts/biometric-browser-test.mjs
+      - run: node apps/driver-mobile-app/scripts/google-login-browser-test.mjs
