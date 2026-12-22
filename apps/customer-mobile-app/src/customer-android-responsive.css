@@ -270,8 +270,8 @@ body {
 
 .customer-final-stage > .customer-track-page {
   padding-top: max(10px, env(safe-area-inset-top));
-  padding-bottom: max(18px, env(safe-area-inset-bottom));
-  scroll-padding-bottom: max(18px, env(safe-area-inset-bottom));
+  padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(104px + env(safe-area-inset-bottom));
 }
 
 .customer-final-stage .customer-track-full-map .customer-track-v4__map {

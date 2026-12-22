@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CustomerBiometricGate } from './CustomerBiometricLock';
 import type { CustomerIdentity } from "./auth/CustomerAuthBoundary";
 import { CustomerBookingJourney } from "./CustomerBookingJourney";
 import { CustomerHomePage } from "./CustomerHomePage";
@@ -178,7 +179,7 @@ export default function App({ identity }: { identity: CustomerIdentity }) {
     content = <CustomerProfilePage userId={identity.userId} onSavedLocations={() => navigate("saved")} onHelp={() => navigate("help")} onSettings={() => navigate("settings")}/>;
   }
 
-  return <div className="customer-app-shell customer-final-shell"><div className="phone-stage customer-final-stage">
+  return <CustomerBiometricGate userId={identity.userId}><div className="customer-app-shell customer-final-shell"><div className="phone-stage customer-final-stage">
     {!bookingOpen && content}
     <BottomNav page={page} bookingOpen={bookingOpen} setPage={navigate} onBook={openBooking}/>
     {bookingStarted && <div className="customer-booking-layer" hidden={!bookingOpen} inert={!bookingOpen} aria-hidden={!bookingOpen}><CustomerBookingJourney
@@ -203,5 +204,5 @@ export default function App({ identity }: { identity: CustomerIdentity }) {
       onCreated={handleOrderCreated}
       onViewOrder={(orderId) => { setBookingOpen(false); openOrder(orderId); }}
     /></div>}
-  </div></div>;
+  </div></div></CustomerBiometricGate>;
 }

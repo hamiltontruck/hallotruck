@@ -33,3 +33,22 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+  tracking-biometric-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Tracking contact and biometric app-lock fixtures
+        run: node apps/customer-mobile-app/scripts/tracking-biometric-browser-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shipper-tracking-biometric-browser
+          path: artifacts/shipper-tracking-biometric
+          if-no-files-found: ignore
