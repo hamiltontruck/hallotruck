@@ -84,7 +84,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: cd apps/driver-mobile-app/android && ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace
+          script: cd apps/driver-mobile-app/android && ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
       - name: Native test reports
         if: always()
         uses: actions/upload-artifact@v4
