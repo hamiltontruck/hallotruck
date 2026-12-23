@@ -1,25 +1,22 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { HALLOWebV2PremiumLogisticsLanding } from "./components/generated/HALLOWebV2PremiumLogisticsLanding";
-import { HALLOAdminCEOExecutiveControlCenterV2 } from "./components/generated/HALLOAdminCEOExecutiveControlCenterV2";
 import "./style.css";
 
-const path = window.location.pathname.replace(/\/$/, "");
-const isAdminDesign = path === "/admin-design";
+const AdminDesign = import.meta.env.DEV
+  ? lazy(() => import("./components/generated/HALLOAdminCEOExecutiveControlCenterV2")
+      .then(module => ({ default: module.HALLOAdminCEOExecutiveControlCenterV2 })))
+  : null;
 
 function App() {
-  return (
-    <>
-      <div className="v2-preview-banner" role="status">
-        HALLO WEB V2 — DESIGN PREVIEW ONLY · NO LIVE SUPABASE OR GPS DATA
-        <nav aria-label="V2 design preview navigation">
-          <a href="/">Landing design</a>
-          <a href="/admin-design">Admin/CEO design</a>
-        </nav>
-      </div>
-      {isAdminDesign ? <HALLOAdminCEOExecutiveControlCenterV2 /> : <HALLOWebV2PremiumLogisticsLanding />}
-    </>
-  );
+  const path = window.location.pathname.replace(/\/+$/, "") || "/";
+  if (path === "/admin-design" && AdminDesign) {
+    return <Suspense fallback={<p>Loading local design…</p>}><AdminDesign /></Suspense>;
+  }
+  if (path !== "/") {
+    return <main className="v2-not-found"><h1>Page unavailable</h1><p><a href="/">Return to HALLO</a></p></main>;
+  }
+  return <HALLOWebV2PremiumLogisticsLanding />;
 }
 
 createRoot(document.getElementById("root")!).render(<React.StrictMode><App /></React.StrictMode>);

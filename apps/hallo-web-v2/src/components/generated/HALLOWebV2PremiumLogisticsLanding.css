@@ -5,6 +5,9 @@
 @media(max-width:390px){.hallo-wrap{padding-left:16px;padding-right:16px}.hallo-brand-name b{font-size:16px}.hallo-brand-name small{letter-spacing:1.7px}.hallo-actions{gap:8px}.hallo-hero-buttons{flex-direction:column;align-items:stretch}.hallo-ghost{justify-content:center}.hallo-visual{height:320px}.hallo-floating-card{left:12px;right:12px;bottom:39px;padding:10px}.hallo-floating-card b{font-size:10px}.hallo-floating-card div span{font-size:9px}.hallo-city strong{font-size:14px}.hallo-city-a{top:66%}.hallo-role-tabs button span{display:none}.hallo-steps{grid-template-columns:1fr}.hallo-network-cards{grid-template-columns:1fr}.hallo-hero-bottom{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.hallo-v2 *{scroll-behavior:auto!important;transition:none!important}}
 
+.hallo-portal-links { display: flex; flex-wrap: wrap; gap: 12px; }
+.hallo-portal-links a { text-decoration: none; }
+.hallo-portal-links a:focus-visible { outline: 2px solid #f7d184; outline-offset: 3px; }
 .hallo-slide-controls { display:flex; justify-content:center; gap:4px; align-items:stretch; }
 .hallo-slide-controls button { min-height:44px; min-width:0; flex:1; border:1px solid #ffffff38; border-radius:6px; background:#102d3a; color:#f9f4e8; padding:4px; font:inherit; line-height:1.15; letter-spacing:0; white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
 .hallo-slide-controls .hallo-slide-arrow { flex:0 0 32px; font-size:21px; }
