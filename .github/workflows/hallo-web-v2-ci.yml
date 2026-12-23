@@ -37,3 +37,34 @@ jobs:
         run: npm run build
       - name: Confirm V2 output
         run: test -f dist/index.html
+      - name: Install Playwright
+        run: npm install --no-save --package-lock=false playwright@1.56.1
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Production bundle exclusion
+        run: |
+          if find dist -type f -name '*HALLOAdminCEO*' | grep -q .; then
+            echo "Admin design asset found"
+            exit 1
+          fi
+
+      - name: V2 browser QA
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" || true' EXIT
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:4173/ >/dev/null && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/ >/dev/null
+          node qa/browser.mjs
+
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hallo-web-v2-browser-qa
+          path: apps/hallo-web-v2/qa-evidence/
