@@ -18,6 +18,7 @@ export type FinanceOrder = {
   customer_name: string | null;
   driver_id: string | null;
   truck_id: string | null;
+  plate_number?: string | null;
   pickup_address: string;
   dropoff_address: string;
   vehicle_type: string;

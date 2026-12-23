@@ -1,3 +1,7 @@
+import { isCustomerNative, openNativeGoogleSignIn } from '../native/customer-native';
+import { nativeGoogleWasCancelled } from '../native/google-native-sign-in';
+import { CustomerInformationLinks } from "../CustomerInformation";
+import { customerIdleSessionKey, startCustomerIdleSession } from "./customer-idle-session";
 import { Mail, LockKeyhole, Eye, EyeOff } from "lucide-react";
 import wordmark from "./assets/wordmark.webp";
 import splashImage from "./assets/splash.webp";
@@ -28,6 +32,8 @@ import {
   sanitizeCustomerFullName,
   sanitizeEthiopianPhoneInput,
 } from "./customer-auth-validation";
+import { beginCustomerGoogleSignIn } from "./google-sign-in";
+import { captureAnalyticsEvent } from "../services/analytics";
 
 export type CustomerIdentity = {
   userId: string;
@@ -376,7 +382,7 @@ function AuthForm({ busy, error, notice, language, setLanguage, onSignIn, onSign
     setResetBusy(true);
     try {
       const { error: resetError } = await customerSupabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: new URL("../", window.location.href).href,
+        redirectTo: isCustomerNative() ? "https://hamiltontruck.github.io/hallotruck/customer-mobile/" : new URL("../", window.location.href).href,
       });
       if (resetError) throw resetError;
       setResetFeedback({ message: language === "en" ? "If an account exists for this email, a reset link will arrive shortly." : language === "om" ? "Imeelii kanaan akkaawuntiin yoo jiraate, linkiin haaromsuu siif ergama." : "በዚህ ኢሜይል መለያ ካለ፣ የማደሻ አገናኝ ይደርሳል።", kind: "success" });
@@ -426,6 +432,7 @@ function AuthForm({ busy, error, notice, language, setLanguage, onSignIn, onSign
             {mode === "signup" && <label className="customer-entry-terms"><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} disabled={busy}/><span>{language === "om" ? "Ulaagaa fi Haala irratti walii gala" : language === "am" ? "በውሎች እና ሁኔታዎች እስማማለሁ" : "I agree to the Terms & Conditions"}</span></label>}
             <button className="customer-entry-primary" type="submit" disabled={busy || !formReady}>{busy ? (mode === "signup" ? text.creating : text.verifying) : (mode === "signup" ? text.createAccount : text.signIn)}</button>
           </form>
+          <CustomerInformationLinks/>
           {mode === "login" && <>
             <div className="customer-entry-divider">{language === "om" ? "ykn" : language === "am" ? "ወይም" : "or"}</div>
             <button type="button" className="customer-entry-google" disabled={busy} onClick={() => void onGoogleSignIn()}><img src={googleMark} width="20" height="20" alt=""/>{text.continueWithGoogle}</button>
@@ -538,17 +545,29 @@ export function CustomerAuthBoundary({ children }: CustomerAuthBoundaryProps) {
   const [state, setState] = useState<AuthState>(() => customerSupabaseConfigured ? { kind: "booting" } : { kind: "configuration-error" });
   const [authenticating, setAuthenticating] = useState(false);
   const [showSplash, setShowSplash] = useState(() => typeof window !== "undefined" && window.sessionStorage.getItem("hallo-customer-splash-seen") !== "1");
+  const [idleKey, setIdleKey] = useState<string | null>(null);
+  const idleSigningOutRef = useRef(false);
   const requestIdRef = useRef(0);
   const loginLockRef = useRef(false);
   const text = COPY[language];
 
   useEffect(() => {
+    const syncLanguage = () => setLanguage(storedLanguage());
+    window.addEventListener("hallo-customer-language-change", syncLanguage);
+    window.addEventListener("storage", syncLanguage);
+    return () => { window.removeEventListener("hallo-customer-language-change", syncLanguage); window.removeEventListener("storage", syncLanguage); };
+  }, []);
+
+  useEffect(() => {
     document.documentElement.lang = language;
     window.localStorage.setItem(LANGUAGE_KEY, language);
+    window.dispatchEvent(new Event("hallo-customer-language-change"));
     setState((current) => current.kind === "signed-out" ? { kind: "signed-out", error: null, notice: null } : current);
   }, [language]);
 
   const resolveSession = useCallback(async (session: Session | null) => {
+    if (idleSigningOutRef.current) return;
+    setIdleKey(session ? customerIdleSessionKey(session) : null);
     const client = customerSupabase;
     const requestId = ++requestIdRef.current;
     if (!client) { setState({ kind: "configuration-error" }); return; }
@@ -582,6 +601,39 @@ export function CustomerAuthBoundary({ children }: CustomerAuthBoundaryProps) {
     return () => { active = false; ++requestIdRef.current; listener.subscription.unsubscribe(); };
   }, [language, resolveSession]);
 
+  useEffect(() => {
+    const failed = () => { loginLockRef.current = false; setAuthenticating(false); setState({kind:'signed-out',error:friendlyAuthError(undefined,language),notice:null}); };
+    window.addEventListener('hallo-native-auth-error', failed);
+    return () => window.removeEventListener('hallo-native-auth-error', failed);
+  }, [language]);
+
+  const idleEnabled = state.kind === "allowed";
+  useEffect(() => {
+    if (!idleEnabled || !idleKey) return;
+    return startCustomerIdleSession({
+      key: idleKey,
+      storage: { getItem: key => window.localStorage.getItem(key), setItem: (key, value) => window.localStorage.setItem(key, value) },
+      window,
+      document,
+      onExpire: () => {
+        idleSigningOutRef.current = true;
+        loginLockRef.current = true;
+        ++requestIdRef.current;
+        setIdleKey(null);
+        setShowSplash(false);
+        setAuthenticating(true);
+        setState({ kind: "booting" });
+        void customerSupabase?.auth.signOut({ scope: "local" }).catch(() => undefined).finally(() => {
+          ++requestIdRef.current;
+          idleSigningOutRef.current = false;
+          loginLockRef.current = false;
+          setAuthenticating(false);
+          setState({ kind: "signed-out", error: null, notice: null });
+        });
+      },
+    });
+  }, [idleEnabled, idleKey]);
+
   async function signIn(email: string, password: string) {
     const client = customerSupabase;
     if (!client || loginLockRef.current) return;
@@ -591,9 +643,11 @@ export function CustomerAuthBoundary({ children }: CustomerAuthBoundaryProps) {
       const { data, error } = await client.auth.signInWithPassword({ email, password });
       if (error) throw error;
       await resolveSession(data.session);
+      captureAnalyticsEvent("login_succeeded", { outcome: "success", source: "email_login" });
     } catch (error) {
       const message = error instanceof Error ? error.message : undefined;
       const localValidation = message && [text.emailInvalid, text.passwordInvalid].includes(message as never);
+      captureAnalyticsEvent("login_failed", { outcome: "failed", source: "email_login", reason_code: "login_unavailable" });
       setState({ kind: "signed-out", error: localValidation ? message! : friendlyAuthError(message, language), notice: null });
     } finally { loginLockRef.current = false; setAuthenticating(false); }
   }
@@ -634,14 +688,12 @@ export function CustomerAuthBoundary({ children }: CustomerAuthBoundaryProps) {
     setAuthenticating(true);
     setState({ kind: "signed-out", error: null, notice: null });
     try {
+      if (await openNativeGoogleSignIn(client)) { setAuthenticating(false); loginLockRef.current = false; return; }
       const redirectTo = `${window.location.origin}${window.location.pathname}`;
-      const { error } = await client.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo },
-      });
-      if (error) throw error;
+      const url = await beginCustomerGoogleSignIn(client, redirectTo);
+      window.location.assign(url);
     } catch (error) {
-      setState({ kind: "signed-out", error: friendlyAuthError(error instanceof Error ? error.message : undefined, language), notice: null });
+      setState({ kind: "signed-out", error: nativeGoogleWasCancelled(error) ? null : friendlyAuthError(error instanceof Error ? error.message : undefined, language), notice: null });
       setAuthenticating(false);
       loginLockRef.current = false;
     }

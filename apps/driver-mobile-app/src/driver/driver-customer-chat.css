@@ -1,0 +1,7 @@
+.driver-customer-chat-shell{position:fixed;left:0;right:0;z-index:150;overflow:hidden;background:#eef3f8;isolation:isolate;container-type:size;container-name:driver-chat}
+.driver-customer-chat-dialog{display:flex;flex-direction:column;width:100%;max-width:560px;height:100%;min-height:0;margin:0 auto;background:#fff;color:#10213d;box-shadow:0 0 60px #10213d1f}
+.driver-customer-chat-dialog>header,.driver-customer-chat-dialog>[data-driver-chat-summary],.driver-customer-chat-dialog>form{flex-shrink:0}
+.driver-customer-chat-dialog>[data-driver-chat-messages]{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.driver-customer-chat-dialog>form{margin:0;padding-bottom:max(10px,env(safe-area-inset-bottom));background:#fff}
+.driver-customer-chat-dialog textarea{font-size:16px;max-height:96px}
+@container driver-chat (max-height:520px){.driver-customer-chat-dialog>[data-driver-chat-summary]{display:none}.driver-customer-chat-dialog>header{padding-top:8px;padding-bottom:8px}.driver-customer-chat-dialog>header p{display:none}.driver-customer-chat-dialog>form>button{display:none}.driver-customer-chat-dialog textarea{height:54px;min-height:44px}}

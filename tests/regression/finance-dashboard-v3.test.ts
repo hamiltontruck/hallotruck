@@ -118,12 +118,12 @@ test("Finance route remains behind AdminGate for refresh and direct navigation",
 });
 
 test("AdminGate uses database profile role/status and handles failed lookup securely", () => {
-  assert.match(adminGate, /supabase\.auth\.getSession\(\)/i);
+  assert.match(adminGate, /if \(check !== revision\) return;/i);
   assert.match(adminGate, /onAuthStateChange/i);
   assert.match(adminGate, /from\("profiles"\)[\s\S]*select\("role,driver_status"\)/i);
   assert.match(adminGate, /canAccessAdminWorkspace\(role, profile\?\.driver_status\)/i);
   assert.match(adminGate, /This account does not have CEO or Admin access/i);
-  assert.match(adminGate, /profileError \|\| !canAccessAdminWorkspace/i);
+  assert.match(adminGate, /!profileError && canAccessAdminWorkspace/i);
   assert.doesNotMatch(adminGate, /app_metadata|user_metadata|localStorage|routeParams|email\.endsWith/i);
 });
 

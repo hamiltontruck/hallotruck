@@ -69,6 +69,12 @@ function customerMobileVehicleImage(sharedImage: string | undefined) {
   return `${import.meta.env.BASE_URL}../vehicles/${filename}`;
 }
 
+const suppliedPhotos: Record<string, string> = {
+  "isuzu-5-ton": "hallo-isuzu-5-ton.jpg",
+  "dry-cargo": "hallo-isuzu-cargo.jpg",
+  "truck-22-ton": "hallo-heavy-cargo.jpg",
+};
+
 export const CUSTOMER_TRUCKS: readonly CustomerTruckOption[] = VEHICLE_LABELS.map(([key, label]) => {
   const capacityTons = vehicleCapacityTons[label.toLowerCase()] ?? 0;
   const presentation = getVehiclePresentation(label);
@@ -76,8 +82,8 @@ export const CUSTOMER_TRUCKS: readonly CustomerTruckOption[] = VEHICLE_LABELS.ma
     key,
     label,
     capacityTons,
-    image: customerMobileVehicleImage(presentation?.image),
-    imageAlt: presentation?.alt ?? `${label} cargo vehicle`,
+    image: customerMobileVehicleImage(suppliedPhotos[key] ?? presentation?.image),
+    imageAlt: suppliedPhotos[key] ? `${label} cargo truck` : presentation?.alt ?? `${label} cargo vehicle`,
   };
 });
 

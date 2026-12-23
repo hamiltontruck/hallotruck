@@ -45,7 +45,7 @@ test("booking is a real Route Truck Cargo Quote Review Success state machine", (
   assert.doesNotMatch(booking, /Math\.random\(\).*quote|hardcoded quote/i);
   assert.match(booking, /const truckFitsCargo = cargoTons <= 0 \|\| cargoTons <= truck\.capacityTons/);
   assert.match(booking, /const fits = cargoTons <= 0 \|\| cargoTons <= option\.capacityTons/);
-  assert.match(booking, /disabled=\{!truckReady\}/);
+  assert.match(booking, /disabled=\{!truckReady \|\| !serviceDateReady\}/);
 });
 
 test("home and order details are wired to real Customer-owned data services", () => {
@@ -116,7 +116,7 @@ test("smart mobile layouts keep Orders compact and Tracking immersive", () => {
   assert.match(orders, /expanded=\{expanded\[order\.id\] \?\? false\}/);
   assert.match(orders, /customer-v4-actions__track/);
   assert.match(orders, /customer-v4-details[\s\S]*CustomerAssignmentCard/);
-  assert.match(app, /!bookingOpen && page !== "track" && <BottomNav/);
+  assert.match(app, /<BottomNav page=\{page\} bookingOpen=\{bookingOpen\}/);
   assert.match(androidCss, /\.customer-track-full-map \.customer-track-v4__map/);
   assert.match(androidCss, /height: clamp\(360px, 58dvh, 520px\)/);
   assert.match(androidCss, /customer-v4-order-card \.customer-v4-assignment__body[\s\S]*grid-template-columns: repeat\(2/);
@@ -152,9 +152,9 @@ test("booking exposes a future service date through review and customer order re
 });
 
 
-test("center booking navigation uses a white truck with forward arrow", () => {
-  assert.match(appNav, /customer-final-nav-truck/);
-  assert.match(appNav, /customer-final-nav-arrow/);
+test("four-tab navigation includes a labelled Book destination", () => {
+  assert.match(appNav, /customer-four-nav/);
+  assert.match(appNav, /page: "book"/);
 });
 
 

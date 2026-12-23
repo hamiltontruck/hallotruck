@@ -1,3 +1,11 @@
+// Distributable APKs must never silently ship the CI example backend.
+if (process.env.DRIVER_ANDROID_BUILD === '1') {
+  if (process.env.VITE_SUPABASE_URL !== 'https://febgayjolfrooaqenlje.supabase.co') throw new Error('Driver APK requires the production HALLO backend.');
+  const key = process.env.VITE_SUPABASE_ANON_KEY || '';
+  let publicKey = key.startsWith('sb_publishable_');
+  try { publicKey ||= JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString()).role === 'anon'; } catch {}
+  if (!publicKey) throw new Error('Driver APK requires a public Supabase key.');
+}
 import { existsSync, readFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
 

@@ -1,5 +1,6 @@
+import { validDirectBankDetails } from "./driver-direct-bank.model.js";
 export type DriverSelectedPaymentMethod = "cash" | "bank_telebirr";
-export type DriverTripPaymentResult = "cash_received" | "bank_telebirr" | "payment_not_received";
+export type DriverTripPaymentResult = "cash_received" | "bank_telebirr" | "bank_received_by_driver" | "payment_not_received";
 
 export type DriverDeliveryProofDraft = {
   recipientName: string;
@@ -9,6 +10,8 @@ export type DriverDeliveryProofDraft = {
   paymentResult: DriverTripPaymentResult | "";
   amountCollected: string;
   paymentNote: string;
+  bankProvider?: string;
+  bankReference?: string;
 };
 
 export type DriverDeliveryValidationContext = {
@@ -25,6 +28,8 @@ export type DriverDeliveryValidationResult =
       paymentResult: DriverTripPaymentResult;
       amountCollected: number | null;
       paymentNote: string;
+      bankProvider?: string;
+      bankReference?: string;
     }
   | { ok: false; error: string };
 
@@ -55,7 +60,16 @@ function normalizedNote(value: string, maxLength: number): string {
 export function allowedDriverPaymentResults(
   method: DriverSelectedPaymentMethod,
 ): DriverTripPaymentResult[] {
-  return method === "cash" ? ["cash_received"] : ["bank_telebirr"];
+  return method === "cash" ? ["cash_received"] : ["bank_telebirr", "bank_received_by_driver", "payment_not_received"];
+}
+
+export function isExactDriverCollection(amount: string, tripAmountEtb: number | null): boolean {
+  const collected = Number(amount);
+  return tripAmountEtb !== null
+    && Number.isFinite(tripAmountEtb)
+    && tripAmountEtb > 0
+    && Number.isFinite(collected)
+    && Math.abs(collected - tripAmountEtb) <= 0.005;
 }
 
 export function validateDriverDeliveryProofDraft(
@@ -92,12 +106,12 @@ export function validateDriverDeliveryProofDraft(
   }
 
   let amountCollected: number | null = null;
-  if (draft.paymentResult === "cash_received" || draft.paymentResult === "bank_telebirr") {
+  if (draft.paymentResult === "cash_received" || draft.paymentResult === "bank_telebirr" || draft.paymentResult === "bank_received_by_driver") {
     if (context.tripAmountEtb === null || !Number.isFinite(context.tripAmountEtb) || context.tripAmountEtb <= 0) {
       return { ok: false, error: "The required trip amount is unavailable. Refresh the trip before finishing." };
     }
     const amount = Number(draft.amountCollected);
-    if (!Number.isFinite(amount) || Math.abs(amount - context.tripAmountEtb) > 0.005) {
+    if (!isExactDriverCollection(draft.amountCollected, context.tripAmountEtb)) {
       return {
         ok: false,
         error: `Enter the exact collected amount: ETB ${context.tripAmountEtb.toLocaleString()}.`,
@@ -106,6 +120,10 @@ export function validateDriverDeliveryProofDraft(
     amountCollected = amount;
   }
 
+  if (draft.paymentResult === "bank_received_by_driver"
+      && !validDirectBankDetails(draft.bankProvider ?? "", draft.bankReference ?? "")) {
+    return { ok: false, error: "Choose your bank and enter the actual transaction reference." };
+  }
   return {
     ok: true,
     recipientName,
@@ -113,6 +131,8 @@ export function validateDriverDeliveryProofDraft(
     paymentResult: draft.paymentResult,
     amountCollected,
     paymentNote: normalizedNote(draft.paymentNote, MAX_PAYMENT_NOTE_LENGTH),
+    bankProvider: draft.bankProvider,
+    bankReference: draft.bankReference?.trim(),
   };
 }
 
@@ -123,4 +143,11 @@ export function deliveryPhotoExtension(file: File): string {
   if (mime === "image/heic") return "heic";
   if (mime === "image/heif") return "heif";
   return "jpg";
+}
+
+
+export function isBankPaymentCompletionError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return error.message.includes("No HALLO Bank / Telebirr platform payment exists for this order")
+    || error.message.includes("Bank / Telebirr payment must equal the trip amount");
 }

@@ -13,45 +13,51 @@ export function AdminGate({ children }: { children: ReactNode }) {
   const [resetSent, setResetSent] = useState(false);
 
   useEffect(() => {
-    let current = true;
-    async function check(session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"]) {
+    let revision = 0;
+    let userId: string | undefined;
+    let timer: number | undefined;
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const check = ++revision;
+      window.clearTimeout(timer);
+      if (userId !== session?.user.id) {
+        userId = session?.user.id;
+        setAllowed(false);
+      }
       if (!session) {
-        if (current) { setAllowed(false); setLoading(false); }
+        setAllowed(false);
+        setLoading(false);
         return;
       }
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("role,driver_status")
-        .eq("id", session.user.id)
-        .maybeSingle();
-      if (!current) return;
-      const role = String(profile?.role ?? "");
-      const authorized = !profileError && canAccessAdminWorkspace(role, profile?.driver_status);
-      setAllowed(authorized);
-      if (!authorized) setError(profileError?.message ?? "This account does not have CEO or Admin access.");
-      else setError("");
-      setLoading(false);
-    }
-    void supabase.auth.getSession().then(({ data }) => check(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => { window.setTimeout(() => void check(session), 0); });
-    return () => { current = false; data.subscription.unsubscribe(); };
+      timer = window.setTimeout(async () => {
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("role,driver_status")
+          .eq("id", session.user.id)
+          .maybeSingle();
+        if (check !== revision) return;
+        const role = String(profile?.role ?? "");
+        const authorized = !profileError && canAccessAdminWorkspace(role, profile?.driver_status);
+        setAllowed(authorized);
+        setError(authorized ? "" : profileError?.message ?? "This account does not have CEO or Admin access.");
+        setLoading(false);
+      }, 0);
+    });
+    return () => {
+      revision++;
+      window.clearTimeout(timer);
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   async function login(event: FormEvent) {
     event.preventDefault();
-    setLoading(true); setError("");
-    const { data, error: loginError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (loginError) { setError(loginError.message); setLoading(false); return; }
-    const { data: profile, error: profileError } = await supabase.from("profiles").select("role,driver_status").eq("id", data.user.id).maybeSingle();
-    const role = String(profile?.role ?? "");
-    if (profileError || !canAccessAdminWorkspace(role, profile?.driver_status)) {
-      await supabase.auth.signOut();
-      setError(profileError?.message ?? "This account does not have CEO or Admin access.");
+    setLoading(true);
+    setError("");
+    const { error: loginError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (loginError) {
+      setError(loginError.message);
       setLoading(false);
-      return;
     }
-    setAllowed(true);
-    setLoading(false);
   }
 
   async function requestPasswordReset(event: FormEvent) {
@@ -80,17 +86,17 @@ export function AdminGate({ children }: { children: ReactNode }) {
       <p className="text-xs text-white/25">Hamilton Truck Transportation</p>
     </section>
     <section className="p-6 sm:p-12 grid place-items-center">
-      <form onSubmit={resetMode ? requestPasswordReset : login} className="w-full max-w-md bg-white text-asphalt p-7 sm:p-10">
+      <form onSubmit={resetMode ? requestPasswordReset : login} className="w-full min-w-0 max-w-md bg-white p-5 text-asphalt min-[360px]:p-7 sm:p-10">
         <span className="inline-flex w-12 h-12 items-center justify-center bg-amber font-display font-bold">HT</span>
         <h2 className="font-display font-bold text-3xl mt-7">{resetMode ? "Reset Admin password" : "CEO / Admin login"}</h2>
         <p className="text-sm text-steel mt-2">{resetMode ? "Enter your authorized email. We will send a secure password-reset link." : "Sign in with your authorized company account."}</p>
-        {error && <p className="mt-5 bg-route/10 border border-route/30 text-route text-sm p-3">{error}</p>}
+        {error && <p role="alert" className="mt-5 bg-route/10 border border-route/30 text-route text-sm p-3">{error}</p>}
         {resetSent && <p className="mt-5 border border-emerald-700/30 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">Reset email sent. Open the newest email and tap “Reset password”.</p>}
-        <label className="block text-xs font-semibold mt-7 mb-2">Email address</label>
-        <input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border border-asphalt/20 px-4 py-3 outline-none focus:border-amber" placeholder="ceo@hallotruck.com" />
+        <label htmlFor="admin-email" className="block text-xs font-semibold mt-7 mb-2">Email address</label>
+        <input id="admin-email" required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border border-asphalt/20 px-4 py-3 outline-none focus:border-amber" placeholder="ceo@hallotruck.com" />
         {!resetMode && <>
-          <label className="block text-xs font-semibold mt-5 mb-2">Password</label>
-          <input required minLength={6} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full border border-asphalt/20 px-4 py-3 outline-none focus:border-amber" placeholder="••••••••" />
+          <label htmlFor="admin-password" className="block text-xs font-semibold mt-5 mb-2">Password</label>
+          <input id="admin-password" required minLength={6} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full border border-asphalt/20 px-4 py-3 outline-none focus:border-amber" placeholder="••••••••" />
         </>}
         <button disabled={loading} className="w-full bg-asphalt text-white py-4 mt-7 font-semibold hover:bg-line disabled:opacity-60">{loading ? "Please wait…" : resetMode ? "Send reset email" : "Open control center"}</button>
         <button type="button" onClick={() => { setResetMode((value) => !value); setResetSent(false); setError(""); }} className="block w-full text-center text-xs font-semibold text-amber-dim mt-5">{resetMode ? "Back to Admin login" : "Forgot password?"}</button>

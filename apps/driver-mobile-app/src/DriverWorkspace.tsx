@@ -1,3 +1,4 @@
+import { DriverBiometricGate } from "./DriverBiometricLock";
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { DriverActiveTripView } from "./driver/DriverActiveTripView";
 import { DriverHomeView, type DriverWorkspaceDestination } from "./driver/DriverHomeView";
@@ -130,7 +131,7 @@ export function DriverWorkspace({ userId }: { userId: string }) {
     content = <DriverProfileView userId={userId} fallbackName={driverName} language={language} onSignOut={() => void supabase.auth.signOut()} />;
   }
 
-  return <div
+  return <DriverBiometricGate userId={userId} language={language}><div
     className="driver-app mx-auto min-h-screen w-full max-w-[560px] bg-halo-canvas text-halo-navy shadow-[0_0_60px_rgba(16,33,61,.08)]"
     data-driver-v4-workspace
   >
@@ -181,19 +182,19 @@ export function DriverWorkspace({ userId }: { userId: string }) {
     </DriverWorkspaceErrorBoundary>
 
     <nav
-      className="sticky bottom-0 z-40 grid grid-cols-5 border-t border-halo-line bg-white/95 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl"
+      className="driver-bottom-nav sticky bottom-0 z-40 grid grid-cols-5 border-t border-halo-line bg-white/95 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl"
       aria-label={t.shell.nav.home + " / " + t.shell.nav.jobs + " / " + t.shell.nav.trip}
     >
       {tabs.map((item) => <button
         key={item.id}
         type="button"
         onClick={() => setTab(item.id)}
-        className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[9px] font-bold ${tab === item.id ? "text-halo-blue" : "text-halo-muted"}`}
+        className="driver-bottom-tab flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[9px] font-bold"
         aria-current={tab === item.id ? "page" : undefined}
       >
         <b className="text-lg leading-none">{item.icon}</b>
         <span className="max-w-full truncate">{t.shell.nav[item.id]}</span>
       </button>)}
     </nav>
-  </div>;
+  </div></DriverBiometricGate>;
 }

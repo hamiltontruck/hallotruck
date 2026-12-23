@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { customerSupabase } from "./auth/customer-supabase";
+import { CustomerBiometricSetting } from './CustomerBiometricLock';
 import { updateCustomerMobileProfile } from "./customer-profile.service";
 import { useCustomerLanguage } from "./customer-language";
 import { getCustomerFinalCopy } from "./customer-final-copy";
@@ -181,6 +182,8 @@ export function CustomerProfileV4Page({ userId, onSavedLocations, onHelp, onSett
         <button type="button" onClick={onSettings} disabled={!onSettings}><span>文</span><b>{finalCopy.languageSettings}</b><em>›</em></button>
         <button type="button" onClick={onHelp} disabled={!onHelp}><span>?</span><b>{finalCopy.helpSupport}</b><em>›</em></button>
       </section>
+
+      <CustomerBiometricSetting/>
 
       <section className="customer-v4-card customer-v4-avatar-card">
         <div className="customer-v4-avatar-card__top">

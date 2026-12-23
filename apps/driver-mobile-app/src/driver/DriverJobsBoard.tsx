@@ -208,7 +208,7 @@ export function DriverJobsBoard({ userId, fullName, onOpenTrip = () => undefined
   }
 
   async function claim(job: DriverAvailableJob) {
-    if (claimLockRef.current) return;
+    if (claimLockRef.current || job.acceptanceBlockReason) return;
     const truckId = selectedTruckIds[job.id];
     if (!truckId) { setError(t.jobs.chooseTruckError); await loadTruckOptions(job.id); return; }
     claimLockRef.current = true;
@@ -256,7 +256,7 @@ export function DriverJobsBoard({ userId, fullName, onOpenTrip = () => undefined
       {snapshot?.activeTrip && <ActiveTripCard snapshot={snapshot} onOpenTrip={onOpenTrip} language={language} />}
       {snapshot && <ScheduledTrips trips={snapshot.scheduledTrips} language={language} />}
 
-      {snapshot && <section className="grid grid-cols-2 gap-3" aria-label={t.jobs.title}><div className="rounded-[20px] border border-halo-line bg-white p-4 shadow-halo-card"><p className="text-xl font-black text-halo-navy">{jobs.length}</p><p className="mt-1 text-[10px] font-bold text-halo-muted">{t.jobs.openJobs}</p></div><div className="rounded-[20px] border border-halo-line bg-white p-4 shadow-halo-card"><p className="truncate text-base font-black text-halo-blue">{potential > 0 ? formatEtb(potential, t.jobs.priceMissing) : "—"}</p><p className="mt-1 text-[10px] font-bold text-halo-muted">{t.jobs.totalValue}</p></div></section>}
+      {snapshot && <section className="grid grid-cols-2 gap-3" aria-label={t.jobs.title}><div className="rounded-[20px] border border-halo-line bg-white p-4 shadow-halo-card"><p className="text-xl font-black text-halo-navy">{jobs.length}</p><p className="mt-1 text-[10px] font-bold text-halo-muted">{t.jobs.matchingOrders}</p></div><div className="rounded-[20px] border border-halo-line bg-white p-4 shadow-halo-card"><p className="truncate text-base font-black text-halo-blue">{potential > 0 ? formatEtb(potential, t.jobs.priceMissing) : "—"}</p><p className="mt-1 text-[10px] font-bold text-halo-muted">{t.jobs.totalValue}</p></div></section>}
 
       {snapshot && jobs.length === 0 && <section className="rounded-[24px] border border-halo-line bg-white p-8 text-center shadow-halo-card"><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-halo-soft text-xl text-halo-blue">✓</div><h2 className="mt-4 text-lg font-black text-halo-navy">{t.jobs.emptyTitle}</h2><p className="mt-2 text-xs leading-5 text-halo-muted">{t.jobs.emptyHelp}</p></section>}
 
@@ -269,8 +269,9 @@ export function DriverJobsBoard({ userId, fullName, onOpenTrip = () => undefined
             <div className="flex items-start justify-between gap-3"><div className="min-w-0"><span className="inline-flex max-w-full truncate rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-emerald-700">{job.trackingId}</span><h2 className="mt-3 break-words text-xl font-black text-halo-blue">{formatEtb(job.priceEtb, t.jobs.priceMissing)}</h2><p className="mt-1 text-[10px] font-black text-halo-gold-dark">{formatServiceDate(job.serviceDate, language)}</p></div><span className="shrink-0 rounded-xl bg-halo-soft px-2.5 py-2 text-[9px] font-black uppercase text-halo-blue">{t.jobs.openStatus}</span></div>
             <JobRoute job={job} language={language} />
             <div className="mt-5 flex flex-wrap gap-2 text-[10px] font-bold text-halo-muted"><span className="rounded-xl bg-halo-soft px-2.5 py-2">{formatDistance(job.distanceKm, t.jobs.distanceMissing)}</span><span className="rounded-xl bg-halo-soft px-2.5 py-2">{job.vehicleType.replaceAll("_", " ")}</span>{job.cargoDescription && <span className="max-w-full break-words rounded-xl bg-halo-gold-soft px-2.5 py-2 text-halo-gold-dark">{job.cargoDescription}</span>}</div>
-            <TruckSelector job={job} options={options} selectedTruckId={selectedTruckId} loading={loadingTrucksFor === job.id} disabled={claiming || Boolean(claimingJobId && !claiming)} onLoad={loadTruckOptions} onSelect={(jobId, truckId) => setSelectedTruckIds((current) => ({ ...current, [jobId]: truckId }))} language={language} />
-            <button type="button" onClick={() => void claim(job)} disabled={claiming || !selectedTruckId || Boolean(claimingJobId && !claiming)} className="mt-4 min-h-13 w-full rounded-2xl bg-halo-blue px-5 text-sm font-black text-white shadow-halo-button disabled:opacity-50">{claiming ? t.jobs.accepting : t.jobs.claimWithTruck}</button>
+            {job.acceptanceBlockReason && <p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">{job.acceptanceBlockReason === "daily_limit" ? t.jobs.dailyLimitHelp : t.jobs.acceptUnavailable}</p>}
+            {!job.acceptanceBlockReason && <TruckSelector job={job} options={options} selectedTruckId={selectedTruckId} loading={loadingTrucksFor === job.id} disabled={claiming || Boolean(claimingJobId && !claiming)} onLoad={loadTruckOptions} onSelect={(jobId, truckId) => setSelectedTruckIds((current) => ({ ...current, [jobId]: truckId }))} language={language} />}
+            <button type="button" onClick={() => void claim(job)} disabled={Boolean(job.acceptanceBlockReason) || claiming || !selectedTruckId || Boolean(claimingJobId && !claiming)} className="mt-4 min-h-13 w-full rounded-2xl bg-halo-blue px-5 text-sm font-black text-white shadow-halo-button disabled:opacity-50">{job.acceptanceBlockReason ? (job.acceptanceBlockReason === "daily_limit" ? t.jobs.dailyLimitTitle : t.jobs.acceptUnavailable) : claiming ? t.jobs.accepting : t.jobs.claimWithTruck}</button>
           </article>;
         })}
       </div>}

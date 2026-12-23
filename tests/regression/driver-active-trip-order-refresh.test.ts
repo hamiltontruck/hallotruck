@@ -41,7 +41,7 @@ test("Active Trip refresh keeps the last confirmed trip on transient failure and
 
 test("Active Trip page delegates lifecycle ownership and remounts order-specific GPS state", () => {
   assert.match(activeTrip, /<DriverActiveTripOrderBoundary/);
-  assert.match(activeTrip, /loadActiveOrders=\{getMyActiveOrders\}/);
+  assert.match(activeTrip, /loadActiveOrders=\{partnerDriver \? getPartnerDriverActiveOrders : getMyActiveOrders\}/);
   assert.match(activeTrip, /loadLatestCancellation=\{getMyLatestCancelledOrder\}/);
   assert.match(activeTrip, /loadAssignedOrder=\{getMyAssignedOrder\}/);
   assert.match(activeTrip, /<ActiveTripContent key=\{order\.id\}/);
@@ -76,7 +76,7 @@ test("Active Trip order browser smoke covers retries, stale removal and mobile s
 });
 
 test("Driver Mobile V4 removes cancelled jobs and refreshes calendar marketplace without manual reload", () => {
-  assert.match(driverMobileJobsService, /client\.rpc\("get_available_jobs_v2"\)/);
+  assert.match(driverMobileJobsService, /client\.rpc\("get_available_jobs_v3"\)/);
   assert.doesNotMatch(driverMobileJobsService, /\.eq\(["']status["'],\s*["']placed["']\)\.is\(["']driver_id["'],\s*null\)/);
   assert.match(driverMobileJobs, /const MARKET_REFRESH_MS = 20_000/);
   assert.match(driverMobileJobs, /window\.setInterval\(\(\) => void refreshRef\.current\(\), MARKET_REFRESH_MS\)/);

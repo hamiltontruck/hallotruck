@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+const calls=[];let missing=false,fail=false;
+const events=Array.from({length:51},(_,i)=>({id:i+1,event_type:'status_changed',old_values:{status:'inactive'},new_values:{status:'available'},reason:'Verified',source:'admin',created_at:'2026-12-01T10:00:00Z'}));
+globalThis.historyTestDb={from(table){const call={table,filters:[],orders:[]};calls.push(call);return {select(columns){call.columns=columns;return this},eq(key,value){call.filters.push([key,value]);return this},order(key,options){call.orders.push([key,options]);return this},range(from,to){call.range=[from,to];return this},maybeSingle(){return this},then(resolve,reject){return Promise.resolve(table==='fleet_audit_events'?{data:events,error:fail?{message:'History denied'}:null}:{data:missing?null:{created_at:'2026-11-20T09:00:00Z'},error:null}).then(resolve,reject)}}}};
+const bundle=await build({entryPoints:['src/services/admin-vehicle-history.service.ts'],bundle:true,write:false,format:'esm',plugins:[{name:'db',setup(b){b.onResolve({filter:/supabase\.client$/},()=>({path:'db',namespace:'db'}));b.onLoad({filter:/.*/,namespace:'db'},()=>({contents:'export const supabase=globalThis.historyTestDb'}));}}]});
+const {getAdminVehicleHistory}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const first=await getAdminVehicleHistory({id:'truck-1',kind:'truck'});
+assert.equal(first.registeredAt,'2026-11-20T09:00:00Z');assert.equal(first.events.length,50);assert.equal(first.hasMore,true);
+assert.deepEqual(calls[0].filters,[['id','truck-1']]);assert.deepEqual(calls[1].filters,[['truck_id','truck-1']]);assert.deepEqual(calls[1].range,[0,50]);assert.deepEqual(calls[1].orders.map(o=>o[0]),['created_at','id']);
+calls.length=0;await getAdminVehicleHistory({id:'partner-vehicle-1',kind:'partner_vehicle'},1);
+assert.equal(calls[0].table,'partner_fleet_vehicles');assert.deepEqual(calls[1].filters,[['partner_vehicle_id','partner-vehicle-1']]);assert.deepEqual(calls[1].range,[50,100]);
+missing=true;await assert.rejects(getAdminVehicleHistory({id:'missing',kind:'truck'}),/not found/);missing=false;fail=true;await assert.rejects(getAdminVehicleHistory({id:'truck-1',kind:'truck'}),/History denied/);fail=false;
+calls.length=0;await assert.rejects(getAdminVehicleHistory({id:'truck-1',kind:'truck'},-1),/Invalid history page/);assert.equal(calls.length,0);
+events.length=0;const empty=await getAdminVehicleHistory({id:'truck-1',kind:'truck'});assert.equal(empty.hasMore,false);assert.equal(empty.events.length,0);assert.equal(empty.registeredAt,'2026-11-20T09:00:00Z');
+console.log('PASS vehicle history service: original registration timestamp, scoped truck/Partner history, stable bounded pagination and explicit errors');
+delete globalThis.historyTestDb;

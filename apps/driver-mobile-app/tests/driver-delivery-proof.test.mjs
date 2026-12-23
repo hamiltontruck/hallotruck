@@ -36,7 +36,7 @@ function draft(overrides = {}) {
 
 test("payment options follow the customer-selected method", () => {
   assert.deepEqual(allowedDriverPaymentResults("cash"), ["cash_received"]);
-  assert.deepEqual(allowedDriverPaymentResults("bank_telebirr"), ["bank_telebirr"]);
+  assert.deepEqual(allowedDriverPaymentResults("bank_telebirr"), ["bank_telebirr", "bank_received_by_driver", "payment_not_received"]);
 });
 
 test("cash completion requires the exact trip amount", () => {
@@ -56,7 +56,7 @@ test("cash completion requires the exact trip amount", () => {
   assert.equal(mismatch.ok, false);
 });
 
-test("bank wallet requires the exact trip amount and not-received stays unavailable", () => {
+test("bank wallet requires exact collection and cash keeps its collection requirement", () => {
   const bank = validateDriverDeliveryProofDraft(draft({
     paymentResult: "bank_telebirr",
     amountCollected: "12000",
@@ -143,7 +143,7 @@ test("service preserves assignment, storage and atomic RPC boundaries", () => {
   assert.match(serviceSource, /\.eq\("driver_id", userId\)/);
   assert.match(serviceSource, /\.in\("status", \["accepted", "in_transit"\]\)/);
   assert.match(serviceSource, /DELIVERY_BUCKET = "delivery-proofs"/);
-  assert.match(serviceSource, /client\.rpc\("driver_finish_trip"/);
+  assert.match(serviceSource, /client\.rpc\(directBank \? "driver_finish_trip_direct_bank" : "driver_finish_trip"/);
   assert.match(serviceSource, /p_result_type: validated\.paymentResult/);
   assert.match(serviceSource, /fetchExistingProof\(client, input\.orderId\)/);
   assert.match(serviceSource, /reconcileCompletedTrip\(client, input\.orderId\)/);
@@ -157,7 +157,7 @@ test("panel supports camera, gallery, signature and locked submission", () => {
   assert.match(panelSource, /aria-label=\{t\.deliveryProof\.signatureStep\}/);
   assert.match(panelSource, /submittingRef\.current/);
   assert.match(panelSource, /submitDriverDeliveryProof/);
-  assert.doesNotMatch(panelSource, /payment_not_received/);
+  assert.match(panelSource, /paymentNotReceivedHelp/);
   assert.match(panelSource, /canSubmitDriverDeliveryProof/);
   assert.match(panelSource, /disabled=\{saving \|\| !completionReady\}/);
 });
@@ -181,4 +181,46 @@ test("delivery proof renders above the workspace bottom navigation through a doc
   assert.match(panelSource, /createPortal/);
   assert.match(panelSource, /document\.body/);
   assert.match(panelSource, /fixed inset-0 z-\[100\]/);
+});
+
+
+test("Bank/Telebirr delivery accepts outstanding payment without confirming receipt", () => {
+  const result = validateDriverDeliveryProofDraft(draft({paymentResult: "payment_not_received", amountCollected: ""}), {
+    orderStatus: "in_transit", selectedPaymentMethod: "bank_telebirr", tripAmountEtb: 12000,
+  });
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.paymentResult, "payment_not_received");
+    assert.equal(result.amountCollected, null);
+  }
+});
+
+
+test("bank completion errors explain payment reconciliation without exposing unknown errors", () => {
+  assert.equal(deliveryProofModel.isBankPaymentCompletionError(new Error("No HALLO Bank / Telebirr platform payment exists for this order")), true);
+  assert.equal(deliveryProofModel.isBankPaymentCompletionError(new Error("Bank / Telebirr payment must equal the trip amount ETB 12000")), true);
+  assert.equal(deliveryProofModel.isBankPaymentCompletionError(new Error("internal credentials and infrastructure details")), false);
+  assert.equal(deliveryProofModel.isBankPaymentCompletionError(null), false);
+  assert.match(panelSource, /t\.deliveryProof\.bankPaymentNeedsReview/);
+});
+
+
+test("payment step is ready only after the exact positive collection or an outstanding result", () => {
+  for (const amount of ["", "0", "11999", "NaN", "Infinity"]) {
+    assert.equal(deliveryProofModel.isExactDriverCollection(amount, 12000), false);
+  }
+  assert.equal(deliveryProofModel.isExactDriverCollection("12000", 12000), true);
+  assert.equal(deliveryProofModel.isExactDriverCollection("12000.25", 12000.25), true);
+  assert.equal(deliveryProofModel.isExactDriverCollection("12000", null), false);
+  assert.match(panelSource, /isExactDriverCollection\(amountCollected, trip\.priceEtb\)/);
+});
+
+
+test("direct driver Bank collection requires actual provider/reference and exact amount", () => {
+  const context = {orderStatus:"in_transit",selectedPaymentMethod:"bank_telebirr",tripAmountEtb:25100};
+  const input = draft({paymentResult:"bank_received_by_driver",amountCollected:"25100",bankProvider:"cbe",bankReference:"actual-driver-reference"});
+  assert.equal(validateDriverDeliveryProofDraft(input,context).ok,true);
+  assert.equal(validateDriverDeliveryProofDraft({...input,bankReference:""},context).ok,false);
+  assert.equal(validateDriverDeliveryProofDraft({...input,amountCollected:"25099"},context).ok,false);
+  assert.equal(validateDriverDeliveryProofDraft(input,{...context,selectedPaymentMethod:"cash"}).ok,false);
 });

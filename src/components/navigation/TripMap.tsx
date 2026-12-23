@@ -1,9 +1,10 @@
+import type { LineString } from "geojson";
 import { useEffect, useRef } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 interface TripMapProps {
-  routeGeometry: GeoJSON.LineString | null;
+  routeGeometry: LineString | null;
   driverPosition: [number, number] | null;
 }
 

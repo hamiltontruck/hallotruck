@@ -33,6 +33,8 @@ export type DriverWalletTrip = {
   resultType: "cash_received" | "bank_telebirr" | "payment_not_received";
   paymentMethod: "cash" | "bank_telebirr" | "none";
   amountCollectedEtb: number;
+  payoutEtb: number | null;
+  directBankCollection: boolean;
   grossEtb: number;
   commissionEtb: number;
   netEtb: number;
@@ -124,6 +126,7 @@ export function normalizeDriverWalletTrip(value: unknown): DriverWalletTrip | nu
   const pickupAddress = requiredText(order?.pickup_address);
   const dropoffAddress = requiredText(order?.dropoff_address);
   const completedAt = requiredText(row.completed_at);
+  const paymentPayload = recordOf(recordOf(Array.isArray(row.payments) ? row.payments[0] : row.payments)?.raw_payload);
   const resultType = row.result_type === "cash_received"
     || row.result_type === "bank_telebirr"
     || row.result_type === "payment_not_received"
@@ -154,6 +157,9 @@ export function normalizeDriverWalletTrip(value: unknown): DriverWalletTrip | nu
       resultType,
       paymentMethod,
       amountCollectedEtb: requiredMoney(row.amount_collected, "amount_collected"),
+      payoutEtb: optionalMoney(row.payout_etb),
+      directBankCollection: row.result_type === "bank_telebirr" && paymentPayload?.source === "driver_collection"
+        && paymentPayload?.collection_custody === "driver" && paymentPayload?.driver_declared_received === true,
       grossEtb: requiredMoney(row.driver_gross_etb, "driver_gross_etb"),
       commissionEtb: requiredMoney(row.commission_etb, "commission_etb"),
       netEtb: requiredMoney(row.driver_net_etb, "driver_net_etb"),
@@ -183,4 +189,31 @@ export function walletResultLabel(result: DriverWalletTrip["resultType"]): strin
   if (result === "cash_received") return "Cash received";
   if (result === "bank_telebirr") return "Bank / Telebirr";
   return "Payment outstanding";
+}
+
+// An Admin settlement projects a new financial event without rewriting the
+// immutable delivery/outstanding result. Display one card for that order.
+export function mergeDriverWalletSettlements(trips: unknown, settlements: unknown): DriverWalletTrip[] {
+  if (!Array.isArray(settlements)) throw new Error("Driver payout history returned an invalid response.");
+  const settled = settlements.map(value => {
+    const row = recordOf(value);
+    const order = recordOf(Array.isArray(row?.orders) ? row.orders[0] : row?.orders);
+    const result = normalizeDriverWalletTrip({ ...row, id: row?.payment_id,
+      result_type: "bank_telebirr", payment_method: "bank_telebirr", amount_collected: 0,
+      driver_gross_etb: row?.gross_etb,
+      completed_at: row?.completed_at ?? order?.delivered_at ?? row?.settled_at });
+    if (!result || result.payoutEtb !== result.grossEtb
+      || Math.abs(result.commissionEtb - Math.round(result.grossEtb * 2) / 100) > 0.005
+      || Math.abs(result.netEtb + result.commissionEtb - result.grossEtb) > 0.005) {
+      throw new Error("Driver full payout returned inconsistent amounts.");
+    }
+    return result;
+  });
+  const settledOrders = new Set(settled.map(row => row.orderId));
+  const normalized = Array.isArray(trips) ? trips.map(normalizeDriverWalletTrip).filter((row): row is DriverWalletTrip => row !== null) : [];
+  if (!Array.isArray(trips)) throw new Error("Driver trip history returned an invalid response.");
+  const directOrders = new Set(normalized.filter(row => row.directBankCollection && row.resultType !== "payment_not_received").map(row => row.orderId));
+  return [...settled, ...normalized.filter(row => !settledOrders.has(row.orderId)
+    && !(row.resultType === "payment_not_received" && directOrders.has(row.orderId)))]
+    .sort((a,b) => Date.parse(b.completedAt) - Date.parse(a.completedAt)).slice(0,20);
 }

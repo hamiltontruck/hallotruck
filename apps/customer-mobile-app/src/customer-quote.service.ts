@@ -3,10 +3,18 @@ import { customerSupabase } from "./auth/customer-supabase";
 import type { CustomerLanguage } from "./customer-language";
 import { selectGeocodeCandidates as selectProviderIdentityCandidates } from "./customer-geocoder-selection";
 import type { GeocodeFeature } from "./customer-geocoder-selection";
+import { isCoordinate, isRouteCoordinates } from "../../../shared/geocoder-routing.js";
+
+import { isCanonicalCustomerCityId } from "./customer-place-confirmation";
+import { uniqueCustomerPlaces } from "./customer-place-presentation";
 
 export type CustomerPlaceOption = {
   label: string;
   coordinates: [number, number];
+  name?: string;
+  context?: string;
+  kind?: "locality" | "place";
+  providerId?: string;
 };
 
 export type CustomerRoutePreview = {
@@ -71,13 +79,6 @@ function finitePositive(value: unknown, label: string) {
   return number;
 }
 
-function isCoordinate(value: unknown): value is [number, number] {
-  return Array.isArray(value) && value.length === 2 && value.every((part) => Number.isFinite(Number(part)));
-}
-
-function isRouteCoordinates(value: unknown): value is [number, number][] {
-  return Array.isArray(value) && value.length >= 2 && value.every(isCoordinate);
-}
 
 export function isHalloOperatingCoordinate(coordinates: [number, number]) {
   const [longitude, latitude] = coordinates;
@@ -141,7 +142,13 @@ function featureToPlace(feature: GeocodeFeature): CustomerPlaceOption | null {
   if (!isHalloOperatingCoordinate(coordinates)) return null;
   if (feature.place_type?.some((type) => NON_ROUTABLE_PLACE_TYPES.has(type))) return null;
   const label = (feature.place_name ?? feature.text ?? "").trim();
-  return label ? { label, coordinates } : null;
+  return label ? {
+    label, coordinates,
+    name: feature.text?.trim() || label.split(",")[0].trim(),
+    context: label.split(",").slice(1).map(part => part.trim()).filter(Boolean).join(", "),
+    kind: (feature.place_type?.some(type => type === "place" || type === "municipality" || type === "locality") || isCanonicalCustomerCityId(feature.id)) ? "locality" : "place",
+    providerId: feature.id,
+  } : null;
 }
 
 async function fetchLocalityGeocodeFeatures(query: string, autocomplete: boolean, language: CustomerLanguage = "en", signal?: AbortSignal) {
@@ -191,13 +198,46 @@ export async function searchCustomerPlaces(query: string, language: CustomerLang
     fetchGeocodeFeatures(clean, true, language, signal),
   ]);
   const localityFeatures = [...exactLocalityFeatures, ...autocompleteLocalityFeatures];
+  if (language !== "en") {
+    // Translations change names (Addis Ababa → Finfinne / አዲስ አበባ),
+    // never provider identity or coordinates. Match either name, display the
+    // localized result, and retain the canonical city rather than its districts.
+    const canonical = await fetchLocalityGeocodeFeatures(clean, false, "en", signal);
+    const localized = new Map([...localityFeatures, ...generalFeatures].map(feature => [feature.id, feature]));
+    const candidates = [...canonical, ...localityFeatures, ...generalFeatures];
+    const matches = candidates.filter(feature => {
+      const translated = localized.get(feature.id);
+      return [feature.place_name, feature.text, translated?.place_name, translated?.text]
+        .some(label => label && placeMatchesSearchQuery(clean, label));
+    });
+    const city = matches.find(feature => feature.id === "region.606" &&
+      [feature.text, localized.get(feature.id)?.text].some(name => name &&
+        normalizePlaceSearchText(name).startsWith(normalizePlaceSearchText(clean))));
+    const matchingIds = new Set(matches.map(feature => feature.id));
+    const canonicalById = new Map(canonical.map(feature => [feature.id, feature]));
+    const canonicalQuery = canonical.find(feature => {
+      const name = localized.get(feature.id)?.text;
+      return name && normalizePlaceSearchText(name) === normalizePlaceSearchText(clean);
+    })?.text ?? clean;
+    const matchingLocalities = [...canonical, ...localityFeatures.map(feature => canonicalById.get(feature.id) ?? feature)]
+      .filter(feature => matchingIds.has(feature.id));
+    const matchingGeneral = generalFeatures.filter(feature => matchingIds.has(feature.id));
+    const selected = city ? [city] : selectGeocodeCandidates(canonicalQuery, matchingLocalities, matchingGeneral)
+      .sort((left, right) => rankGeocodeFeature(canonicalQuery, right) - rankGeocodeFeature(canonicalQuery, left));
+    const unique = new Map<string, CustomerPlaceOption>();
+    for (const feature of selected) {
+      const place = featureToPlace(localized.get(feature.id) ?? feature);
+      if (place && !unique.has(place.label)) unique.set(place.label, place);
+    }
+    return uniqueCustomerPlaces([...unique.values()]);
+  }
   const features = selectGeocodeCandidates(clean, localityFeatures, generalFeatures);
   const unique = new Map<string, CustomerPlaceOption>();
   for (const feature of [...features].sort((left, right) => rankGeocodeFeature(clean, right) - rankGeocodeFeature(clean, left))) {
     const place = featureToPlace(feature);
     if (place && placeMatchesSearchQuery(clean, place.label) && !unique.has(place.label)) unique.set(place.label, place);
   }
-  return [...unique.values()];
+  return uniqueCustomerPlaces([...unique.values()]);
 }
 
 export async function reverseCustomerPlace(coordinates: [number, number], language: CustomerLanguage = "en", signal?: AbortSignal): Promise<CustomerPlaceOption> {

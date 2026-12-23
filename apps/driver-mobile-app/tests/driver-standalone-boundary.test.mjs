@@ -28,7 +28,7 @@ test("signup validates and normalizes HALLO contact contracts before Auth", () =
   assert.match(auth, /\(\?:\\\+251\|251\|0\)\?\[79\]\\d\{8\}/);
   assert.match(auth, /full_name: normalizedName/);
   assert.match(auth, /phone: normalizedPhone/);
-  assert.match(auth, /emailRedirectTo: window\.location\.href/);
+  assert.match(auth, /emailRedirectTo: isDriverNative\(\) \? driverHostedAuthUrl : window\.location\.href/);
 });
 
 test("signup has offline, duplicate-submit and accessible feedback guards", () => {

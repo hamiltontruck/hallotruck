@@ -213,7 +213,7 @@ document.documentElement.dataset.ready = "true";
   ], { cwd: root, encoding: "utf8" });
   if (bundled.status !== 0) throw new Error(bundled.stderr || "Password recovery fixture bundle failed.");
 
-  await writeFile(htmlFile, `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="./assets/${cssFile}"></head><body><div id="root"></div><script type="module" src="./password-recovery-e2e.js"></script></body></html>`, "utf8");
+  await writeFile(htmlFile, `<!doctype html><html data-wait-for-ready><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="./assets/${cssFile}"></head><body><div id="root"></div><script type="module" src="./password-recovery-e2e.js"></script></body></html>`, "utf8");
 }
 
 await prepareFixture();

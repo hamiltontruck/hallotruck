@@ -178,7 +178,9 @@ test("unresolved negative ledgers fail closed for new or advancing payments", ()
 
 test("Admin finance control exposes anomaly state before ordinary collection actions", () => {
   assert.match(paymentControl, /type PaymentState = "anomaly"/i);
-  assert.match(paymentControl, /if \(summary\.ledgerAnomaly > 0\) return "anomaly"/i);
+  const collection = readFileSync("supabase/migrations/20261204203100_admin_payment_collection_page.sql", "utf8");
+  assert.match(collection, /when raw_verified < 0 then 'anomaly'/i);
+  assert.match(paymentControl, /admin_payment_collection_page/i);
   assert.match(paymentControl, /Ledger anomaly requires Finance reconciliation/i);
   assert.match(paymentControl, /Ordinary collection actions are paused/i);
 });

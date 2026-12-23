@@ -1,0 +1,100 @@
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { customerSupabase } from './auth/customer-supabase';
+import { useCustomerLanguage } from './customer-language';
+import { biometricCopy, biometricLock, hasNativeBiometricLock, type BiometricLockStatus } from './native/biometric-lock';
+import './customer-biometric-lock.css';
+
+const LockContext = createContext<{ status: BiometricLockStatus | null; busy: boolean; error: string; change: (enabled: boolean) => void } | null>(null);
+
+export function CustomerBiometricGate({ userId, children }: { userId: string; children: ReactNode }) {
+  const native = hasNativeBiometricLock();
+  const { language } = useCustomerLanguage();
+  const c = biometricCopy(language);
+  const [storedStatus, setStoredStatus] = useState<{ userId: string; value: BiometricLockStatus | null } | null>(null);
+  const status = storedStatus?.userId === userId ? storedStatus.value : null;
+  function setStatus(value: BiometricLockStatus | null | ((previous: BiometricLockStatus | null) => BiometricLockStatus | null)) {
+    setStoredStatus(previous => ({ userId, value: typeof value === 'function' ? value(previous?.userId === userId ? previous.value : null) : value }));
+  }
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const current = useRef(status);
+  const epoch = useRef(0);
+  const inFlight = useRef(false);
+  const foreground = useRef(true);
+  current.current = status;
+
+  useEffect(() => {
+    if (!native) return;
+    let active = true;
+    let remove: (() => void) | undefined;
+    const read = async () => {
+      const request = ++epoch.current;
+      try {
+        const value = await biometricLock.getStatus({ userId });
+        if (active && request === epoch.current && foreground.current) { setStatus(value); setError(''); }
+      } catch { if (active && request === epoch.current) { setStatus(null); setError('unavailable'); } }
+    };
+    void read();
+    void import('@capacitor/app').then(async ({ App }) => {
+      const listener = await App.addListener('appStateChange', ({ isActive }) => {
+        foreground.current = isActive;
+        ++epoch.current;
+        if (!isActive) {
+          if (!current.current || current.current.enabled) setStatus(value => value ? { ...value, locked: true } : null);
+        } else void read();
+      });
+      if (!active) await listener.remove(); else remove = () => { void listener.remove(); };
+    }).catch(() => { if (active) { setStatus(null); setError('unavailable'); } });
+    return () => { active = false; ++epoch.current; remove?.(); };
+  }, [native, userId]);
+
+  async function act(enabled?: boolean) {
+    if (inFlight.current) return;
+    inFlight.current = true; setBusy(true); setError('');
+    const request = ++epoch.current;
+    try {
+      const options = { userId, title: c.unlock, cancel: c.cancel };
+      const value = enabled === undefined ? await biometricLock.unlock(options) : await biometricLock.setEnabled({ ...options, enabled });
+      if (request === epoch.current && foreground.current) setStatus(value);
+    } catch { if (request === epoch.current) setError('unavailable'); }
+    finally { inFlight.current = false; setBusy(false); }
+  }
+
+  async function signOut() {
+    if (inFlight.current) return;
+    inFlight.current = true; setBusy(true);
+    try {
+      if (!customerSupabase) throw new Error('Session unavailable');
+      const { error: failed } = await customerSupabase.auth.signOut({ scope: 'local' });
+      if (failed) throw failed;
+      await biometricLock.forgetAccount({ userId });
+    } catch { setError('unavailable'); }
+    finally { inFlight.current = false; setBusy(false); }
+  }
+
+  if (!native) return <>{children}</>;
+  const locked = !status || status.locked;
+  return <LockContext.Provider value={{ status, busy, error, change: enabled => { void act(enabled); } }}>
+    <div className="customer-biometric-content" inert={locked} aria-hidden={locked} style={locked ? { visibility: 'hidden' } : undefined}>{children}</div>
+    {locked && <section className="customer-biometric-screen" role="dialog" aria-modal="true" aria-label={c.locked}>
+      <div><strong>HALLO Shipper</strong><h1>{status ? c.locked : c.checking}</h1>
+        {error && <p role="alert">{c.error}</p>}
+        <button type="button" disabled={busy} onClick={() => { void act(); }}>{c.unlock}</button>
+        <button type="button" disabled={busy} onClick={() => { void signOut(); }}>{c.signOut}</button>
+      </div>
+    </section>}
+  </LockContext.Provider>;
+}
+
+export function CustomerBiometricSetting() {
+  const lock = useContext(LockContext);
+  const { language } = useCustomerLanguage();
+  const c = biometricCopy(language);
+  if (!lock?.status) return null;
+  return <section className="customer-v4-card customer-biometric-setting">
+    <label><strong>{c.title}</strong><button type="button" role="switch" aria-checked={lock.status.enabled} aria-label={c.title}
+      disabled={lock.busy || !lock.status.available} onClick={() => lock.change(!lock.status!.enabled)}>{lock.status.enabled ? c.on : c.off}</button></label>
+    <p>{lock.status.available ? c.help : c.unavailable}</p>
+    {lock.error && <p role="alert">{c.error}</p>}
+  </section>;
+}

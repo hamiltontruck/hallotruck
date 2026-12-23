@@ -17,7 +17,8 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Allow the full browser suite and later mobile checks to finish on a shared runner.
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,7 +26,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -37,8 +38,118 @@ jobs:
       - name: Regression tests
         run: npm run test:regression
 
-      - name: TypeScript and production build
+      - name: Legacy TypeScript and production build
         run: npm run build
+        env:
+          VITE_PARTNER_SMART_ORDER_V2: "false"
 
+      - name: Partner Smart Order V2 production build
+        run: npm run build
+        env:
+          VITE_PARTNER_SMART_ORDER_V2: "true"
+
+      - name: Partner Smart Order V2 smoke
+        run: node scripts/partner-smart-order-v2-e2e-smoke.mjs
+        env:
+          VITE_PARTNER_SMART_ORDER_V2: "true"
+
+      - name: Partner road-distance form smoke
+        run: npm run test:partner-distance
+
+      - name: Partner/Admin scoped production build
+        run: npm run build:partner-platform
+        env:
+          VITE_PARTNER_SMART_ORDER_V2: "false"
+
+      - name: Partner driver registration smoke
+        run: npm run test:partner-drivers
+
+      - name: Partner Driver workspace and Admin roster isolation
+        run: npm run test:partner-driver-workspace
+
+      - name: Restore legacy build for full browser smoke
+        run: npm run build
+        env:
+          VITE_PARTNER_SMART_ORDER_V2: "false"
+
+      - name: Install Customer native-aware browser dependencies
+        working-directory: apps/customer-mobile-app
+        run: npm ci --no-audit --no-fund
       - name: Browser smoke tests
         run: npm run test:e2e-smoke
+        env:
+          VITE_PARTNER_SMART_ORDER_V2: "false"
+
+      - name: Install Customer V4 dependencies for combined browser smoke
+        run: npm install --prefix apps/customer-mobile-app --no-package-lock --no-audit --no-fund
+
+      - name: Customer V4 authenticated fixture integration and Android viewport smoke
+        run: node scripts/customer-v4-release-browser-test.mjs
+
+      - name: Customer Home responsive and navigation smoke
+        run: node scripts/customer-home-refresh-browser-test.mjs
+
+      - name: Customer V4 release fixture screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: customer-v4-release-fixture-screenshots
+          path: verification/customer-release/*.png
+          if-no-files-found: ignore
+
+      - name: Simple booking responsive and selection smoke
+        run: node scripts/customer-simple-booking-browser-test.mjs
+
+      - name: Customer Home fixture screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: customer-home-fixture-screenshots
+          path: verification/customer-home/*.png
+          if-no-files-found: ignore
+
+      - name: Simple booking fixture screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simple-booking-fixture-screenshots
+          path: verification/simple-booking/*.png
+          if-no-files-found: ignore
+
+      - name: Booking search with Android keyboard viewport
+        run: node scripts/customer-booking-keyboard-browser-test.mjs
+
+      - name: Booking keyboard fixture screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: booking-keyboard-fixture-screenshots
+          path: verification/booking-keyboard/*.png
+          if-no-files-found: ignore
+
+      - name: Four-tab Customer navigation and retained draft smoke
+        run: node scripts/customer-four-nav-browser-test.mjs
+
+      - name: Typed-city route confirmation and Continue guard smoke
+        run: node scripts/customer-route-continue-browser-test.mjs
+
+      - name: Driver thirty-minute inactivity sign-out smoke
+        run: node scripts/driver-idle-session-browser-test.mjs
+
+      - name: Customer thirty-minute inactivity sign-out smoke
+        run: node scripts/customer-idle-session-browser-test.mjs
+
+      - name: Driver matching marketplace database and UI checks
+        run: node scripts/driver-marketplace-visibility-db-test.mjs && node scripts/driver-marketplace-browser-test.mjs
+
+      - name: Driver sequential same-day assignment PostgreSQL checks
+        run: node scripts/driver-repeat-after-completion-db-test.mjs
+
+      - name: CRM released owned truck plate regression
+        run: node scripts/crm-owned-truck-db-test.mjs
+
+      - name: Admin fleet ownership and vehicle registration history
+        run: node scripts/admin-vehicle-history-service-test.mjs && node scripts/admin-fleet-ownership-browser-test.mjs
+
+      - name: Complete active-trip search and explicit selection
+        run: node scripts/admin-live-trip-search-db-test.mjs && node scripts/admin-live-trip-search-browser-test.mjs

@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Session } from "@supabase/supabase-js";
+import { driverIdleSessionKey, startDriverIdleSession } from "./driver-idle-session";
 import { Login } from "./auth";
 import { Splash } from "./auth/Splash";
 import { DriverAccess } from "./onboarding";
@@ -46,6 +47,22 @@ function Root() {
     });
     return () => { active = false; data.subscription.unsubscribe(); };
   }, []);
+  const idleKey = session ? driverIdleSessionKey(session) : null;
+  useEffect(() => {
+    if (!idleKey) return;
+    return startDriverIdleSession({
+      key: idleKey,
+      storage: { getItem: key => window.localStorage.getItem(key), setItem: (key, value) => window.localStorage.setItem(key, value) },
+      window,
+      document,
+      onExpire: () => {
+        setLoading(true);
+        setSession(null);
+        setWelcome(false);
+        void supabase.auth.signOut({ scope: "local" }).catch(() => undefined).finally(() => setLoading(false));
+      },
+    });
+  }, [idleKey]);
   if (loading) return <Splash />;
   if (!session && welcome) return <Splash onContinue={() => setWelcome(false)} />;
   if (!session) return <Login />;

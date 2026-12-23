@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AdminFinancePaymentCollection } from "../components/admin/AdminFinancePaymentCollection";
 import { formatEtb } from "../utils/currency";
+import { buildFinanceV3Xlsx, FINANCE_XLSX_FILENAME, FINANCE_XLSX_MIME } from "../utils/finance-v3-xlsx";
 import {
   computeFinanceSummary,
   dailySeries,
@@ -16,6 +18,7 @@ import {
   type FinanceV3KpiKey,
   type FinanceV3Report,
 } from "../services/admin-finance-v3.service";
+import { useLanguage } from "../i18n/LanguageProvider";
 import { supabase } from "../services/supabase.client";
 
 type Props = { fixture?: FinanceDashboardData };
@@ -34,13 +37,16 @@ const EMPTY_REPORT: FinanceV3Report = {
   drilldown: { page: 1, pageSize: 50, total: 0, totalPages: 1, rows: [] },
 };
 
-function download(name: string, content: string, type: string) {
+function download(name: string, content: string | ArrayBuffer, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = name;
+  document.body.appendChild(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  anchor.remove();
+  // Give mobile browsers time to consume the download before revoking the URL.
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 function csvCell(value: unknown) { return `"${String(value ?? "").replace(/"/g, '""')}"`; }
@@ -117,6 +123,7 @@ function fixtureReport(
           amount_etb: numberOf(payment.amount_etb), event: payment.event, created_at: payment.created_at, reviewed_at: payment.reviewed_at ?? null,
           tracking_id: order?.tracking_id ?? payment.order_id, customer_name: order?.customer_name ?? null,
           driver_name: profileById.get(order?.driver_id ?? "")?.full_name ?? null,
+          plate_number: order?.plate_number ?? null,
           pickup_address: order?.pickup_address ?? "", dropoff_address: order?.dropoff_address ?? "", vehicle_type: order?.vehicle_type ?? "",
         };
       }),
@@ -215,20 +222,28 @@ export function AdminFinanceDashboardV3({ fixture }: Props) {
   }
 
   function exportExcel() {
-    const header = ["Tracking", "Provider", "Reference", "Event", "Amount ETB", "Driver", "Route", "Created"].join("\t");
-    const body = report.drilldown.rows.map((row) => [row.tracking_id, row.provider, row.provider_ref ?? "", row.event, row.amount_etb, row.driver_name ?? "", `${row.pickup_address} → ${row.dropoff_address}`, row.created_at].join("\t")).join("\n");
-    download("hallo-finance-v3-page.xls", `${header}\n${body}`, "application/vnd.ms-excel;charset=utf-8");
+    download(FINANCE_XLSX_FILENAME, buildFinanceV3Xlsx(report.drilldown.rows), FINANCE_XLSX_MIME);
   }
 
-  return <main className="min-h-screen overflow-x-hidden bg-[#f5f3ed] p-4 text-asphalt sm:p-7 lg:p-10">
+  return <main className="finance-v3-report min-h-screen overflow-x-hidden bg-[#f5f3ed] p-4 text-asphalt sm:p-7 lg:p-10">
+    <style>{`@media print {
+      .finance-v3-report, .finance-v3-report * { visibility: visible !important; }
+      .finance-v3-report { position: absolute; inset: 0; width: 100%; min-height: 0; overflow: visible !important; padding: 0 !important; background: white !important; }
+      .finance-v3-report * { color: #111827 !important; }
+      .finance-v3-report section { background: white !important; }
+      .finance-v3-report button { display: none !important; }
+      .finance-v3-report article { break-inside: avoid; }
+    }`}</style>
     <div className="mx-auto max-w-[1500px]">
       <section className="bg-asphalt p-5 text-white sm:p-8">
         <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
           <div><p className="font-mono text-[10px] tracking-[.22em] text-amber">ENTERPRISE FINANCE INTELLIGENCE</p><h1 className="mt-3 font-display text-3xl font-bold sm:text-4xl">Finance Dashboard V3</h1><p className="mt-3 max-w-3xl text-sm leading-6 text-white/60">DB-backed revenue, escrow, commission, wallet, trend and exception intelligence without bulk ledger loading.</p></div>
-          <div className="flex flex-wrap gap-2"><button type="button" onClick={exportCsv} className="min-h-11 border border-white/20 px-4 py-3 text-xs font-semibold">CSV page</button><button type="button" onClick={exportExcel} className="min-h-11 border border-white/20 px-4 py-3 text-xs font-semibold">Excel page</button><button type="button" onClick={() => window.print()} className="min-h-11 bg-amber px-4 py-3 text-xs font-semibold text-asphalt">PDF / Print</button></div>
+          <div className="flex flex-wrap gap-2"><button type="button" onClick={exportCsv} className="min-h-11 border border-white/20 px-4 py-3 text-xs font-semibold">CSV page</button><button type="button" onClick={exportExcel} disabled={loading || !!error} className="min-h-11 border border-white/20 px-4 py-3 text-xs font-semibold disabled:opacity-35">Excel page</button><button type="button" onClick={() => window.print()} className="min-h-11 bg-amber px-4 py-3 text-xs font-semibold text-asphalt">PDF / Print</button></div>
         </div>
         <p className="mt-5 font-mono text-[9px] tracking-wide text-white/35">LIVE · updated {updatedAt.toLocaleTimeString()}</p>
       </section>
+
+      <AdminFinancePaymentCollection onConfirmed={() => { void load(); }} />
 
       <section className="mt-5 grid gap-3 border border-asphalt/10 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
         <label className="text-[10px] font-semibold uppercase tracking-wide">Date range<select value={range} onChange={(event) => resetPage(setRange, event.target.value as FinanceRange)} className="mt-2 min-h-11 w-full border border-asphalt/15 px-3 text-xs normal-case"><option value="today">Today</option><option value="7d">7 days</option><option value="30d">30 days</option><option value="90d">90 days</option><option value="all">All time</option></select></label>
@@ -311,5 +326,8 @@ function Breakdown({ title, rows }: { title: string; rows: FinanceV3BreakdownRow
 }
 
 function PaymentRow({ row }: { row: FinanceV3Report["drilldown"]["rows"][number] }) {
-  return <article className="min-w-0 p-4 sm:p-5"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="font-display text-lg">{formatEtb(row.amount_etb)}</strong><span className="bg-amber/15 px-2.5 py-1 text-[10px] font-semibold capitalize text-amber-dim">{row.event.replace(/_/g, " ")}</span></div><p className="mt-2 break-words font-mono text-xs">{row.tracking_id}</p><p className="mt-1 break-words text-xs text-steel">{row.pickup_address} → {row.dropoff_address}</p><p className="mt-1 break-words text-xs text-steel">{row.customer_name ?? "Customer"} · {row.driver_name ?? "Unassigned driver"}</p><p className="mt-1 break-words text-xs text-steel">{row.provider}{row.provider_ref ? ` · ${row.provider_ref}` : ""}</p></div><time className="shrink-0 text-[10px] text-steel">{new Date(row.created_at).toLocaleString()}</time></div></article>;
+  const { language } = useLanguage();
+  const plateLabel = language === "om" ? "Lakkoofsa gabatee" : language === "am" ? "የሰሌዳ ቁጥር" : "Plate Number";
+  const missingPlate = language === "om" ? "Hin argamne" : language === "am" ? "አልተገኘም" : "Unavailable";
+  return <article className="min-w-0 p-4 sm:p-5"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="font-display text-lg">{formatEtb(row.amount_etb)}</strong><span className="bg-amber/15 px-2.5 py-1 text-[10px] font-semibold capitalize text-amber-dim">{row.event.replace(/_/g, " ")}</span></div><p className="mt-2 break-words font-mono text-xs">{row.tracking_id}</p><p className="mt-1 break-words text-xs text-steel">{row.pickup_address} → {row.dropoff_address}</p><p className="mt-1 break-words text-xs text-steel">{row.customer_name ?? "Customer"} · {row.driver_name ?? "Unassigned driver"} · <span data-finance-plate={row.plate_number ?? ""}>{plateLabel}: {row.plate_number ?? missingPlate}</span></p><p className="mt-1 break-words text-xs text-steel">{row.provider}{row.provider_ref ? ` · ${row.provider_ref}` : ""}</p></div><time className="shrink-0 text-[10px] text-steel">{new Date(row.created_at).toLocaleString()}</time></div></article>;
 }

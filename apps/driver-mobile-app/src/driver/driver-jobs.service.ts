@@ -37,7 +37,7 @@ export async function fetchDriverWorkboard(expectedUserId: string): Promise<Driv
       .eq("status", "cancelled")
       .order("cancelled_at", { ascending: false })
       .limit(1),
-    client.rpc("get_available_jobs_v2"),
+    client.rpc("get_available_jobs_v3"),
   ]);
   if (assignmentResult.error) throw new Error(assignmentResult.error.message);
   if (cancellationResult.error) throw new Error(cancellationResult.error.message);

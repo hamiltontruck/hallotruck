@@ -1,3 +1,4 @@
+import { withAdminFleetOwner } from "../domain/admin-fleet-ownership";
 import { supabase } from "./supabase.client";
 import { calculatePaymentSummary } from "../utils/paymentSummary";
 
@@ -49,6 +50,9 @@ export interface Customer {
 }
 
 export interface Truck {
+  gps_provider?: string | null;
+  partner_id?: string | null;
+  partner_name?: string | null;
   id: string;
   plate_number: string;
   vehicle_type: string;
@@ -108,6 +112,7 @@ function shouldLoadDashboardOrderPreview() {
   const params = new URLSearchParams(hashQuery || window.location.search);
   const section = params.get("section");
   const queue = params.get("queue") ?? "all";
+  if (section === "Live trips") return false;
   // Normal Orders rows are owned exclusively by getAdminOrdersPage()/admin_orders_page.
   return !(section === "Orders" && queue === "all");
 }
@@ -133,9 +138,9 @@ export async function getDashboardData() {
     financeSummaryResult,
   ] = await Promise.all([
     ordersQuery,
-    supabase.from("trucks").select("id,plate_number,vehicle_type,capacity_tons,status,created_at").order("created_at", { ascending: false }).limit(ADMIN_DASHBOARD_REFERENCE_PREVIEW_LIMIT),
+    supabase.from("trucks").select("id,plate_number,vehicle_type,capacity_tons,status,created_at,gps_provider,partner_id,partner_organizations!trucks_partner_id_fkey(name)").order("created_at", { ascending: false }).limit(ADMIN_DASHBOARD_REFERENCE_PREVIEW_LIMIT),
     supabase.from("customers").select("id,full_name,phone,email,company_name,is_credit_customer,created_at").order("created_at", { ascending: false }).limit(ADMIN_DASHBOARD_REFERENCE_PREVIEW_LIMIT),
-    supabase.from("profiles").select("id,full_name,phone,driver_status").eq("role", "driver").order("full_name").limit(ADMIN_DASHBOARD_REFERENCE_PREVIEW_LIMIT),
+    supabase.rpc("list_admin_driver_roster", { p_scope: "hallo" }).limit(ADMIN_DASHBOARD_REFERENCE_PREVIEW_LIMIT),
     supabase.from("orders").select("id", { count: "exact", head: true }),
     supabase.from("orders").select("id", { count: "exact", head: true }).in("status", ["accepted", "in_transit"]),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", "delivered"),
@@ -156,7 +161,7 @@ export async function getDashboardData() {
     || financeSummaryResult.error;
   if (error) fail(error.message);
 
-  const trucks = (trucksResult.data ?? []) as Truck[];
+  const trucks: Truck[] = (trucksResult.data ?? []).map(withAdminFleetOwner);
   const customers = (customersResult.data ?? []) as Customer[];
   const drivers = (driversResult.data ?? []) as Driver[];
   const financeSummary = ((financeSummaryResult.data ?? [])[0] ?? null) as FinanceDashboardSummary | null;

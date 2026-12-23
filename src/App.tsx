@@ -1,3 +1,8 @@
+import { PartnerWorkspace } from "./pages/PartnerWorkspace";
+import { PartnerDriverGate } from "./components/auth/PartnerDriverGate";
+import { PartnerDriverLogin } from "./pages/PartnerDriverLogin";
+import { PartnerDriverHome } from "./pages/PartnerDriverHome";
+import { PartnerDrivers } from "./pages/PartnerDrivers";
 import { HashRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Header } from "./components/layout/Header";
 import { OfflineBanner } from "./components/layout/OfflineBanner";
@@ -9,8 +14,12 @@ import { AdminToolShell } from "./components/admin/AdminToolShell";
 import { SmartLogistics } from "./pages/SmartLogistics";
 import { AdminCeoOverview } from "./pages/AdminCeoOverview";
 import { AdminDriverCompliance } from "./pages/AdminDriverCompliance";
+import { AdminSubjectTripFinance } from "./pages/AdminSubjectTripFinance";
+import { AdminDispatchHistory } from "./pages/AdminDispatchHistory";
 import { AdminDriverFinanceSearch } from "./pages/AdminDriverFinanceSearch";
 import { AdminDriverCommission } from "./pages/AdminDriverCommission";
+import { AdminFleetVehicleHistory } from "./pages/AdminFleetVehicleHistory";
+import { AdminFleetDrivers } from "./pages/AdminFleetDrivers";
 import { AdminFleetMaintenance } from "./pages/AdminFleetMaintenance";
 import { AdminQuotePricing } from "./pages/AdminQuotePricing";
 import { AdminPaymentWorkspace } from "./pages/AdminPaymentWorkspace";
@@ -32,9 +41,12 @@ import { AdminPartnerOrderReview } from "./pages/AdminPartnerOrderReview";
 import { AdminMore } from "./pages/AdminMore";
 import { PartnerDispatch } from "./pages/PartnerDispatch";
 import { PartnerOperationsHub } from "./pages/PartnerOperationsHub";
+import { PartnerLiveOperations } from "./pages/PartnerLiveOperations";
 import { PartnerWallet } from "./pages/PartnerWallet";
 import { PartnerOrders } from "./pages/PartnerOrders";
 import { PartnerOrderNew } from "./pages/PartnerOrderNew";
+import { PartnerDriverJoin } from "./pages/PartnerDriverJoin";
+import { AdminPartnerDrivers } from "./pages/AdminPartnerDrivers";
 import { PartnerOrderDetails } from "./pages/PartnerOrderDetails";
 import { JobBoard } from "./pages/JobBoard";
 import { ActiveTrip } from "./pages/ActiveTrip";
@@ -128,11 +140,16 @@ export default function App(){return <LanguageProvider><RuntimeLocalization /><P
 <Route path="/admin/ai-assistant" element={<AdminGate><AdminToolShell><AdminAiAssistant /></AdminToolShell></AdminGate>} />
 <Route path="/admin/finance" element={<AdminGate><AdminToolShell><AdminFinanceDashboardV3 /></AdminToolShell></AdminGate>} />
 <Route path="/admin/partner-finance" element={<AdminGate><AdminToolShell><AdminPartnerFinance /></AdminToolShell></AdminGate>} />
+<Route path="/admin/trip-finance" element={<AdminGate><AdminToolShell><AdminSubjectTripFinance /></AdminToolShell></AdminGate>} />
+<Route path="/admin/dispatch-history" element={<AdminGate><AdminToolShell><AdminDispatchHistory /></AdminToolShell></AdminGate>} />
 <Route path="/admin/partner-dispatch" element={<AdminGate><AdminToolShell><AdminPartnerDispatch /></AdminToolShell></AdminGate>} />
 <Route path="/admin/partner-orders" element={<AdminGate><AdminToolShell><AdminPartnerOrderReview /></AdminToolShell></AdminGate>} />
 <Route path="/admin/driver-compliance" element={<AdminGate><AdminToolShell><AdminDriverCompliance /></AdminToolShell></AdminGate>} />
+<Route path="/admin/partner-driver-compliance" element={<AdminGate><AdminToolShell><AdminDriverCompliance scope="partner" /></AdminToolShell></AdminGate>} />
 <Route path="/admin/driver-finance-search" element={<AdminGate><AdminToolShell><AdminDriverFinanceSearch /></AdminToolShell></AdminGate>} />
 <Route path="/admin/driver-commission" element={<AdminGate><AdminToolShell><AdminDriverCommission /></AdminToolShell></AdminGate>} />
+<Route path="/admin/fleet-vehicle-history" element={<AdminGate><AdminToolShell><AdminFleetVehicleHistory /></AdminToolShell></AdminGate>} />
+<Route path="/admin/fleet-drivers" element={<AdminGate><AdminToolShell><AdminFleetDrivers /></AdminToolShell></AdminGate>} />
 <Route path="/admin/fleet-maintenance" element={<AdminGate><AdminToolShell><div className="fleet-maintenance-mobile"><AdminFleetMaintenance /></div></AdminToolShell></AdminGate>} />
 <Route path="/admin/quote-pricing" element={<AdminGate><AdminToolShell><AdminQuotePricing /></AdminToolShell></AdminGate>} />
 <Route path="/admin/payment-review" element={<AdminGate><AdminToolShell><AdminPaymentReviewWorkspace /></AdminToolShell></AdminGate>} />
@@ -140,8 +157,17 @@ export default function App(){return <LanguageProvider><RuntimeLocalization /><P
 <Route path="/admin/manual-driver-documents" element={<AdminGate><AdminToolShell><AdminManualDriverDocuments /></AdminToolShell></AdminGate>} />
 <Route path="/admin/partners" element={<AdminGate><AdminToolShell><AdminPartnerControl /></AdminToolShell></AdminGate>} />
 <Route path="/partner/login" element={<PartnerGate><PartnerOperationsHub /></PartnerGate>} />
+<Route path="/partner/driver-join" element={<PartnerDriverJoin />} />
+    <Route path="/partner/drivers" element={<PartnerGate><PartnerDrivers /></PartnerGate>} />
+    <Route path="/partner/driver/login" element={<PartnerDriverLogin />} />
+    <Route path="/partner/driver" element={<PartnerDriverGate><PartnerDriverHome /></PartnerDriverGate>} />
+    <Route path="/partner/driver/documents" element={<PartnerDriverGate><Documents /></PartnerDriverGate>} />
+    <Route path="/partner/driver/trip" element={<PartnerDriverGate><ActiveTrip /></PartnerDriverGate>} />
+<Route path="/admin/partner-drivers" element={<AdminGate><AdminToolShell><AdminPartnerDrivers /></AdminToolShell></AdminGate>} />
 <Route path="/partner" element={<PartnerGate><PartnerOperationsHub /></PartnerGate>} />
+<Route path="/partner/workspace" element={<PartnerGate><PartnerWorkspace /></PartnerGate>} />
 <Route path="/partner/jobs" element={<PartnerGate><PartnerDispatch /></PartnerGate>} />
+<Route path="/partner/live" element={<PartnerGate><PartnerLiveOperations /></PartnerGate>} />
 <Route path="/partner/wallet" element={<PartnerGate><PartnerWallet /></PartnerGate>} />
 <Route path="/partner/orders" element={<PartnerGate><PartnerOrders /></PartnerGate>} />
 <Route path="/partner/orders/new" element={<PartnerGate><PartnerOrderNew /></PartnerGate>} />

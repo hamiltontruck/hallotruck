@@ -8,6 +8,7 @@ export type DriverAvailableJob = {
   priceEtb: number | null;
   cargoDescription: string | null;
   serviceDate: string;
+  acceptanceBlockReason?: "daily_limit" | "unavailable";
 };
 
 export type DriverTruckOption = {
@@ -122,6 +123,7 @@ export function normalizeDriverAvailableJobs(value: unknown): DriverAvailableJob
       priceEtb: optionalFiniteNumber(row.price_etb),
       cargoDescription: optionalText(row.cargo_description),
       serviceDate,
+      ...(optionalText(row.acceptance_block_reason) ? { acceptanceBlockReason: row.acceptance_block_reason === "daily_limit" ? "daily_limit" as const : "unavailable" as const } : {}),
     }];
   });
 }

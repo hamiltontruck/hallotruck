@@ -1,3 +1,4 @@
+import { customerCurrentPosition, isCustomerNative } from './native/customer-native';
 import { useEffect, useRef, useState } from "react";
 import maplibregl, { type GeoJSONSource, type Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -10,6 +11,10 @@ import {
   type CustomerRoutePreview,
 } from "./customer-quote.service";
 import { customerBookingMapCopy, useCustomerLanguage, type CustomerLanguage } from "./customer-language";
+
+import { describeCustomerPlace, uniqueCustomerPlaces, customerSmartCopy } from "./customer-place-presentation";
+
+import { exactCustomerPlace } from "./customer-place-confirmation";
 
 type ActiveField = "pickup" | "dropoff";
 
@@ -45,6 +50,7 @@ function markerElement(kind: ActiveField, pickupLabel: string, dropoffLabel: str
 }
 
 function readCurrentPosition(options: PositionOptions) {
+  if (isCustomerNative()) return customerCurrentPosition(options);
   return new Promise<GeolocationPosition>((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(resolve, reject, options);
   });
@@ -69,7 +75,7 @@ function bookingMapPoints(
       .filter((point): point is [number, number] => point !== null);
 }
 
-function fitBookingMapToPoints(map: maplibregl.Map, points: [number, number][], duration = 500) {
+export function fitBookingMapToPoints(map: maplibregl.Map, points: [number, number][], duration = 500) {
   if (points.length < 2) return;
   map.resize();
   const bounds = points.slice(1).reduce(
@@ -79,9 +85,11 @@ function fitBookingMapToPoints(map: maplibregl.Map, points: [number, number][], 
   const container = map.getContainer();
   const height = Math.max(container.clientHeight, 1);
   const width = Math.max(container.clientWidth, 1);
-  const horizontal = Math.max(24, Math.min(48, Math.round(width * 0.08)));
-  const top = Math.max(150, Math.min(220, Math.round(height * 0.3)));
-  const bottom = Math.max(112, Math.min(165, Math.round(height * 0.23)));
+  if (width < 32 || height < 32) return;
+  // Route fields are below the map; bound padding to its actual visible size.
+  const horizontal = Math.max(8, Math.min(32, Math.floor(width * 0.08)));
+  const top = Math.max(8, Math.min(32, Math.floor(height * 0.12)));
+  const bottom = top;
   map.fitBounds(bounds, {
     padding: { top, right: horizontal, bottom, left: horizontal },
     maxZoom: 13,
@@ -111,12 +119,17 @@ function PlaceSearch({
   onChange: (value: string) => void;
   onSelect: (place: CustomerPlaceOption) => void;
 }) {
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [focused, setFocused] = useState(false);
   const [results, setResults] = useState<CustomerPlaceOption[]>([]);
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState("");
+  const smart = customerSmartCopy[language];
+  const selectedPresentation = selected && selected.label === value ? describeCustomerPlace(selected) : null;
 
   useEffect(() => {
-    if (selected?.label === value || value.trim().length < 2) {
+    if (!focused || selected?.label === value || value.trim().length < 2) {
       setResults([]);
       setMessage("");
       setSearching(false);
@@ -124,15 +137,18 @@ function PlaceSearch({
     }
 
     const controller = new AbortController();
+    setResults([]);
+    setMessage("");
+    setSearching(true);
     const timer = window.setTimeout(async () => {
-      setSearching(true);
       setMessage("");
       try {
-        const places = await searchCustomerPlaces(value, language, controller.signal);
+        const places = uniqueCustomerPlaces(await searchCustomerPlaces(value, language, controller.signal));
+        if (controller.signal.aborted) return;
         setResults(places);
         if (!places.length) setMessage(copy.noPlaces);
       } catch (error) {
-        if ((error as Error).name !== "AbortError") {
+        if (!controller.signal.aborted && (error as Error).name !== "AbortError") {
           setResults([]);
           setMessage(copy.searchUnavailable);
         }
@@ -145,41 +161,97 @@ function PlaceSearch({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [copy.noPlaces, copy.searchUnavailable, language, selected?.label, value]);
+  }, [copy.noPlaces, copy.searchUnavailable, focused, language, selected?.label, value]);
+
+  useEffect(() => {
+    if (!focused) return;
+    let frame = 0;
+    const reveal = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const field = fieldRef.current;
+        const scroller = field?.closest<HTMLElement>(".customer-final-route-step");
+        if (!field || !scroller) return;
+        // Scroll only the route panel. scrollIntoView also pans hidden app ancestors
+        // on mobile, pushing the header and map above the visible keyboard viewport.
+        const viewport = scroller.getBoundingClientRect();
+        const map = scroller.querySelector<HTMLElement>(".booking-map-canvas");
+        const top = viewport.top + (map?.offsetHeight ?? 0) + 8;
+        const input = field.querySelector("input")!.getBoundingClientRect();
+        const list = field.querySelector("[role=listbox]")?.getBoundingClientRect();
+        const bottom = Math.min(list?.bottom ?? input.bottom, input.top + viewport.height - (top - viewport.top) - 8);
+        if (input.top < top) scroller.scrollTop += input.top - top;
+        else if (bottom > viewport.bottom - 8) scroller.scrollTop += bottom - viewport.bottom + 8;
+      });
+    };
+    reveal();
+    window.visualViewport?.addEventListener("resize", reveal, { passive: true });
+    window.addEventListener("resize", reveal, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.visualViewport?.removeEventListener("resize", reveal);
+      window.removeEventListener("resize", reveal);
+    };
+  }, [focused, results.length]);
 
   return (
-    <div className="booking-place-field">
+    <div className="booking-place-field" ref={fieldRef} onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+    }}>
       <label>
         <span><i className={`route-dot ${field === "pickup" ? "route-dot-green" : "route-dot-gold"}`} /> {label}</span>
         <input
-          value={value}
-          onFocus={() => onActivate(field)}
+          ref={inputRef}
+          value={!focused && selectedPresentation ? selectedPresentation.title : value}
+          onFocus={() => {
+            setFocused(true); onActivate(field);
+            if (selectedPresentation) requestAnimationFrame(() => inputRef.current?.select());
+          }}
           onChange={(event) => onChange(event.target.value)}
           placeholder={placeholder}
           autoComplete="off"
           aria-autocomplete="list"
+          aria-expanded={focused && results.length > 0}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" && results.length) {
+              event.preventDefault();
+              fieldRef.current?.querySelector<HTMLButtonElement>("[role=option]")?.focus();
+            } else if (event.key === "Escape") {
+              setResults([]);
+              inputRef.current?.blur();
+            }
+          }}
         />
       </label>
+      {value && <button type="button" className="customer-place-clear" aria-label={`${smart.clear} ${label}`} onPointerDown={event => event.preventDefault()} onClick={() => {
+        onChange(""); setResults([]); setMessage("");
+        requestAnimationFrame(() => inputRef.current?.focus());
+      }}>×</button>}
+      {!focused && selectedPresentation && <small className="customer-place-selected-detail">{[selectedPresentation.detail, selectedPresentation.coordinates].filter(Boolean).join(" · ")}</small>}
       {searching && <small className="booking-place-message">{copy.findingPlaces}</small>}
       {!searching && message && <small className="booking-place-message booking-place-error">{message}</small>}
-      {results.length > 0 && (
+      {focused && results.length > 0 && (
         <div className="booking-place-results" role="listbox" aria-label={`${label} ${copy.results}`}>
-          {results.map((place) => (
-            <button
+          {results.map((place) => {
+            const presentation = describeCustomerPlace(place);
+            return <button
               type="button"
               role="option"
               aria-selected="false"
               key={`${place.label}-${place.coordinates.join(",")}`}
+              onPointerDown={(event) => event.preventDefault()}
               onClick={() => {
                 onSelect(place);
                 setResults([]);
                 setMessage("");
+                setFocused(false);
+                inputRef.current?.blur();
               }}
             >
               <span className={`place-result-pin ${field}`}>{field === "pickup" ? "P" : "D"}</span>
-              <span>{place.label}</span>
-            </button>
-          ))}
+              <span className="customer-place-result-copy"><strong>{presentation.title}{place.kind && <em>{place.kind === "locality" ? smart.locality : smart.area}</em>}</strong>{presentation.detail && <small>{presentation.detail}</small>}</span>
+            </button>;
+          })}
         </div>
       )}
     </div>
@@ -214,6 +286,15 @@ export function CustomerBookingMap({
   const mapCopyRef = useRef(mapCopy);
   const pickupSelectRef = useRef(onPickupSelect);
   const dropoffSelectRef = useRef(onDropoffSelect);
+  const placeFieldsRef = useRef<HTMLDivElement>(null);
+  const continueRequest = useRef<AbortController | null>(null);
+  const [confirmingPlaces, setConfirmingPlaces] = useState(false);
+  const [continueMessage, setContinueMessage] = useState("");
+  useEffect(() => {
+    continueRequest.current?.abort(); continueRequest.current = null;
+    setConfirmingPlaces(false); setContinueMessage("");
+  }, [pickup, dropoff]);
+  useEffect(() => () => continueRequest.current?.abort(), []);
   const [mapReady, setMapReady] = useState(false);
   const [locating, setLocating] = useState(false);
   const [mapMessage, setMapMessage] = useState("");
@@ -372,7 +453,7 @@ export function CustomerBookingMap({
   }, [dropoffPlace, mapReady, pickupPlace, routePreview]);
   async function useMyLocation() {
     if (locating) return;
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
+    if (!isCustomerNative() && (typeof navigator === "undefined" || !navigator.geolocation)) {
       setMapMessage(mapCopy.deviceLocationUnavailable);
       return;
     }
@@ -414,12 +495,40 @@ export function CustomerBookingMap({
     }
   }
 
+  const smart = customerSmartCopy[language];
   const routeSelected = Boolean(pickupPlace && dropoffPlace);
-  const routeReady = Boolean(routePreview && !routeLoading && !routeError);
+  const routeReady = Boolean(routeSelected && routePreview && routePreview.distance_km > 0 && !routeLoading && !routeError);
+  const canConfirmPlaces = !routeSelected && pickup.trim().length >= 2 && dropoff.trim().length >= 2;
+
+  async function continueBooking() {
+    if (continueRequest.current || routeLoading) return;
+    if (routeReady) { onBook(); return; }
+    if (!canConfirmPlaces) return;
+    const controller = new AbortController();
+    continueRequest.current = controller;
+    setConfirmingPlaces(true); setContinueMessage("");
+    try {
+      const [confirmedPickup, confirmedDropoff] = await Promise.all([
+        pickupPlace ? Promise.resolve(pickupPlace) : searchCustomerPlaces(pickup, language, controller.signal).then(places => exactCustomerPlace(pickup, places)),
+        dropoffPlace ? Promise.resolve(dropoffPlace) : searchCustomerPlaces(dropoff, language, controller.signal).then(places => exactCustomerPlace(dropoff, places)),
+      ]);
+      if (controller.signal.aborted) return;
+      if (confirmedPickup && !pickupPlace) onPickupSelect(confirmedPickup);
+      if (confirmedDropoff && !dropoffPlace) onDropoffSelect(confirmedDropoff);
+      if (!confirmedPickup || !confirmedDropoff) {
+        setContinueMessage(!confirmedPickup ? smart.choosePickup : smart.chooseDropoff);
+        requestAnimationFrame(() => placeFieldsRef.current?.querySelectorAll<HTMLInputElement>(".booking-place-field input")[confirmedPickup ? 1 : 0]?.focus());
+      }
+    } catch {
+      if (!controller.signal.aborted) setContinueMessage(smart.lookupFailed);
+    } finally {
+      if (continueRequest.current === controller) { continueRequest.current = null; setConfirmingPlaces(false); }
+    }
+  }
   const routeHours = routePreview ? Math.floor(routePreview.duration_minutes / 60) : 0;
   const routeMinutes = routePreview ? Math.round(routePreview.duration_minutes % 60) : 0;
 
-  const statusTitle = routeLoading
+  const statusTitle = confirmingPlaces ? smart.confirming : canConfirmPlaces ? smart.confirmPlaces : routeLoading
     ? ui.calculatingRoute
     : routeError
       ? ui.routeUnavailable
@@ -428,7 +537,7 @@ export function CustomerBookingMap({
         : routeSelected
           ? ui.routeSelected
           : ui.startBooking;
-  const statusText = routeLoading
+  const statusText = continueMessage || (canConfirmPlaces ? smart.choosePlaces : "") || (routeLoading
     ? mapCopy.findingRoute
     : routeError
       ? routeError
@@ -436,13 +545,16 @@ export function CustomerBookingMap({
         ? `${routePreview.distance_km.toFixed(1)} km · ${routeHours > 0 ? `${routeHours}${mapCopy.hourShort} ` : ""}${routeMinutes}${mapCopy.minuteShort} ${mapCopy.estimatedDrivingTime}`
         : routeSelected
           ? mapCopy.distanceWillCalculate
-          : ui.startBookingHelp;
+          : ui.startBookingHelp);
+
+  const driveMinutes = routePreview ? Math.max(0, Math.round(routePreview.duration_minutes)) : 0;
+  const driveTime = `${Math.floor(driveMinutes / 60) ? `${Math.floor(driveMinutes / 60)}${mapCopy.hourShort} ` : ""}${driveMinutes % 60}${mapCopy.minuteShort}`;
 
   return (
     <section className="map-surface real-booking-map" aria-label={mapCopy.mapLabel}>
       <div ref={containerRef} className="booking-map-canvas" />
 
-      <div className="route-card real-route-card">
+      <div className="route-card real-route-card" ref={placeFieldsRef}>
         <PlaceSearch
           field="pickup"
           label={ui.pickup}
@@ -479,22 +591,21 @@ export function CustomerBookingMap({
         <button type="button" onClick={onReset} disabled={!pickup && !dropoff}>{ui.reset}</button>
       </div>
 
-      {routePreview && !routeLoading && (
+      {routePreview && routeSelected && !routeLoading && (
         <div className="real-route-summary" aria-label={mapCopy.routeSummary}>
-          <small>{ui.distanceAuto}</small>
-          <strong>{routePreview.distance_km.toFixed(1)} km</strong>
-          <span>{Math.round(routePreview.duration_minutes)} {mapCopy.minuteShort} · {vehicleDisplayName}</span>
+          <div><small>{smart.distance}</small><strong>{routePreview.distance_km.toLocaleString(undefined, { maximumFractionDigits: 1 })} km</strong></div>
+          <div><small>{smart.driveTime}</small><strong>{driveTime}</strong></div>
         </div>
       )}
       {mapMessage && <div className="booking-map-message" role="status">{mapMessage}</div>}
 
-      <div className={`start-sheet real-start-sheet ${routeError ? "has-error" : ""}`}>
+      <div className={`start-sheet real-start-sheet ${routeError ? "has-error" : ""} ${routeReady ? "is-ready" : ""}`}>
         <span className="sheet-handle" />
         <div>
           <strong>{statusTitle}</strong>
           <small>{statusText}</small>
         </div>
-        <button type="button" onClick={onBook} disabled={!routeReady}>{ui.continue} <span aria-hidden="true">→</span></button>
+        <button type="button" onClick={() => void continueBooking()} disabled={confirmingPlaces || routeLoading || (!routeReady && !canConfirmPlaces)}>{confirmingPlaces ? smart.confirming : routeLoading ? ui.calculatingRoute : canConfirmPlaces ? smart.findRoute : ui.continue} <span aria-hidden="true">→</span></button>
       </div>
     </section>
   );
