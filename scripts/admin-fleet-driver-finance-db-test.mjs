@@ -123,6 +123,59 @@ try {
   assert.equal(vehicle.commission.verified_commission_paid_etb, null);
   assert.equal(vehicle.lifetime_commission_outstanding_etb, null);
   assert.equal((await db.query("select count(*)::int as count from payments")).rows[0].count, 3);
+  // Reconcile the current reporting RPC against immutable full-payout rows.
+  // The pre-existing legacy cash/correction fixture above remains unchanged.
+  const legacyBaseline=await report();
+  await db.exec("create table admin_driver_payment_confirmation_events(payment_id uuid primary key)");
+  const payoutMigration = await readFile("supabase/migrations/20261220224503_admin_full_payout_deposit_commission.sql", "utf8");
+  await db.exec(payoutMigration.slice(payoutMigration.indexOf("create table public.driver_full_payout_settlements"), payoutMigration.indexOf("alter table public.driver_full_payout_settlements")));
+  await db.exec(await readFile("supabase/migrations/20261222211500_admin_finance_full_payout_report.sql", "utf8"));
+  const {full_payout:noPayouts,...legacyAfter}=await report();
+  assert.deepEqual(legacyAfter,legacyBaseline,"Adding payout reporting cannot change existing legacy totals");
+  assert.equal(noPayouts.full_payout_etb,null,"No recorded payout is unknown, not zero");
+  for (const [n,owner,vehicle,gross,deposit,settled] of [
+    [70,driver,truck,1000,20,'2026-12-31T20:59:59Z'],
+    [71,driver,truck,2000,8,'2026-12-31T21:00:00Z'],
+    [72,partnerDriver,id(11),3000,0,'2027-01-01T01:00:00Z'],
+  ]) {
+    await db.query("insert into orders values ($1,$2,$3,'delivered',$4,'2026-12-30T00:00:00Z','2026-12-31T20:30:00Z',null)", [id(n),owner,vehicle,gross]);
+    await db.query("insert into admin_driver_payment_confirmation_events values ($1)",[id(n+100)]);
+    await db.query(`insert into driver_full_payout_settlements
+      (payment_id,order_id,driver_id,gross_etb,payout_etb,commission_etb,driver_net_etb,deposit_consumed_etb,deposit_before_etb,deposit_after_etb,commission_due_after_etb,completed_at,settled_at)
+      values ($1,$2,$3,$4,$4,$4*0.02,$4*0.98,$5,$5,0,$4*0.02-$5,'2026-12-31T20:30:00Z',$6)`,[id(n+100),id(n),owner,gross,deposit,settled]);
+    // A legacy/result row for the SAME order must never be added a second time.
+    await db.query("insert into driver_trip_payment_results values ($1,$2,$3,'bank_telebirr',$4,$5,$6,$7)",[id(n),owner,id(n+100),gross,gross*.98,deposit,settled]);
+  }
+  const full = await report();
+  assert.deepEqual(full.full_payout, {full_payout_etb:3000,full_payout_commission_etb:60,full_payout_deposit_applied_etb:28});
+  assert.equal(full.driver.recorded_driver_net_etb,3920,"Legacy 980 + full-payout entitlements 980 + 1960, counted once");
+  assert.equal(full.driver.recorded_deposit_applied_etb,34,"Legacy deposit 6 + full-payout deposit 28, counted once");
+  assert.equal(full.driver.confirmed_driver_cash_etb,1000,"Gross full payout must not become direct cash collection");
+  for (const dates of [['2026-12-31','2026-12-31'],['2026-12-01','2026-12-31'],['2026-01-01','2026-12-31']]) {
+    assert.equal((await report(...dates)).full_payout.full_payout_etb,1000,"Settlement is scoped by Addis date, not completion date");
+  }
+  const january=await report('2027-01-01','2027-01-31');
+  assert.deepEqual(january.full_payout,{full_payout_etb:2000,full_payout_commission_etb:40,full_payout_deposit_applied_etb:8});
+  assert.equal(january.trips.completed,0,"Completed in December; payout posted in January");
+  assert.equal((await report(null,null,null,truck)).full_payout.full_payout_etb,3000);
+  assert.equal((await report(null,null,partnerDriver)).full_payout.full_payout_etb,3000,"Separate driver's own payout only");
+  assert.equal((await report(null,null,null,id(11))).full_payout.full_payout_deposit_applied_etb,0,"Recorded zero deposit is zero, not unknown");
+  // Current assignment cannot override the immutable payout's Driver identity.
+  await db.query("insert into order_assignment_history values ($1,'reassign',$2,$3,$4,$5)",[id(70),driver,partnerDriver,truck,id(11)]);
+  await db.query("update orders set driver_id=$1,truck_id=$2 where id=$3",[partnerDriver,id(11),id(70)]);
+  assert.equal((await report()).full_payout.full_payout_etb,3000);
+  assert.equal((await report(null,null,partnerDriver)).full_payout.full_payout_etb,3000);
+  assert.equal((await report(null,null,null,truck)).full_payout.full_payout_etb,2000,"Ambiguous prior vehicle payout is not guessed");
+  await db.query("insert into profiles(id,role,driver_status) values ($1,'ceo','active')",[id(6)]);
+  await setActor(id(6));
+  assert.equal((await report()).full_payout.full_payout_etb,3000,"Active CEO can read the same audited report");
+  await assert.rejects(db.query("select admin_subject_trip_finance($1,$2,null,null)",[driver,truck]),/Select one subject/);
+  await assert.rejects(report('2027-02-01','2027-01-01'),/valid date range/);
+  for(const actor of [driver,partnerDriver,id(4),id(5),'']) {
+    await setActor(actor);await assert.rejects(report(),/Active Admin or CEO/);
+  }
+  await setActor(admin);
+  assert.equal((await db.query("select count(*)::int n from driver_full_payout_settlements")).rows[0].n,3,"Reporting cannot mutate settlement rows");
   console.log("PASS Driver roster and finance: canonical ownership, audited persistence, assignment guards, historical attribution, reporting periods and unallocated commission");
 } finally {
   await db.close();

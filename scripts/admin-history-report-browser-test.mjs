@@ -48,7 +48,8 @@ const bundle = await build({
             if(name === 'admin_set_driver_operational_status'){ active=input.p_active; return {data:active}; }
             if(name === 'admin_subject_trip_finance') return {data:{
               subject:{name:'Fixture report',registration:'2026-12-01T09:00:00Z'},unresolved_attribution:1,
-              trips:{trips:4,completed:3},ledger:{released_etb:1000},driver:{confirmed_driver_cash_etb:600},
+              trips:{trips:4,completed:3},ledger:{released_etb:1000},driver:{confirmed_driver_cash_etb:600,recorded_driver_net_etb:11760,recorded_deposit_applied_etb:140},
+              ...(location.search.includes("legacy") ? {} : {full_payout:{full_payout_etb:12000,full_payout_commission_etb:240,full_payout_deposit_applied_etb:140}}),
               commission:{effective_commission_etb:20},lifetime_commission_outstanding_etb:5
             }};
             throw Error('Unexpected fixture RPC '+name);
@@ -103,9 +104,17 @@ try {
       await noOverflow();
       await page.goto(base + "?lang=" + language + "#/admin/trip-finance?driver=driver");
       await page.getByRole("heading", { name: "Fixture report" }).waitFor();
+      const payouts=page.locator('[data-finance-block="fullPayout"]');
+      await payouts.waitFor();
+      assert.deepEqual(await payouts.locator('dd').allTextContents(),[12000,240,140].map(n=>n.toLocaleString(language)+' ETB'));
+      assert((await page.locator('[data-finance-block="driver"]').textContent()).includes((11760).toLocaleString(language)), 'Net entitlement stays separate from gross payout');
       await noOverflow();
     }
   }
+  await page.goto(base+'?legacy=1#/admin/trip-finance?driver=driver');
+  await page.getByRole('heading',{name:'Fixture report'}).waitFor();
+  assert.deepEqual(await page.locator('[data-finance-block="fullPayout"] dd').allTextContents(),Array(3).fill('Not recorded or not attributable'));
+
   await page.goto(base + "#/admin/fleet-drivers");
   await page.getByRole("button", { name: "Partner drivers", exact: true }).click();
   await page.getByRole("heading", { name: "Partner fixture" }).waitFor();
