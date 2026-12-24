@@ -36,6 +36,7 @@ export type DriverWalletTrip = {
   payoutEtb: number | null;
   directBankCollection: boolean;
   heldInEscrow: boolean;
+  paymentReleased: boolean;
   grossEtb: number;
   commissionEtb: number;
   netEtb: number;
@@ -160,6 +161,7 @@ export function normalizeDriverWalletTrip(value: unknown): DriverWalletTrip | nu
       amountCollectedEtb: requiredMoney(row.amount_collected, "amount_collected"),
       payoutEtb: optionalMoney(row.payout_etb),
       heldInEscrow: order?.payment_status === "held_escrow",
+      paymentReleased: order?.payment_status === "released",
       directBankCollection: row.result_type === "bank_telebirr" && paymentPayload?.source === "driver_collection"
         && paymentPayload?.collection_custody === "driver" && paymentPayload?.driver_declared_received === true,
       grossEtb: requiredMoney(row.driver_gross_etb, "driver_gross_etb"),
@@ -213,18 +215,12 @@ export function mergeDriverWalletSettlements(trips: unknown, settlements: unknow
   });
   if (!Array.isArray(trips)) throw new Error("Driver trip history returned an invalid response.");
   const normalized = trips.map(normalizeDriverWalletTrip).filter((row): row is DriverWalletTrip => row !== null);
-  const newestFirst = (a: DriverWalletTrip, b: DriverWalletTrip) => Date.parse(b.completedAt) - Date.parse(a.completedAt);
-  normalized.sort(newestFirst);
+  const settledOrders = new Set(settled.map(row => row.orderId));
+  const paidOrders = new Set(normalized
+    .filter(row => row.resultType !== "payment_not_received" && (row.directBankCollection || row.paymentReleased))
+    .map(row => row.orderId));
 
-  // Keep the recorded payout first, then prefer a payment result over the
-  // delivery-time outstanding record for the same order.
-  const byOrder = new Map<string, DriverWalletTrip>();
-  for (const row of [
-    ...settled,
-    ...normalized.filter(row => row.resultType !== "payment_not_received"),
-    ...normalized.filter(row => row.resultType === "payment_not_received"),
-  ]) {
-    if (!byOrder.has(row.orderId)) byOrder.set(row.orderId, row);
-  }
-  return [...byOrder.values()].sort(newestFirst).slice(0, 20);
+  return [...settled, ...normalized.filter(row => !settledOrders.has(row.orderId)
+    && !(row.resultType === "payment_not_received" && paidOrders.has(row.orderId)))]
+    .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt)).slice(0, 20);
 }
