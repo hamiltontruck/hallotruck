@@ -35,6 +35,7 @@ export type DriverWalletTrip = {
   amountCollectedEtb: number;
   payoutEtb: number | null;
   directBankCollection: boolean;
+  heldInEscrow: boolean;
   grossEtb: number;
   commissionEtb: number;
   netEtb: number;
@@ -158,6 +159,7 @@ export function normalizeDriverWalletTrip(value: unknown): DriverWalletTrip | nu
       paymentMethod,
       amountCollectedEtb: requiredMoney(row.amount_collected, "amount_collected"),
       payoutEtb: optionalMoney(row.payout_etb),
+      heldInEscrow: order?.payment_status === "held_escrow",
       directBankCollection: row.result_type === "bank_telebirr" && paymentPayload?.source === "driver_collection"
         && paymentPayload?.collection_custody === "driver" && paymentPayload?.driver_declared_received === true,
       grossEtb: requiredMoney(row.driver_gross_etb, "driver_gross_etb"),

@@ -194,6 +194,11 @@ export function DriverWalletView({
   const blocked = commission?.blocked ?? (due !== null ? due > 0.005 : false);
 
   function resultLabel(trip: DriverWalletTrip) {
+    if (trip.heldInEscrow && trip.payoutEtb === null) {
+      if (language === "om") return "HALLO kaffaltii fudhateera · Payout eeggataa jira";
+      if (language === "am") return "HALLO ክፍያውን ተቀብሏል · ለአሽከርካሪ ለመክፈል በመጠባበቅ ላይ";
+      return "HALLO received payment · Awaiting payout";
+    }
     if (trip.directBankCollection) return directBankCopy(language).title;
     if (trip.resultType === "cash_received") return t.wallet.cashReceived;
     if (trip.resultType === "bank_telebirr") return t.wallet.bankTelebirr;
@@ -272,7 +277,7 @@ export function DriverWalletView({
             <p className="truncate text-[10px] font-black uppercase tracking-[0.12em] text-halo-blue">{trip.trackingId}</p>
             <h3 className="mt-1 break-words text-sm font-black text-halo-navy">{trip.pickupAddress} → {trip.dropoffAddress}</h3>
           </div>
-          <span className={`shrink-0 rounded-full px-2.5 py-1.5 text-[9px] font-black ${trip.resultType === "payment_not_received" ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700"}`}>{resultLabel(trip)}</span>
+          <span className={`max-w-[50%] shrink-0 rounded-full px-2.5 py-1.5 text-center text-[9px] font-black ${trip.heldInEscrow && trip.payoutEtb === null || trip.resultType === "payment_not_received" ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700"}`}>{resultLabel(trip)}</span>
         </div>
         <div className="mt-4 grid grid-cols-3 divide-x divide-halo-line text-center">
           <div className="px-1"><p className="text-[9px] text-halo-muted">{t.wallet.gross}</p><p className="mt-1 break-words text-xs font-black text-halo-navy">{formatWalletEtb(trip.grossEtb)}</p></div>
@@ -291,7 +296,7 @@ export function DriverWalletView({
           {trip.payoutEtb !== null && <div><dt className="font-black text-halo-navy">{t.wallet.fullPayout}</dt><dd className="mt-1">{formatWalletEtb(trip.payoutEtb)}</dd></div>}
           <div><dt className="font-black text-halo-navy">{t.wallet.depositUsed}</dt><dd className="mt-1">{formatWalletEtb(trip.depositConsumedEtb)}</dd></div>
         </dl>
-        {trip.resultType === "payment_not_received" && trip.paymentMethod === "bank_telebirr" && <DriverDirectBankPaymentForm
+        {!trip.heldInEscrow && trip.resultType === "payment_not_received" && trip.paymentMethod === "bank_telebirr" && <DriverDirectBankPaymentForm
           userId={userId} orderId={trip.orderId} tripAmountEtb={trip.tripAmountEtb} language={language} onConfirmed={async () => { await load(true); }} />}
       </article>)}
     </section>
