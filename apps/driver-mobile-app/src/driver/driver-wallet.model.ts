@@ -35,6 +35,8 @@ export type DriverWalletTrip = {
   amountCollectedEtb: number;
   payoutEtb: number | null;
   directBankCollection: boolean;
+  heldInEscrow: boolean;
+  paymentReleased: boolean;
   grossEtb: number;
   commissionEtb: number;
   netEtb: number;
@@ -158,6 +160,8 @@ export function normalizeDriverWalletTrip(value: unknown): DriverWalletTrip | nu
       paymentMethod,
       amountCollectedEtb: requiredMoney(row.amount_collected, "amount_collected"),
       payoutEtb: optionalMoney(row.payout_etb),
+      heldInEscrow: order?.payment_status === "held_escrow",
+      paymentReleased: order?.payment_status === "released",
       directBankCollection: row.result_type === "bank_telebirr" && paymentPayload?.source === "driver_collection"
         && paymentPayload?.collection_custody === "driver" && paymentPayload?.driver_declared_received === true,
       grossEtb: requiredMoney(row.driver_gross_etb, "driver_gross_etb"),
@@ -209,11 +213,14 @@ export function mergeDriverWalletSettlements(trips: unknown, settlements: unknow
     }
     return result;
   });
-  const settledOrders = new Set(settled.map(row => row.orderId));
-  const normalized = Array.isArray(trips) ? trips.map(normalizeDriverWalletTrip).filter((row): row is DriverWalletTrip => row !== null) : [];
   if (!Array.isArray(trips)) throw new Error("Driver trip history returned an invalid response.");
-  const directOrders = new Set(normalized.filter(row => row.directBankCollection && row.resultType !== "payment_not_received").map(row => row.orderId));
+  const normalized = trips.map(normalizeDriverWalletTrip).filter((row): row is DriverWalletTrip => row !== null);
+  const settledOrders = new Set(settled.map(row => row.orderId));
+  const paidOrders = new Set(normalized
+    .filter(row => row.resultType !== "payment_not_received" && (row.directBankCollection || row.paymentReleased))
+    .map(row => row.orderId));
+
   return [...settled, ...normalized.filter(row => !settledOrders.has(row.orderId)
-    && !(row.resultType === "payment_not_received" && directOrders.has(row.orderId)))]
-    .sort((a,b) => Date.parse(b.completedAt) - Date.parse(a.completedAt)).slice(0,20);
+    && !(row.resultType === "payment_not_received" && paidOrders.has(row.orderId)))]
+    .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt)).slice(0, 20);
 }

@@ -39,14 +39,14 @@ export async function fetchDriverWalletTrips(expectedUserId: string): Promise<Dr
   const client = await requireExpectedDriver(expectedUserId);
   const { data, error } = await client
     .from("driver_trip_payment_results")
-    .select("id,order_id,result_type,amount_collected,payment_method,completed_at,commission_etb,driver_gross_etb,driver_net_etb,deposit_consumed_etb,commission_due_after_etb,payments(raw_payload),orders!inner(tracking_id,pickup_address,dropoff_address,vehicle_type,distance_km,price_etb,cargo_description,selected_payment_method,accepted_at,delivered_at,truck_id)")
+    .select("id,order_id,result_type,amount_collected,payment_method,completed_at,commission_etb,driver_gross_etb,driver_net_etb,deposit_consumed_etb,commission_due_after_etb,payments(raw_payload),orders!inner(tracking_id,pickup_address,dropoff_address,vehicle_type,distance_km,price_etb,cargo_description,selected_payment_method,payment_status,accepted_at,delivered_at,truck_id)")
     .eq("assigned_driver_id", expectedUserId)
     .order("completed_at", { ascending: false })
     .limit(40);
   if (error) throw new Error(error.message);
   const { data: settlements, error: settlementError } = await client
     .from("driver_full_payout_settlements")
-    .select("payment_id,order_id,gross_etb,payout_etb,commission_etb,driver_net_etb,deposit_consumed_etb,commission_due_after_etb,completed_at,settled_at,orders!inner(tracking_id,pickup_address,dropoff_address,vehicle_type,distance_km,price_etb,cargo_description,selected_payment_method,accepted_at,delivered_at,truck_id)")
+    .select("payment_id,order_id,gross_etb,payout_etb,commission_etb,driver_net_etb,deposit_consumed_etb,commission_due_after_etb,completed_at,settled_at,orders!inner(tracking_id,pickup_address,dropoff_address,vehicle_type,distance_km,price_etb,cargo_description,selected_payment_method,payment_status,accepted_at,delivered_at,truck_id)")
     .eq("driver_id", expectedUserId)
     .order("completed_at", { ascending: false }).limit(20);
   if (settlementError) throw new Error(settlementError.message);
