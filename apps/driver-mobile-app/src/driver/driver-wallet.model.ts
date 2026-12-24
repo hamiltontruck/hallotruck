@@ -211,11 +211,20 @@ export function mergeDriverWalletSettlements(trips: unknown, settlements: unknow
     }
     return result;
   });
-  const settledOrders = new Set(settled.map(row => row.orderId));
-  const normalized = Array.isArray(trips) ? trips.map(normalizeDriverWalletTrip).filter((row): row is DriverWalletTrip => row !== null) : [];
   if (!Array.isArray(trips)) throw new Error("Driver trip history returned an invalid response.");
-  const directOrders = new Set(normalized.filter(row => row.directBankCollection && row.resultType !== "payment_not_received").map(row => row.orderId));
-  return [...settled, ...normalized.filter(row => !settledOrders.has(row.orderId)
-    && !(row.resultType === "payment_not_received" && directOrders.has(row.orderId)))]
-    .sort((a,b) => Date.parse(b.completedAt) - Date.parse(a.completedAt)).slice(0,20);
+  const normalized = trips.map(normalizeDriverWalletTrip).filter((row): row is DriverWalletTrip => row !== null);
+  const newestFirst = (a: DriverWalletTrip, b: DriverWalletTrip) => Date.parse(b.completedAt) - Date.parse(a.completedAt);
+  normalized.sort(newestFirst);
+
+  // Keep the recorded payout first, then prefer a payment result over the
+  // delivery-time outstanding record for the same order.
+  const byOrder = new Map<string, DriverWalletTrip>();
+  for (const row of [
+    ...settled,
+    ...normalized.filter(row => row.resultType !== "payment_not_received"),
+    ...normalized.filter(row => row.resultType === "payment_not_received"),
+  ]) {
+    if (!byOrder.has(row.orderId)) byOrder.set(row.orderId, row);
+  }
+  return [...byOrder.values()].sort(newestFirst).slice(0, 20);
 }
