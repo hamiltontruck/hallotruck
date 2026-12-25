@@ -50,7 +50,7 @@ const slideCopy = {
   AM: [['ቀጣዩን ጭነት ያዘጋጁ', 'ጥያቄ ከመላክዎ በፊት መስመሩን እና ጭነቱን ይመልከቱ።'], ['የጉዞ ምደባን ያደራጁ', 'ስራዎችን እና የጉዞ መረጃን በአሽከርካሪና በአጋር መተግበሪያዎች ያግኙ።'], ['ከመነሻ እስከ መድረሻ', 'የጭነት መረጃዎን ለማየት የደንበኛ መተግበሪያውን ይክፈቱ።']]
 };
 const slideIcons = ['route', 'truck', 'pin'];
-const slideRoles: Role[] = ['Shippers', 'Drivers', 'Shippers'];
+
 const roles: Record<Role, {
   label: string;
   desc: string;
@@ -131,10 +131,7 @@ export const HALLOWebV2PremiumLogisticsLanding = () => {
    </div></header>
    <main id="top">
     <section className="hallo-hero"><div className="hallo-wrap hallo-hero-grid">
-     <div className="hallo-hero-copy"><div className="hallo-eyebrow"><span className="hallo-eyebrow-line" />{t.eyebrow}</div><h1>{t.title}<br /><em>{t.accent}</em></h1><p>{t.sub}</p><div className="hallo-hero-buttons"><button className="hallo-primary" onClick={() => {
-                setRole(slideRoles[slide]);
-                scroll('services');
-              }}>{slide === 2 ? slides[2] : t.cta}<Icon name="arrow" size={20} /></button><button className="hallo-ghost" onClick={() => scroll('how')}><span className="hallo-play">▶</span>{t.secondary}</button></div><div className="hallo-hero-trust"><span className="hallo-trust-line" /><span>{ui.trust}</span></div></div>
+     <div className="hallo-hero-copy"><div className="hallo-eyebrow"><span className="hallo-eyebrow-line" />{t.eyebrow}</div><h1>{t.title}<br /><em>{t.accent}</em></h1><p>{t.sub}</p><div className="hallo-hero-buttons"><a className="hallo-primary" href={portals.Shippers}>{lang === 'OR' ? 'Konkolaataa ajaji' : lang === 'AM' ? 'ተሽከርካሪ ይዘዙ' : 'Book a truck'}<Icon name="truck" size={20} /></a><a className="hallo-ghost" href={portals.Tracking}><Icon name="pin" size={20}/>{access.Tracking}</a></div><div className="hallo-hero-trust"><span className="hallo-trust-line" /><span>{ui.trust}</span></div></div>
      <div className="hallo-visual"><div className="hallo-map-grid" /><div className="hallo-map-caption"><span className="hallo-caption-dot" /> {ui.networkMap} <span>{ui.illus}</span></div>
        <svg className="hallo-map-route" viewBox="0 0 620 490" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path className="hallo-map-street" d="M0 125Q155 80 265 185T620 220M10 390Q190 315 335 350T620 285M100 0Q135 140 105 230T230 490M490 0Q450 140 495 230T470 490" /><path className="hallo-route-shadow" d="M125 345C165 310 165 230 265 238S385 195 475 115" /><path className="hallo-route" d="M125 345C165 310 165 230 265 238S385 195 475 115" /><circle cx="125" cy="345" r="10" fill="#f0ad48" stroke="#172d3b" strokeWidth="6" /><circle cx="475" cy="115" r="10" fill="#f0ad48" stroke="#172d3b" strokeWidth="6" /><circle cx="300" cy="231" r="22" fill="#e4a542" opacity=".14" /></svg>
        <div className="hallo-city hallo-city-a"><small>{ui.origin}</small><strong>Adama</strong><span>ETHIOPIA</span></div><div className="hallo-city hallo-city-b"><small>{ui.destination}</small><strong>Addis Ababa</strong><span>ETHIOPIA</span></div>
