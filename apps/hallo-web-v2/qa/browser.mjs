@@ -74,6 +74,13 @@ try {
         assert.ok(links.includes(url), url);
       }
 
+      assert.equal(await page.locator('.hallo-hub-grid a').count(), 6);
+      assert.equal(await page.locator('.hallo-hero-buttons a').count(), 2);
+      assert.equal(await page.locator('.hallo-hero-buttons a').nth(1).getAttribute('href'), expected[3]);
+      for (const link of await page.locator('.hallo-hub-grid a').all()) {
+        assert.equal(await link.getAttribute('href'), expected[0]);
+      }
+
       await page.screenshot({
         path: `qa-evidence/${width}-${lang}.png`,
         fullPage: true
