@@ -2,7 +2,7 @@
 
 The current `apps/customer-mobile-app` customer experience is bundled inside an Android WebView. It is separate from the older Kotlin project in `mobile/customer/android`, and from HALLO Driver. No live website is configured as `server.url`.
 
-- Release namespace: `com.hallotruck.customer`. Debug/testing uses **HALLO Shipper Test**, `com.hallotruck.customer.preview`, version 1.0.4 (5), so a legacy app with another signing certificate cannot prevent a fresh test installation.
+- Release namespace: `com.hallotruck.customer`. Debug/testing uses **HALLO Shipper Test**, `com.hallotruck.customer.preview`, version 1.0.6 (7), so a legacy app with another signing certificate cannot prevent a fresh test installation.
 - Android 8.0/API 26 and newer. Capacitor 8.7.1; Java 21; Node 24.
 - The HALLO Shipper branding master supplies adaptive, round and legacy launcher icons and the Android splash.
 - Optional foreground location is requested only when the customer chooses My Location. Manual address search remains available. There is no background location permission.
@@ -66,7 +66,7 @@ Device acceptance must cover setup with an enrolled fingerprint, cancelled ON/OF
 
 ## Tracking contact controls
 
-Tracking preserves bottom-navigation clearance in the scrolling page so both Call and Chat can be reached above the navigation. Chat's message row can shrink within the visible app viewport while its composer remains accessible with the keyboard. Browser fixtures cover contact hit targets and message submission at 320, 360, 390 and 430px and a reduced viewport.
+Tracking preserves bottom-navigation clearance in the scrolling page so both Call and Chat can be reached above the navigation. The chat backdrop is above the four-tab navigation (1200 versus 1100), allowing the composer and Send button to receive real pointer input. Browser fixtures include the actual four-tab navigation CSS and check elementFromPoint hit targets, not just input bounding boxes. Chat's message row can shrink within the visible app viewport while its composer remains accessible with the keyboard. Browser fixtures cover contact hit targets and message submission at 320, 360, 390 and 430px and a reduced viewport.
 
 ## CI and distribution
 
