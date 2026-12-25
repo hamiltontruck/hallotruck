@@ -20,7 +20,7 @@ export async function load(uid: string) {
   const profile = (await db.rpc("customer_get_profile").throwOnError())
     .data?.[0];
   if (profile?.id !== uid) throw Error();
-  const { data: orders } = await db
+  const { data: orders, count } = await db
     .from("orders")
     .select(
       "customer_id,id,tracking_id,pickup_address,dropoff_address,vehicle_type,distance_km,price_etb,status,payment_status,cargo_description,service_date,created_at",
@@ -29,7 +29,11 @@ export async function load(uid: string) {
     .eq("customer_id", uid)
     .order("created_at", { ascending: false })
     .throwOnError();
-  if (orders.some((o) => o.customer_id !== uid)) throw Error();
+  if (
+    (count != null && count !== orders.length) ||
+    orders.some((o) => o.customer_id !== uid)
+  )
+    throw Error();
   const ids = new Set(orders.map((o) => o.id));
   const payments = ids.size
     ? (

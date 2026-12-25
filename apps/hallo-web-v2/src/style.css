@@ -434,3 +434,62 @@ body {
   background-size: 16px 16px;
   border-radius: 14px;
 }
+.welcome {
+  background: linear-gradient(105deg, #081525, #193856);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  color: white;
+  padding: 20px 24px;
+  border-radius: 20px;
+}
+.welcome h2 {
+  margin: 0;
+  font-size: 26px;
+}
+.welcome a {
+  color: #ff983d;
+}
+.metrics .card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.metrics h2 {
+  margin-bottom: 0;
+}
+.actions a {
+  flex: auto;
+  justify-content: center;
+}
+@media (max-width: 900px) {
+  .sidebar
+    a:is(
+      [href="#dashboard"],
+      [href="#orders"],
+      [href="#track"],
+      [href="#book"],
+      [href="#profile"]
+    ) {
+    display: none;
+  }
+  .metrics {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .metrics .card {
+    padding: 12px 8px;
+    font-size: 12px;
+    border-radius: 14px;
+  }
+  .actions {
+    gap: 8px;
+  }
+  .site .actions a {
+    font-size: 14px;
+    padding: 12px;
+  }
+}

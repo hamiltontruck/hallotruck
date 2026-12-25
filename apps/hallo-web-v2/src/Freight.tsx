@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useRef, useEffect, useState, type FormEvent } from "react";
 import {
   db,
   route,
@@ -9,10 +9,18 @@ import {
   type Account,
 } from "./api";
 import { links, type T } from "./ui";
-import {
-  vehicleCapacityTons,
-  validateCargoLoad,
-} from "../../../src/domain/cargo-load";
+// Match HALLO's ton limits while keeping the isolated Web V2 build self-contained.
+const vehicleCapacityTons: Record<string, number> = {
+  Pickup: 3,
+  Van: 5,
+  "Isuzu 5 Ton": 5,
+  "Dry Cargo": 10,
+  Refrigerated: 15,
+  "Truck 22 Ton": 22,
+  "Truck 25 Ton": 25,
+  "Truck 30 Ton": 30,
+  Trailer: 45,
+};
 type Place = { label: string; point: Point };
 const problem = (t: T) =>
   t(
@@ -249,6 +257,7 @@ export function Booking({
   profile: Account["profile"];
   reload: () => void;
 }) {
+  const request = useRef({ body: "", id: "" });
   const [a, start] = useState<Place>(),
     [b, end] = useState<Place>(),
     [vehicle, select] = useState("Truck 30 Ton");
@@ -265,7 +274,12 @@ export function Booking({
     fail("");
     try {
       await verify(profile.id);
-      validateCargoLoad(vehicle, tons, "ton");
+      if (
+        !Number.isFinite(tons) ||
+        tons <= 0 ||
+        tons > vehicleCapacityTons[vehicle]
+      )
+        throw Error();
       const { km, line } = await route(a.point, b.point, vehicle);
       const { data } = await db
         .rpc("calculate_transport_quote_v2", {
@@ -282,42 +296,36 @@ export function Booking({
         return;
       }
       await verify(profile.id);
-      if (date < today()) throw Error();
+      if (date !== today()) throw Error();
       const cargo = String(fields.get("cargo")).trim();
       if (!cargo) throw Error();
-      const order = await db
-        .from("orders")
-        .insert({
-          tracking_id:
-            "HT-" +
-            today().slice(0, 4) +
-            "-" +
-            crypto.randomUUID().slice(0, 6).toUpperCase(),
-          customer_id: profile.id,
-          customer_name: profile.full_name,
-          customer_phone: profile.phone,
-          pickup_address: a.label,
-          dropoff_address: b.label,
-          pickup: "POINT(" + a.point.join(" ") + ")",
-          dropoff: "POINT(" + b.point.join(" ") + ")",
-          vehicle_type: vehicle,
-          distance_km: km,
-          cargo_quantity: tons,
-          cargo_unit: "ton",
-          cargo_category: fields.get("category"),
-          packaging_type: fields.get("package"),
-          cargo_notes: cargo,
-          cargo_description: cargo,
-          price_etb: price,
-          selected_payment_method: fields.get("method"),
-          payment_terms: "pay_driver_on_delivery",
-          service_date: date,
-          status: "placed",
-        })
-        .select("id,customer_id")
-        .single();
-      if (order.error || order.data.customer_id !== profile.id) throw Error();
-      location.hash = "orders/" + order.data.id;
+      const body = {
+        pickupAddress: a.label,
+        dropoffAddress: b.label,
+        pickup: a.point,
+        dropoff: b.point,
+        vehicleType: vehicle,
+        cargoQuantity: tons,
+        cargoUnit: "ton",
+        cargoCategory: fields.get("category"),
+        packagingType: fields.get("package"),
+        cargoNotes: cargo,
+        paymentMethod: fields.get("method"),
+        expectedQuoteEtb: price,
+      };
+      const fingerprint = JSON.stringify(body);
+      if (request.current.body !== fingerprint)
+        request.current = { body: fingerprint, id: crypto.randomUUID() };
+      const result = await db.functions.invoke("customer-booking", {
+        body: { ...body, requestId: request.current.id },
+      });
+      if (
+        result.error ||
+        !result.data?.order?.id ||
+        !result.data.order.trackingId
+      )
+        throw Error();
+      location.hash = "orders/" + encodeURIComponent(result.data.order.id);
       reload();
     } catch {
       fail(
@@ -346,17 +354,7 @@ export function Booking({
         <label>
           {t("Vehicle", "Konkolaataa", "ተሽከርካሪ")}
           <select value={vehicle} onChange={(e) => select(e.target.value)}>
-            {[
-              "Pickup",
-              "Van",
-              "Isuzu 5 Ton",
-              "Dry Cargo",
-              "Refrigerated",
-              "Truck 22 Ton",
-              "Truck 25 Ton",
-              "Truck 30 Ton",
-              "Trailer",
-            ].map((v) => (
+            {Object.keys(vehicleCapacityTons).map((v) => (
               <option key={v}>{v}</option>
             ))}
           </select>
@@ -368,7 +366,7 @@ export function Booking({
             type="number"
             step=".01"
             min=".01"
-            max={vehicleCapacityTons[vehicle.toLowerCase()]}
+            max={vehicleCapacityTons[vehicle]}
             required
           />
         </label>
@@ -376,7 +374,12 @@ export function Booking({
           <>
             <label>
               {t("Service date", "Guyyaa", "ቀን")}
-              <input name="date" type="date" min={today()} required />
+              <input name="date" value={today()} readOnly />
+              {t(
+                "Today · Addis Ababa time",
+                "Harʼa · saʼaatii Finfinnee",
+                "ዛሬ · በአዲስ አበባ ሰዓት",
+              )}
             </label>
             <label>
               {t("Cargo", "Feʼumsa", "ጭነት")}

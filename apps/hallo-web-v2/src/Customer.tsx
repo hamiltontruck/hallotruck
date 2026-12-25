@@ -306,6 +306,31 @@ function Content({
           </a>
         ))
       : empty;
+  const summary = (items: typeof payments) => {
+    const totals = new Map<string, number>();
+    for (const payment of items) {
+      if (
+        !payment.event ||
+        payment.amount_etb == null ||
+        !Number.isFinite(Number(payment.amount_etb))
+      )
+        continue;
+      totals.set(
+        payment.event,
+        (totals.get(payment.event) ?? 0) + Number(payment.amount_etb),
+      );
+    }
+    return (
+      <div className="row">
+        {Array.from(totals, ([event, total]) => (
+          <strong key={event}>
+            {event} ·{" "}
+            {total.toLocaleString(undefined, { maximumFractionDigits: 2 })} ETB
+          </strong>
+        ))}
+      </div>
+    );
+  };
   const events = (id?: string) =>
     payments
       .filter((p) => !id || p.order_id === id)
@@ -396,6 +421,7 @@ function Content({
     return (
       <div className="card">
         {warning}
+        {summary(payments)}
         {payments.length ? events() : empty}
       </div>
     );
@@ -450,8 +476,11 @@ function Content({
   const live = t("Active shipments", "Feʼumsa sochii irra jiru", "በጉዞ ላይ");
   return (
     <div className="stack">
-      <h2>{profile.full_name}</h2>
-      <div className="grid">
+      <div className="welcome">
+        <h2>{profile.full_name}</h2>
+        <a href="#alerts">{nav[6][1]} →</a>
+      </div>
+      <div className="grid metrics">
         {[
           [nav[4][1], orders.length],
           [live, active.length],
@@ -466,7 +495,7 @@ function Content({
           </div>
         ))}
       </div>
-      <div className="row">
+      <div className="row actions">
         {nav.slice(1, 4).map(([key, title, I]) => (
           <a key={key} href={"#" + key} className="primary">
             <I />
@@ -485,6 +514,7 @@ function Content({
       <div className="card">
         <h3>{nav[5][1]}</h3>
         {warning}
+        {summary(payments)}
         {payments.length ? events().slice(0, 3) : empty}
       </div>
     </div>

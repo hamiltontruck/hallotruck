@@ -161,9 +161,9 @@ export function Site() {
                     {
                       [
                         t(
-                          "Select a vehicle and service date.",
-                          "Gosaa fi guyyaa filadhu.",
-                          "መኪናና ቀን ይምረጡ።",
+                          "Select a truck for today.",
+                          "Harʼaaf konkolaataa filadhu.",
+                          "ለዛሬ መኪና ይምረጡ።",
                         ),
                         t(
                           "See the route and last GPS update.",
