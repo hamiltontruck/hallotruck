@@ -50,3 +50,38 @@
   .hallo-role-tabs button{font-size:11px}
   .hallo-brand-name small{font-size:7px;letter-spacing:1px}
 }
+
+
+/* Smart Premium V2 — scoped visual refresh, no API changes. */
+.hallo-v2{--hallo-navy:#081525;--hallo-orange:#ff7900;--hallo-cloud:#f5f7fa;--hallo-ink:#15283d;background:var(--hallo-cloud);color:var(--hallo-ink)}
+.hallo-topline,.hallo-header,.hallo-footer{background:var(--hallo-navy);color:#c7d3e0;border-color:#ffffff18}
+.hallo-brand,.hallo-nav button,.hallo-language,.hallo-language select,.hallo-menu{color:#f5f7fa}
+.hallo-language option{color:#081525;background:#fff}
+.hallo-mark{background:#20344b;color:var(--hallo-orange)}
+.hallo-mark i,.hallo-pulse,.hallo-caption-dot,.hallo-eyebrow-line{background:var(--hallo-orange)}
+.hallo-brand-name b span,.hallo-footer-brand span,.hallo-nav button:hover{color:var(--hallo-orange)}
+.hallo-hero{background:radial-gradient(ellipse at 85% 30%,#193751 0%,#081525 68%);color:#f5f7fa}
+.hallo-hero h1 em,.hallo-hero .hallo-eyebrow,.hallo-network h2 em{color:var(--hallo-orange)}
+.hallo-hero-copy>p,.hallo-hero-trust,.hallo-hero-bottom{color:#c7d3e0}
+.hallo-hero-bottom{border-color:#ffffff24}
+.hallo-hero .hallo-ghost{color:#f5f7fa}
+.hallo-primary,.hallo-header-cta,.hallo-slide-controls button[aria-pressed=true]{background:var(--hallo-orange);color:#081525;border-radius:10px;border-color:var(--hallo-orange)}
+.hallo-primary:hover,.hallo-header-cta:hover{background:#ff9b40;color:#081525}
+.hallo-visual{background:linear-gradient(145deg,#142d48,#0a1b30);border:1px solid #ffffff26;border-radius:20px;box-shadow:0 20px 50px #0005}
+.hallo-route{stroke:var(--hallo-orange);stroke-dasharray:none}
+.hallo-truck-badge{background:var(--hallo-orange);color:#081525}
+.hallo-map-caption>span:last-child{color:#b8c8d8}
+.hallo-floating-card{background:#f5f7fa;color:#081525;border-radius:12px}
+.hallo-floating-card div span{color:#42566b}
+.hallo-role-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hallo-role-tabs button.selected{border-bottom-color:var(--hallo-orange)}
+.hallo-role-panel,.hallo-network-cards>div{border-radius:16px;overflow:hidden}
+.hallo-role-art,.hallo-network{background:#081525}
+.hallo-network-cards>div{background:#142d48;border-color:#38506a}
+.hallo-network-cards svg{color:var(--hallo-orange)}
+.hallo-process,.hallo-contact{background:var(--hallo-cloud)}
+.hallo-kicker,.hallo-link,.hallo-step-num,.hallo-section-heading h2 span{color:#a74700}
+.hallo-network .hallo-kicker{color:#ff9b40}
+.hallo-v2 a:focus-visible{outline:3px solid #ff7900;outline-offset:3px}
+@media(max-width:760px){.hallo-nav{background:#081525}.hallo-nav button{border-color:#ffffff20}.hallo-role-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.hallo-role-tabs button{padding:10px 4px;gap:3px}.hallo-role-tabs button svg{display:none}}
+@media(max-width:390px){.hallo-hero h1{letter-spacing:-1.4px}.hallo-role-tabs button{font-size:11px}}
