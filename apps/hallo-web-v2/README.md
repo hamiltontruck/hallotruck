@@ -1,24 +1,11 @@
-# HALLO Web V2 — isolated foundation
+# HALLO Smart Premium Web V2
 
-**Scope:** New V2 application only. Existing V1 apps, root build, Supabase database and production deployments remain untouched.
+Run `npm ci`, then `npm run dev` in this directory. The app uses hash navigation so a static host can serve every customer route. The admin design remains development-only.
 
-## Run locally
+Supply the authorized QA project's public Vite settings at build time through the environment. Use `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_MAPTILER_KEY`. Never put privileged credentials in a Vite build. Without Supabase settings the public site works and authentication is disabled.
 
-```bash
-cd apps/hallo-web-v2
-npm install
-npm run typecheck
-npm run build
-npm run dev
-```
+The customer workspace checks the authenticated user, customer role and record ownership. Supabase RLS and function authorization remain the security boundary. Receipt links expire after five minutes. Payment summaries group ledger events separately. A submitted payment does not imply settlement.
 
-## Isolation rules
+Address search uses MapTiler. Pricing uses quote-route and calculate_transport_quote_v2. Confirmation uses customer-booking with a request UUID and expected quote. This function recomputes the route and price and currently invokes customer_create_booking_v1. Its public body does not accept service dates. Only same-day orders are offered. Tracking polls customer_get_live_trip every 30 seconds and displays a planned HGV polyline with the timestamped GPS fix when available.
 
-- Never import or modify V1 runtime files or use V1 production build configuration.
-- No Supabase service-role keys in client code. No production database migrations in this phase.
-- No fabricated quotes, routes, GPS locations, operational metrics or revenue.
-- Authentication, RLS/RPC contracts, mapping and live data are future gated implementation tasks.
-- V2 requires independent CI and a separate preview deployment before any release decision.
-- No merge to main and no production deployment without separate approval.
-
-This initial landing is a static **development foundation**, not a functional logistics app.
+See [browser QA](QA-MOBILE.md) for reproducible checks. Do not connect QA to production or merge without owner approval.

@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "node qa/browser.mjs"
+    "test": "node qa/browser.mjs && node qa/customer.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
