@@ -1,6 +1,6 @@
 import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
-import { HALLOWebV2PremiumLogisticsLanding } from "./components/generated/HALLOWebV2PremiumLogisticsLanding";
+import { Site } from "./Site";
 import "./style.css";
 
 const AdminDesign = import.meta.env.DEV
@@ -16,7 +16,7 @@ function App() {
   if (path !== "/") {
     return <main className="v2-not-found"><h1>Page unavailable</h1><p><a href="/">Return to HALLO</a></p></main>;
   }
-  return <HALLOWebV2PremiumLogisticsLanding />;
+  return <Site />;
 }
 
 createRoot(document.getElementById("root")!).render(<React.StrictMode><App /></React.StrictMode>);
