@@ -8,6 +8,8 @@ import {
   ChevronsRight,
   Route,
   ShieldCheck,
+  LogIn,
+  LayoutDashboard,
 } from "lucide-react";
 import { links, type T } from "./ui";
 import { Fleet, NetworkView } from "./Fleet";
@@ -44,7 +46,7 @@ export function Site() {
   }, [page, home]);
   const brand = (
     <a className="brand" href="#">
-      <ChevronsRight />
+      <ChevronsRight aria-hidden="true" />
       HALLO
     </a>
   );
@@ -53,7 +55,12 @@ export function Site() {
       <header>
         <div className="wrap bar">
           {brand}
-          <nav className={open ? "expanded" : ""} onClick={() => toggle(false)}>
+          <nav
+            id="site-navigation"
+            aria-label={t("Primary navigation", "Qajeelcha ijoo", "ዋና አሰሳ")}
+            className={open ? "expanded" : ""}
+            onClick={() => toggle(false)}
+          >
             <a href="#services">{services}</a>
             <a href="#fleet">{t("Fleet", "Konkolaataa", "መኪናዎች")}</a>
             <a href="#company">{about}</a>
@@ -70,15 +77,21 @@ export function Site() {
             ))}
           </select>
           <a className="sign" href="#dashboard">
-            {home ? login : nav[0][1]} <ArrowUpRight />
+            {home ? (
+              <LogIn aria-hidden="true" />
+            ) : (
+              <LayoutDashboard aria-hidden="true" />
+            )}
+            {home ? login : nav[0][1]}
           </a>
           <button
             className="hallo-menu"
             aria-label="Menu"
             aria-expanded={open}
+            aria-controls="site-navigation"
             onClick={() => toggle(!open)}
           >
-            {open ? <X /> : <Menu />}
+            {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
           </button>
         </div>
       </header>
@@ -104,10 +117,10 @@ export function Site() {
                 </p>
                 <div className="row">
                   <a className="primary" href="#book">
-                    {nav[1][1]} <ArrowRight />
+                    {nav[1][1]} <ArrowRight aria-hidden="true" />
                   </a>
                   <a href="#quote">
-                    {nav[3][1]} <ArrowUpRight />
+                    {nav[3][1]} <ArrowUpRight aria-hidden="true" />
                   </a>
                 </div>
               </div>
@@ -126,11 +139,16 @@ export function Site() {
               }}
             >
               <strong>
-                <Search />
+                <Search aria-hidden="true" />
                 {nav[2][1]}
               </strong>
               <input
                 name="code"
+                aria-label={t(
+                  "Tracking ID",
+                  "Lakkoofsa hordoffii",
+                  "የመከታተያ ቁጥር",
+                )}
                 required
                 pattern=".*\S.*"
                 placeholder={t(
@@ -140,7 +158,8 @@ export function Site() {
                 )}
               />
               <button>
-                {t("Track", "Hordofi", "ይከታተሉ")} <ArrowRight />
+                {t("Track", "Hordofi", "ይከታተሉ")}{" "}
+                <ArrowRight aria-hidden="true" />
               </button>
             </form>
             <section id="services">
@@ -151,9 +170,9 @@ export function Site() {
               <div className="grid">
                 {nav.slice(1, 4).map(([key, title, Icon], i) => (
                   <a className="card service" key={key} href={"#" + key}>
-                    <Icon />
+                    <Icon aria-hidden="true" />
                     <h3>
-                      {title} <ArrowUpRight />
+                      {title} <ArrowUpRight aria-hidden="true" />
                     </h3>
                     {
                       [
@@ -184,7 +203,10 @@ export function Site() {
               <div>
                 <small>HALLO / {about}</small>
                 <h2>HALLO Logistics</h2>
-                <Route /> <ShieldCheck />
+                <div className="company-icons" aria-hidden="true">
+                  <Route />
+                  <ShieldCheck />
+                </div>
               </div>
               <p>
                 {t(
@@ -199,7 +221,7 @@ export function Site() {
             <div className="wrap row footnav">
               {nav.slice(1, 5).map(([k, name, I]) => (
                 <a key={k} href={"#" + k}>
-                  <I />
+                  <I aria-hidden="true" />
                   {name}
                 </a>
               ))}

@@ -379,3 +379,209 @@
     animation-duration: 0s !important;
   }
 }
+
+/* Content and controls share a spacing rhythm across the existing layouts. */
+.site {
+  --icon-inline: 16px;
+  --surface-border: #d9e3ed;
+  --secondary: #eef3f8;
+}
+.site :is(.hero, #services, #fleet, #company, .network) p {
+  text-wrap: pretty;
+}
+.site :is(.hero, #services, #fleet, #company, .network, .identity) :is(h1, h2) {
+  text-wrap: balance;
+}
+.site .bar nav a {
+  position: relative;
+  color: #e1e9f3;
+  font-weight: 725;
+  line-height: 1.3;
+}
+.site .bar nav a:hover {
+  color: #ffb675;
+}
+.site .bar .sign {
+  font-weight: 800;
+}
+.site .bar .sign svg {
+  stroke-width: 2.05;
+}
+.site .bar nav:not(.expanded) a::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 5px;
+  block-size: 2px;
+  background: var(--orange);
+  opacity: 0;
+}
+.site .bar nav:not(.expanded) a:is(:hover, :focus-visible)::after {
+  opacity: 1;
+}
+.site .hero .row {
+  gap: clamp(9px, 1.5vw, 16px);
+}
+.site .hero .row a {
+  gap: 8px;
+  line-height: 1.3;
+}
+.site :is(.hero .row, .tracker, .footnav) a > svg,
+.site .tracker button > svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+.site .tracker input {
+  border-color: var(--surface-border);
+  min-inline-size: 0;
+}
+.site .tracker input::placeholder {
+  color: #66778b;
+}
+.site .tracker strong {
+  line-height: 1.3;
+}
+.site :is(#services, #fleet) > h2 {
+  margin-block: 0.4em 0.7em;
+}
+.site .service {
+  padding: clamp(16px, 2.3vw, 26px);
+}
+.site .service > svg {
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 10px;
+  stroke-width: 1.9;
+}
+.site .service h3 {
+  margin: 12px 0 5px;
+  line-height: 1.3;
+}
+.site .service h3 svg,
+.site .vehicle-name svg {
+  color: #995000;
+}
+.site .vehicle-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.site .vehicle-name strong {
+  line-height: 1.25;
+}
+.site .vehicle.card > div {
+  padding: clamp(13px, 2vw, 20px);
+}
+.site .vehicle img {
+  display: block;
+  inline-size: 100%;
+}
+.site .network {
+  border: 1px solid #25415d;
+}
+.site .network .diagram {
+  border-radius: 16px;
+}
+.site .network .diagram button {
+  line-height: 1.3;
+}
+.site .network .diagram button svg {
+  padding: 12px;
+  stroke-width: 1.9;
+}
+.site .network a {
+  min-block-size: 44px;
+  color: #ffae66;
+}
+.site .company-icons {
+  display: flex;
+  gap: 8px;
+}
+.site .company-icons svg {
+  inline-size: 34px;
+  block-size: 34px;
+  padding: 7px;
+  border: 1px solid #ffffff32;
+  border-radius: 9px;
+  color: #ffad67;
+}
+.site footer :is(.footnav, .hallo-portal-links) a {
+  min-block-size: 44px;
+  color: #e2ebf6;
+}
+.site footer :is(.footnav, .hallo-portal-links) a:hover {
+  color: #ffad67;
+}
+.site footer .footnav {
+  padding-bottom: 18px;
+  margin-bottom: 16px;
+  gap: 4px 20px;
+}
+.site footer .hallo-portal-links {
+  gap: 4px 20px;
+}
+
+.site .identity .panel :is(label, button) {
+  font-weight: 700;
+}
+.site .identity .panel h1 {
+  margin-bottom: clamp(14px, 2.4vw, 22px);
+}
+.site .identity .panel .stack {
+  gap: 12px;
+}
+.site :is(.identity, .workspace, .help) :is(input, textarea, select) {
+  border-color: var(--surface-border);
+}
+.site .workspace :is(label, .tools h1) {
+  line-height: 1.4;
+}
+.site .workspace :is(.order-status, .tracking-metrics strong, .order-facts dd) {
+  font-variant-numeric: tabular-nums;
+}
+.site .workspace .order-record .order-route {
+  line-height: 1.35;
+}
+.site .workspace .order-record .order-route svg {
+  inline-size: var(--icon-inline);
+  block-size: var(--icon-inline);
+}
+.site .workspace .event,
+.site .workspace .entry {
+  border-color: var(--surface-border);
+}
+.site .muted {
+  background: var(--secondary);
+}
+.site .muted:hover {
+  background: #e4edf5;
+}
+.site .help summary svg {
+  margin-inline-end: 4px;
+  color: var(--sea);
+}
+.site .workspace .bottom :is(a, a[aria-current="page"]) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 760px) {
+  .site .network a {
+    margin-block-start: 2px;
+  }
+  .site footer .footnav a {
+    flex: 1 1 calc(50% - 12px);
+  }
+  .site footer .hallo-portal-links a:not(.brand) {
+    flex: 1 1 calc(50% - 12px);
+  }
+}
+@media (max-width: 430px) {
+  .site footer :is(.footnav, .hallo-portal-links) {
+    gap: 4px 12px;
+  }
+  .site .tracker strong {
+    font-size: clamp(16px, 4.5vw, 20px);
+  }
+}

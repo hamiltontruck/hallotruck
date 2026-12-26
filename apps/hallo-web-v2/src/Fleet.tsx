@@ -43,10 +43,13 @@ export function Fleet({ t }: { t: T }) {
               <a className="vehicle card" key={name} href={"#book/" + i}>
                 <img alt={name} src={"/" + file + ".webp"} />
                 <div>
-                  <strong>{name}</strong>
-                  <ArrowRight />
-                  <br />
-                  {capacity} {t("ton capacity", "toonii", "ቶን አቅም")}
+                  <span className="vehicle-name">
+                    <strong>{name}</strong>
+                    <ArrowRight aria-hidden="true" />
+                  </span>
+                  <span>
+                    {capacity} {t("ton capacity", "toonii", "ቶን አቅም")}
+                  </span>
                 </div>
               </a>
             ),
@@ -93,7 +96,8 @@ export function NetworkView({ t }: { t: T }) {
     <section className="network split">
       <div>
         <small>
-          <Network /> HALLO / {t("Network", "Neetworkii", "አውታረ መረብ")}
+          <Network aria-hidden="true" /> HALLO /{" "}
+          {t("Network", "Neetworkii", "አውታረ መረብ")}
         </small>
         <h2>
           {t(
@@ -105,7 +109,7 @@ export function NetworkView({ t }: { t: T }) {
         <p aria-live="polite">{nodes[focus].text}</p>
         <a href={nodes[focus].url}>
           {nodes[focus].name}
-          <ArrowRight />
+          <ArrowRight aria-hidden="true" />
         </a>
       </div>
       <div className="diagram">
@@ -128,7 +132,7 @@ export function NetworkView({ t }: { t: T }) {
             onClick={() => select(i)}
             aria-pressed={focus === i}
           >
-            <I />
+            <I aria-hidden="true" />
             {name}
           </button>
         ))}
