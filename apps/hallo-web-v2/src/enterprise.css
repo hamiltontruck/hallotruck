@@ -1,0 +1,51 @@
+.site{font-family:"Manrope Variable","Noto Sans Ethiopic",sans-serif;--slate:#526378;--edge:#dce4ed;--sky:#e9eff6;--sea:#067757}
+.site header{background:#081525}
+.site .brand{font-weight:900!important;font-style:italic;letter-spacing:-1.6px;font-size:29px}
+.brand svg{color:var(--orange);background:none;stroke-width:4.5;padding:0;margin-right:-7px}
+.site .sign{padding:11px 16px;border-radius:9px;background:var(--orange);color:var(--ink)}
+.site .bar nav{gap:clamp(14px,2vw,32px)}
+.site .hero{background:linear-gradient(90deg,#051220fa,#061523c7 32%,transparent 68%),linear-gradient(0deg,#061522aa,transparent 38%),url('/highlands.webp') 65% center/cover!important;padding:clamp(70px,7vw,130px) 0 clamp(115px,10vw,180px)}
+.hero .split{grid-template-columns:46% 1fr}
+.site h1,.site h2{font-weight:800;letter-spacing:-.045em}
+.site .hero h1{font-size:clamp(56px,5.9vw,90px);line-height:1.04;margin-top:.32em}
+.site small{display:inline-flex;align-items:center;gap:10px;letter-spacing:.11em}
+.hero small:before,#services small:before,#fleet small:before{content:'';width:32px;height:3px;background:var(--orange)}
+.site .hero p{max-width:435px;color:#eef4ff}
+.hero .row a:last-child{border:1px solid #ffffff66;border-radius:12px;padding:12px 15px;background:#0815257d}
+.site .tracker{padding:28px 36px;border-radius:16px;border-left:5px solid var(--orange);margin-bottom:84px}
+.tracker strong svg{color:var(--sea);width:26px;height:26px}
+.site .service{color:var(--slate);line-height:1.65}
+.site .service>svg{background:#fff0e2;color:#b35000;width:48px;height:48px}
+.service h3{color:var(--ink);margin-bottom:6px}
+.site .network,.site #company{margin:80px 0;padding:5%;border-radius:24px;color:white;background:radial-gradient(ellipse at 90% 50%,#174463,#081525 70%)!important}
+.network small,.network a{color:var(--orange)}
+.diagram{position:relative;display:flex;align-items:flex-end;justify-content:space-around;height:220px;background:radial-gradient(#ffffff38 1px,transparent 1.5px) 0 0/12px 12px}
+.site .diagram svg:first-child:not(button svg){position:absolute;inset:0;width:100%;height:100%}
+.site .diagram button{width:31%;flex-direction:column;position:relative;background:transparent;color:white;gap:10px;font-size:14px;padding:0;min-height:94px;justify-content:flex-start}
+.diagram button:nth-child(3){align-self:flex-start;margin-top:26px}
+.site .diagram button svg{border-radius:50%;padding:13px;width:52px;height:52px;background:#122a43;border:2px solid #5a7694}
+.site .diagram button[aria-pressed=true] svg{border-color:var(--green);box-shadow:0 0 0 8px #10b98125;color:#4bffbc}
+.choices{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 24px}
+.site .choices button{background:white;border:1px solid var(--edge);padding:10px 16px;font-size:14px}
+.site .choices [aria-pressed=true]{background:var(--ink);color:white}
+.site .vehicle{display:block;overflow:hidden;padding:0}
+.site .vehicle img{border-radius:0;transition:transform .35s;aspect-ratio:1.6;object-fit:cover}
+.site .vehicle:hover img{transform:scale(1.04)}
+.vehicle div{padding:20px;color:var(--slate);font-size:14px}
+.vehicle strong{color:var(--ink);font-size:20px}
+.vehicle svg{float:right}
+.footnav{border-bottom:1px solid #ffffff27;padding-bottom:28px;margin-bottom:28px;justify-content:space-between}
+@media(max-width:1000px){.site .hero{background-position:58% center!important}.hero .row{gap:12px}.site .brand{font-size:22px}.site .sign{padding:9px}}
+@media(max-width:760px){
+.site .hero{background:linear-gradient(180deg,#081525 5%,#08152500 47%) bottom/100% 70vw no-repeat,url('/highlands.webp') 93% bottom/auto 70vw no-repeat,#081525!important;padding:38px 0 calc(70vw + 40px)}
+.hero .split{display:block}
+.site .hero h1{font-size:clamp(39px,10.5vw,62px)}
+.site .hero p{font-size:16px}
+.site .hero .row a{font-size:14px;padding:11px;gap:5px}
+.site .tracker{padding:18px;margin-bottom:50px}
+.site .network,.site #company{margin:45px 0;padding:22px}
+.site .diagram button{font-size:12px}
+.site .brand{font-size:20px}
+.site .sign{padding:7px 5px}
+.site header select{max-width:64px}
+}

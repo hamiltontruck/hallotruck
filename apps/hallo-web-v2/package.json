@@ -12,8 +12,11 @@
     "test": "node qa/browser.mjs && node qa/customer.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource/noto-sans-ethiopic": "^6.0.0",
     "@supabase/supabase-js": "^2.121.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "leaflet": "^1.9.4",
     "lucide-react": "^1.96.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -21,6 +24,7 @@
     "vite": "^7.0.0"
   },
   "devDependencies": {
+    "@types/leaflet": "^1.9.23",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "eslint": "^9.39.5",
