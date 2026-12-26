@@ -16,7 +16,7 @@ try {
   const page = await browser.newPage({ reducedMotion: "reduce" });
   page.setDefaultTimeout(5000);
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("pageerror", (e) => errors.push(e.stack || e.message));
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
   });
@@ -262,6 +262,7 @@ try {
     path: "qa-evidence/fixture-control-tower.png",
     fullPage: true,
   });
+  await page.locator(".map .leaflet-control-zoom-in").click();
   await page.locator('.sidebar a[href="#orders"]').click();
   await page.locator("input[type=search]").fill("no match");
   await page.getByText("No matches").waitFor();

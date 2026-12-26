@@ -22,6 +22,11 @@ export function JourneyMap({
   useEffect(() => {
     const m = L.map(node.current!, {
       scrollWheelZoom: false,
+      // Route navigation can unmount the map while a zoom is in progress.
+      zoomAnimation: false,
+      fadeAnimation: false,
+      markerZoomAnimation: false,
+      trackResize: false,
       preferCanvas: true,
       attributionControl: true,
       maxZoom: 18,
@@ -48,12 +53,15 @@ export function JourneyMap({
           radius: 7,
         }).addTo(m);
     }
-    const resize = new ResizeObserver(() => m.invalidateSize());
+    const resize = new ResizeObserver(() => {
+      if (map.current === m) m.invalidateSize({ pan: false });
+    });
     resize.observe(node.current!);
     return () => {
-      resize.disconnect();
-      m.remove();
       map.current = null;
+      resize.disconnect();
+      m.stop();
+      m.remove();
     };
   }, [line, key]);
   useEffect(() => {
@@ -76,7 +84,11 @@ export function JourneyMap({
   const reset = useRef(() => {});
   reset.current = () => {
     if (line.length || truck)
-      map.current?.fitBounds(bounds(), { padding: [24, 24], maxZoom: 14 });
+      map.current?.fitBounds(bounds(), {
+        padding: [24, 24],
+        maxZoom: 14,
+        animate: false,
+      });
   };
   useEffect(() => reset.current(), [line, !!truck]);
   return (
@@ -94,7 +106,9 @@ export function JourneyMap({
           <button
             type="button"
             className="muted"
-            onClick={() => map.current?.setView(latLng(truck), 15)}
+            onClick={() =>
+              map.current?.setView(latLng(truck), 15, { animate: false })
+            }
           >
             GPS
           </button>
