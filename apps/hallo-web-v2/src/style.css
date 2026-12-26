@@ -42,12 +42,6 @@ body {
   text-decoration: none;
   font-weight: 650;
 }
-.site svg:not(.leaflet-overlay-pane svg) {
-  width: 20px;
-  height: 20px;
-  vertical-align: middle;
-  flex: none;
-}
 .wrap {
   max-width: 1240px;
   width: 91%;

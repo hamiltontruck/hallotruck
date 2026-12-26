@@ -42,3 +42,4 @@ import "@fontsource-variable/manrope/index.css";
 import "@fontsource/noto-sans-ethiopic/400.css";
 import "@fontsource/noto-sans-ethiopic/700.css";
 import "./enterprise.css";
+import "./polish.css";

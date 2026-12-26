@@ -1,3 +1,4 @@
+import { checkVisualLayout, viewports } from "./visual-layout.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { build } from "vite";
@@ -236,8 +237,10 @@ try {
   await page.fill("[name=password]", "test-only");
   await page.locator("form button").first().click();
   await page.locator(".workspace h2").first().waitFor();
-  for (const width of [320, 360, 390, 412, 430, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
+  const widths = [320, 360, 390, 412, 430, 768, 1024, 1440];
+  for (const [index, viewport] of viewports(widths).entries()) {
+    const width = widths[index];
+    await page.setViewportSize(viewport);
     for (const lang of ["EN", "OR", "AM"]) {
       await page.locator("header select").selectOption(lang);
       for (const route of [
@@ -270,6 +273,7 @@ try {
           ),
           [route, width, lang].join(" "),
         );
+        await checkVisualLayout(page);
         if (lang === "EN" && [390, 1440].includes(width))
           await page.screenshot({
             path: "qa-evidence/" + route + "-" + width + ".png",
@@ -277,7 +281,7 @@ try {
           });
       }
     }
-    console.log("PASS customer layouts", width);
+    console.log(`PASS customer layouts ${viewport.width}×${viewport.height}`);
   }
   await page.locator("header select").selectOption("EN");
   await page.getByRole("button", { name: "By distance", exact: true }).click();
@@ -414,6 +418,7 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   );
+  await checkVisualLayout(page);
   await page.screenshot({
     path: "qa-evidence/smart-order-tracking-390.png",
     fullPage: true,

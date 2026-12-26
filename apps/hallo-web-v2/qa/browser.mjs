@@ -1,3 +1,4 @@
+import { checkVisualLayout, viewports } from "./visual-layout.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -12,10 +13,11 @@ const base = "http://127.0.0.1:4173";
 fs.mkdirSync("qa-evidence", { recursive: true });
 
 try {
-  for (const width of widths) {
+  for (const [index, viewport] of viewports(widths).entries()) {
+    const width = widths[index];
     for (const lang of languages) {
       const page = await browser.newPage({
-        viewport: { width, height: 900 },
+        viewport,
         reducedMotion: "reduce",
       });
 
@@ -68,6 +70,7 @@ try {
       await page
         .locator(".vehicle img")
         .evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
+      await checkVisualLayout(page);
       await page.screenshot({
         path: `qa-evidence/${width}-${lang}.png`,
         fullPage: true,
@@ -119,12 +122,13 @@ try {
           ),
         );
       }
+      await checkVisualLayout(page);
       await capture("support");
       await page.locator("details summary").first().click();
       await page.locator("input[type=search]").fill("ZZZZ");
       assert.equal(await page.locator("details").count(), 0);
       assert.deepEqual(errors, []);
-      console.log(`PASS ${width}px ${lang}`);
+      console.log(`PASS ${viewport.width}×${viewport.height} ${lang}`);
       await page.close();
     }
   }

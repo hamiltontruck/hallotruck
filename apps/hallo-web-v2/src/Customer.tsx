@@ -184,8 +184,8 @@ function Workspace({ uid, page, code, t }: Props & { uid: string }) {
       href={"#" + key}
       aria-current={key === page ? "page" : undefined}
     >
-      <Icon />
-      {title}
+      <Icon aria-hidden="true" />
+      <span>{title}</span>
     </a>
   );
   return (
@@ -221,7 +221,12 @@ function Workspace({ uid, page, code, t }: Props & { uid: string }) {
           </div>
         )}
       </section>
-      <div className="bottom">{[0, 4, 1, 2, 8].map((i) => link(nav[i]))}</div>
+      <nav
+        className="bottom"
+        aria-label={t("Customer navigation", "Qajeelcha maamilaa", "የደንበኛ አሰሳ")}
+      >
+        {[0, 4, 1, 2, 8].map((i) => link(nav[i]))}
+      </nav>
     </main>
   );
 }
