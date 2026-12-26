@@ -1,13 +1,41 @@
 const messageIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-function messageFor({ event, tracking_id }, isTest) {
-  const prefix = isTest ? 'HALLO TEST' : 'HALLO Logistics';
-  return event === 'placed'
-    ? `${prefix}: Ajajni kee galmaa'eera. Lakkoofsa hordoffii: ${tracking_id}.`
-    : `${prefix}: Fe'umsi ajaja ${tracking_id} bakka geessuutti ga'eera. Galatoomi.`;
+export function parseTrackingBase(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash) {
+      return url;
+    }
+  } catch {
+    // The dispatcher validates configuration before claiming any messages.
+  }
+  return null;
 }
 
-export function createAfroMessageSender({ token, identifier, sender, isTest, fetcher = fetch }) {
+function messageFor({ event, tracking_id, delivery_date }, isTest, trackingBase) {
+  const prefix = isTest ? 'HALLO TEST' : 'HALLO Logistics';
+  const trackingLine = `የመከታተያ ቁጥር፡ ${tracking_id}`;
+  const thanks = 'HALLOን ስለመረጡ እናመሰግናለን!';
+  if (event === 'placed') {
+    const link = new URL(trackingBase);
+    link.hash = `track/${encodeURIComponent(tracking_id)}`;
+    return [
+      `${prefix}: ትዕዛዝዎ በተሳካ ሁኔታ ተመዝግቧል።`,
+      trackingLine,
+      `ጭነትዎን ለመከታተል፡ ${link.href}`,
+      'ለደህንነትዎ ሲባል እባክዎ የመከታተያ ቁጥርዎን እና ሊንኩን ለሌላ ሰው አያጋሩ።',
+      thanks,
+    ].join('\n\n');
+  }
+  return [
+    `${prefix}: ጭነትዎ በተሳካ ሁኔታ መድረሻው ላይ ደርሷል።`,
+    `${trackingLine}\nየደረሰበት ቀን፡ ${delivery_date}`,
+    'ለደህንነትዎ ሲባል እባክዎ የመከታተያ ቁጥርዎን ለሌላ ሰው አያጋሩ።',
+    thanks,
+  ].join('\n\n');
+}
+
+export function createAfroMessageSender({ token, identifier, sender, isTest, trackingBase, fetcher = fetch }) {
   return async function send(job) {
     try {
       const response = await fetcher('https://api.afromessage.com/api/send', {
@@ -20,7 +48,7 @@ export function createAfroMessageSender({ token, identifier, sender, isTest, fet
           from: identifier,
           sender,
           to: job.recipient,
-          message: messageFor(job, isTest),
+          message: messageFor(job, isTest, trackingBase),
           callback: '',
         }),
         redirect: 'error',

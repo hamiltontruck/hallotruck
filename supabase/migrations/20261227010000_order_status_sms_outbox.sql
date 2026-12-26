@@ -7,6 +7,7 @@ create table app_private.order_status_sms_outbox (
   event text not null check (event in ('placed', 'delivered')),
   recipient text not null check (recipient ~ '^[+]251[79][0-9]{8}$'),
   tracking_id text not null check (tracking_id ~ '^[A-Z0-9-]{1,48}$'),
+  delivery_date date,
   state text not null default 'pending'
     check (state in ('pending', 'sending', 'accepted', 'rejected', 'needs_review')),
   created_at timestamptz not null default clock_timestamp(),
@@ -14,6 +15,7 @@ create table app_private.order_status_sms_outbox (
   finished_at timestamptz,
   provider_message_id uuid,
   unique (order_id, event),
+  check ((event = 'delivered') = (delivery_date is not null)),
   check ((state = 'accepted') = (provider_message_id is not null))
 );
 
@@ -58,8 +60,13 @@ begin
   v_phone := app_private.normalize_order_sms_phone(new.customer_phone);
   if v_phone is null then return new; end if;
 
-  insert into app_private.order_status_sms_outbox (order_id, customer_id, event, recipient, tracking_id)
-  values (new.id, new.customer_id, new.status::text, v_phone, v_tracking)
+  insert into app_private.order_status_sms_outbox (order_id, customer_id, event, recipient, tracking_id, delivery_date)
+  values (
+    new.id, new.customer_id, new.status::text, v_phone, v_tracking,
+    case when new.status::text = 'delivered'
+      then (coalesce(new.delivered_at, statement_timestamp()) at time zone 'Africa/Addis_Ababa')::date
+    end
+  )
   on conflict (order_id, event) do nothing;
   return new;
 end;
@@ -70,7 +77,7 @@ after insert or update of status on public.orders
 for each row execute function app_private.enqueue_order_status_sms();
 
 create function public.claim_order_status_sms(p_mode text, p_test_to text)
-returns table (id uuid, event text, recipient text, tracking_id text)
+returns table (id uuid, event text, recipient text, tracking_id text, delivery_date text)
 language plpgsql security definer set search_path = ''
 as $$
 begin
@@ -119,7 +126,7 @@ begin
   set state = 'sending', claimed_at = clock_timestamp()
   from candidate
   where sms.id = candidate.id
-  returning sms.id, sms.event, sms.recipient, sms.tracking_id;
+  returning sms.id, sms.event, sms.recipient, sms.tracking_id, to_char(sms.delivery_date, 'YYYY-MM-DD');
 end;
 $$;
 

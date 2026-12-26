@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { timingSafeEqual } from "node:crypto";
-import { createAfroMessageSender, dispatchOrderStatusSms } from "./dispatch.mjs";
+import { createAfroMessageSender, dispatchOrderStatusSms, parseTrackingBase } from "./dispatch.mjs";
 
 const encoder = new TextEncoder();
 
@@ -20,16 +20,17 @@ Deno.serve(async (req) => {
   const token = Deno.env.get("AFROMESSAGE_API_TOKEN")?.trim();
   const identifier = Deno.env.get("AFROMESSAGE_IDENTIFIER_ID")?.trim();
   const sender = Deno.env.get("AFROMESSAGE_SENDER_NAME")?.trim() ?? "";
+  const trackingBase = parseTrackingBase(Deno.env.get("HALLO_SMS_TRACKING_BASE_URL")?.trim() ?? "");
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !key || !token || !identifier ||
+  if (!url || !key || !token || !identifier || !trackingBase ||
       (mode === "test" && !/^\+251[79]\d{8}$/.test(testTo ?? "")) ||
       (mode === "live" && !sender)) {
     return new Response(null, { status: 503 });
   }
 
   const db = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
-  const send = createAfroMessageSender({ token, identifier, sender, isTest: mode === "test" });
+  const send = createAfroMessageSender({ token, identifier, sender, trackingBase, isTest: mode === "test" });
 
   try {
     const counts = await dispatchOrderStatusSms({

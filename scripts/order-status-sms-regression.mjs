@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { createAfroMessageSender, dispatchOrderStatusSms } from '../supabase/functions/order-status-sms/dispatch.mjs';
+import { createAfroMessageSender, dispatchOrderStatusSms, parseTrackingBase } from '../supabase/functions/order-status-sms/dispatch.mjs';
 
 const liveTest = process.argv.includes('--send-verified-test');
 const recipient = liveTest ? process.env.HALLO_SMS_TEST_TO?.trim() : '+251911000001';
@@ -9,6 +9,11 @@ const token = liveTest ? process.env.AFROMESSAGE_API_TOKEN?.trim() : 'test-token
 const identifier = liveTest ? process.env.AFROMESSAGE_IDENTIFIER_ID?.trim() : 'test-identifier';
 assert.match(recipient ?? '', /^\+251[79]\d{8}$/, 'Set HALLO_SMS_TEST_TO to the verified QA number');
 assert.ok(token && identifier, 'Set the AfroMessage token and identifier in the environment');
+const trackingBase = parseTrackingBase(liveTest ? process.env.HALLO_SMS_TRACKING_BASE_URL?.trim() : 'https://qa.example.test/customer/');
+assert.ok(trackingBase, 'Set HALLO_SMS_TRACKING_BASE_URL to the HTTPS HALLO Web V2 entry point');
+for (const invalid of ['http://hallo.example', 'https://hallo.example/#track', 'https://hallo.example/?token=1', 'https://user@hallo.example']) {
+  assert.equal(parseTrackingBase(invalid), null);
+}
 
 const db = new PGlite();
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -27,13 +32,14 @@ try {
       customer_id uuid,
       customer_phone text,
       tracking_id text,
-      status public.order_status
+      status public.order_status,
+      delivered_at timestamptz
     );
   `);
   await db.exec(await readFile(new URL('../supabase/migrations/20261227010000_order_status_sms_outbox.sql', import.meta.url), 'utf8'));
 
   const addOrder = (order, phone = recipient, status = 'placed', customer = id(10)) =>
-    db.query('insert into orders values ($1,$2,$3,$4,$5)', [id(order), customer, phone, tracking, status]);
+    db.query('insert into orders (id, customer_id, customer_phone, tracking_id, status) values ($1,$2,$3,$4,$5)', [id(order), customer, phone, tracking, status]);
   const setStatus = (order, status) =>
     db.query('update orders set status = $2 where id = $1', [id(order), status]);
   const getOutbox = async () => (await db.query(
@@ -59,7 +65,11 @@ try {
   await addOrder(1, `0${recipient.slice(4, 6)} ${recipient.slice(6)}`);
   await setStatus(1, 'assigned');
   await setStatus(1, 'in_transit');
-  await setStatus(1, 'delivered');
+  const deliveredAt = liveTest ? new Date().toISOString() : '2026-12-26T21:01:00Z';
+  await db.query(
+    "update orders set status = 'delivered', delivered_at = $2 where id = $1",
+    [id(1), deliveredAt],
+  );
   await setStatus(1, 'delivered');
   await setStatus(1, 'in_transit');
   await setStatus(1, 'delivered');
@@ -78,7 +88,7 @@ try {
 
   const providerRequests = [];
   const send = createAfroMessageSender({
-    token, identifier,
+    token, identifier, trackingBase,
     sender: liveTest ? process.env.AFROMESSAGE_SENDER_NAME?.trim() ?? '' : '',
     isTest: true,
     fetcher: liveTest ? fetch : async (url, options) => {
@@ -105,9 +115,24 @@ try {
   } else {
     assert.deepEqual(providerRequests, [
       { from: identifier, sender: '', to: recipient, callback: '',
-        message: `HALLO TEST: Ajajni kee galmaa'eera. Lakkoofsa hordoffii: ${tracking}.` },
+        message: `HALLO TEST: ትዕዛዝዎ በተሳካ ሁኔታ ተመዝግቧል።
+
+የመከታተያ ቁጥር፡ ${tracking}
+
+ጭነትዎን ለመከታተል፡ https://qa.example.test/customer/#track/${tracking}
+
+ለደህንነትዎ ሲባል እባክዎ የመከታተያ ቁጥርዎን እና ሊንኩን ለሌላ ሰው አያጋሩ።
+
+HALLOን ስለመረጡ እናመሰግናለን!` },
       { from: identifier, sender: '', to: recipient, callback: '',
-        message: `HALLO TEST: Fe'umsi ajaja ${tracking} bakka geessuutti ga'eera. Galatoomi.` },
+        message: `HALLO TEST: ጭነትዎ በተሳካ ሁኔታ መድረሻው ላይ ደርሷል።
+
+የመከታተያ ቁጥር፡ ${tracking}
+የደረሰበት ቀን፡ 2026-12-27
+
+ለደህንነትዎ ሲባል እባክዎ የመከታተያ ቁጥርዎን ለሌላ ሰው አያጋሩ።
+
+HALLOን ስለመረጡ እናመሰግናለን!` },
     ]);
 
     await db.query('insert into auth.users values ($1,$2,now())', [id(10), otherRecipient.slice(1)]);
@@ -127,7 +152,7 @@ try {
       [async () => new Response(null, { status: 503 }), 'needs_review'],
       [async () => { throw new Error('connection closed'); }, 'needs_review'],
     ]) {
-      const provider = createAfroMessageSender({ token, identifier, sender: '', isTest: true, fetcher });
+      const provider = createAfroMessageSender({ token, identifier, sender: '', isTest: true, trackingBase, fetcher });
       assert.deepEqual(await provider(sample), { state: expectedState, messageId: null });
     }
   }
