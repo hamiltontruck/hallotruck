@@ -1,3 +1,5 @@
+import { Support } from "./Support";
+import { Timeline, Monitor, Analytics, Orders, status } from "./Operations";
 import { useState, useEffect, type FormEvent } from "react";
 import { LogOut, ArrowRight, RefreshCw } from "lucide-react";
 import { configured, db, load, verify, type Account, type Order } from "./api";
@@ -16,36 +18,13 @@ export default function Customer(props: Props) {
     );
     return () => data.subscription.unsubscribe();
   }, []);
-  if (page === "support")
+  if (page === "support") return <Support t={t} />;
+  if (uid === undefined)
     return (
-      <main className="wrap panel card">
-        <h1>{links(t)[7][1]}</h1>
-        <p>
-          {t(
-            "Have your tracking ID ready when contacting HALLO.",
-            "HALLO qunnamuuf lakkoofsa hordoffii kee qopheessi.",
-            "HALLOን ሲያነጋግሩ የጭነት መለያዎን ያዘጋጁ።",
-          )}
-        </p>
-        <div className="row">
-          {["+251911250413", "+251911250415", "adilabdu52@gmail.com"].map(
-            (s) => (
-              <a
-                className="primary"
-                key={s}
-                href={(s.includes("@") ? "mailto:" : "tel:") + s}
-              >
-                {s}
-              </a>
-            ),
-          )}
-        </div>
-        <p>
-          <a href="#dashboard">{links(t)[0][1]} →</a>
-        </p>
-      </main>
+      <div className="pending" role="status">
+        <progress /> {t("Loading…", "Feʼamaa jira…", "በመጫን ላይ…")}
+      </div>
     );
-  if (uid === undefined) return <progress />;
   return uid ? <Workspace key={uid} {...props} uid={uid} /> : <Auth t={t} />;
 }
 function Auth({ t }: { t: T }) {
@@ -100,67 +79,79 @@ function Auth({ t }: { t: T }) {
     }
   }
   return (
-    <main className="wrap panel card">
-      <small>HALLO / {t("Customer", "Maamila", "ደንበኛ")}</small>
-      <h1>{register ? signup : login}</h1>
-      <form className="stack" onSubmit={submit}>
-        {register && (
-          <>
-            <label>
-              {t("Full name", "Maqaa guutuu", "ሙሉ ስም")}
-              <input name="name" minLength={2} required />
-            </label>
-            <label>
-              {t("Phone", "Bilbila", "ስልክ")}
-              <input
-                type="tel"
-                name="phone"
-                placeholder="+2519…"
-                pattern="(09|[+]2519)[0-9]{8}"
-                required
-              />
-            </label>
-          </>
-        )}
-        <label>
-          {t("Email", "Imeelii", "ኢሜይል")}
-          <input type="email" name="email" required />
-        </label>
-        <label>
-          {t("Password", "Jecha darbii", "የይለፍ ቃል")}
-          <input
-            type="password"
-            name="password"
-            minLength={register ? 8 : 1}
-            required
-          />
-        </label>
-        {!configured && (
-          <aside>
-            {t(
-              "Sign-in is unavailable. Supabase is not configured.",
-              "Supabase hin qindaaʼamne. Seenuun hin dandaʼamu.",
-              "Supabase አልተዋቀረም። መግባት አይቻልም።",
-            )}
-          </aside>
-        )}
-        <div role="status">{msg}</div>
-        <button disabled={busy || !configured}>
-          {register ? signup : login}
-          <ArrowRight />
-        </button>
-        <button
-          className="muted"
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            mode(!register);
-            message("");
-          }}
-        >
-          {register ? login : signup}
-        </button>
-      </form>
+    <main className="wrap identity">
+      <div className="brandscape">
+        <small>HALLO / LOGISTICS</small>
+        <h2>
+          {t(
+            "Your freight, in motion.",
+            "Feʼumsa kee sochoosi.",
+            "ጭነትዎን ያጓጉዙ።",
+          )}
+        </h2>
+      </div>
+      <section className="panel card">
+        <small>HALLO / {t("Customer", "Maamila", "ደንበኛ")}</small>
+        <h1>{register ? signup : login}</h1>
+        <form className="stack" onSubmit={submit}>
+          {register && (
+            <>
+              <label>
+                {t("Full name", "Maqaa guutuu", "ሙሉ ስም")}
+                <input name="name" minLength={2} required />
+              </label>
+              <label>
+                {t("Phone", "Bilbila", "ስልክ")}
+                <input
+                  type="tel"
+                  name="phone"
+                  placeholder="+2519…"
+                  pattern="(09|[+]2519)[0-9]{8}"
+                  required
+                />
+              </label>
+            </>
+          )}
+          <label>
+            {t("Email", "Imeelii", "ኢሜይል")}
+            <input type="email" name="email" required />
+          </label>
+          <label>
+            {t("Password", "Jecha darbii", "የይለፍ ቃል")}
+            <input
+              type="password"
+              name="password"
+              minLength={register ? 8 : 1}
+              required
+            />
+          </label>
+          {!configured && (
+            <aside>
+              {t(
+                "Sign-in is unavailable. Supabase is not configured.",
+                "Supabase hin qindaaʼamne. Seenuun hin dandaʼamu.",
+                "Supabase አልተዋቀረም። መግባት አይቻልም።",
+              )}
+            </aside>
+          )}
+          <div role="status">{msg}</div>
+          <button disabled={busy || !configured}>
+            {register ? signup : login}
+            <ArrowRight />
+          </button>
+          <button
+            className="muted"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              mode(!register);
+              message("");
+            }}
+          >
+            {register ? login : signup}
+          </button>
+        </form>
+      </section>
     </main>
   );
 }
@@ -198,6 +189,7 @@ function Workspace({ uid, page, code, t }: Props & { uid: string }) {
   return (
     <main className="wrap workspace">
       <div className="sidebar">
+        <small>HALLO / {t("Workspace", "Hojii", "የሥራ ቦታ")}</small>
         {nav.map(link)}
         <button onClick={() => db.auth.signOut({ scope: "local" })}>
           <LogOut />
@@ -205,7 +197,7 @@ function Workspace({ uid, page, code, t }: Props & { uid: string }) {
         </button>
       </div>
       <section>
-        <div className="row">
+        <div className="spread tools">
           <h1>{nav.find((n) => n[0] === page)?.[1] || nav[0][1]}</h1>
           <button aria-label="Refresh" onClick={reload}>
             <RefreshCw />
@@ -222,7 +214,9 @@ function Workspace({ uid, page, code, t }: Props & { uid: string }) {
         ) : data ? (
           <Content key={page + code} {...{ data, t, page, code, reload }} />
         ) : (
-          <progress />
+          <div className="pending" role="status">
+            <progress /> {t("Loading…", "Feʼamaa jira…", "በመጫን ላይ…")}
+          </div>
         )}
       </section>
       <div className="bottom">{[0, 4, 1, 2, 8].map((i) => link(nav[i]))}</div>
@@ -230,43 +224,68 @@ function Workspace({ uid, page, code, t }: Props & { uid: string }) {
   );
 }
 function Inbox({ uid, t }: { uid: string; t: T }) {
+  const [unread, filter] = useState(false);
   const [rows, set] =
       useState<
-        { id: string; title: string; body: string; created_at: string }[]
+        {
+          id: string;
+          title: string;
+          body: string;
+          created_at: string;
+          read_at: string | null;
+        }[]
       >(),
     [bad, fail] = useState(false);
   useEffect(() => {
     let active = true;
-    void db
-      .from("notifications")
-      .select("id,user_id,title,body,created_at")
-      .eq("user_id", uid)
-      .order("created_at", { ascending: false })
-      .then(({ data, error }) => {
-        if (active) {
-          if (error || data.some((n) => n.user_id !== uid)) fail(true);
-          else set(data);
-        }
-      });
+    const fetchInbox = () =>
+      db
+        .from("notifications")
+        .select("id,user_id,title,body,created_at,read_at")
+        .eq("user_id", uid)
+        .order("created_at", { ascending: false })
+        .then(({ data, error }) => {
+          if (active) {
+            if (error || data.some((n) => n.user_id !== uid)) fail(true);
+            else {
+              fail(false);
+              set(data);
+            }
+          }
+        });
+    void fetchInbox();
+    const timer = setInterval(() => void fetchInbox(), 60000);
     return () => {
+      clearInterval(timer);
       active = false;
     };
   }, [uid]);
   return (
     <div className="card">
+      <div className="choices">
+        <button aria-pressed={!unread} onClick={() => filter(false)}>
+          {t("All", "Hunda", "ሁሉም")}
+        </button>
+        <button aria-pressed={unread} onClick={() => filter(true)}>
+          {t("Unread", "Kan hin dubbifamne", "ያልተነበበ")}{" "}
+          {rows?.filter((n) => !n.read_at).length}
+        </button>
+      </div>
       {bad
         ? t("Inbox unavailable", "Hin argamne", "አልተገኘም")
         : !rows
           ? "…"
-          : !rows.length
+          : !rows.some((n) => !unread || !n.read_at)
             ? t("No notifications", "Beeksisni hin jiru", "ማሳወቂያ የለም")
-            : rows.map((n) => (
-                <article key={n.id}>
-                  <small>{n.created_at.slice(0, 10)}</small>
-                  <h3>{n.title}</h3>
-                  <p>{n.body}</p>
-                </article>
-              ))}
+            : rows
+                .filter((n) => !unread || !n.read_at)
+                .map((n) => (
+                  <article className={n.read_at ? "" : "fresh"} key={n.id}>
+                    <small>{n.created_at.slice(0, 10)}</small>
+                    <h3>{n.title}</h3>
+                    <p>{n.body}</p>
+                  </article>
+                ))}
     </div>
   );
 }
@@ -279,6 +298,7 @@ function Content({
 }: Props & { data: Account; reload: () => void }) {
   const { orders, payments, profile } = data;
   const [failed, fail] = useState(false);
+  const [receiptOnly, filterReceipt] = useState(false);
   const nav = links(t),
     empty = t("No records", "Galmeen hin jiru", "መረጃ የለም");
   const selected = orders.find((o) =>
@@ -302,7 +322,7 @@ function Content({
                 {o.tracking_id} · {o.created_at?.slice(0, 10)}
               </small>
             </span>
-            <b>{o.status}</b>
+            <b>{status(o.status, t)}</b>
           </a>
         ))
       : empty;
@@ -324,7 +344,7 @@ function Content({
       <div className="row">
         {Array.from(totals, ([event, total]) => (
           <strong key={event}>
-            {event} ·{" "}
+            {status(event, t)} ·{" "}
             {total.toLocaleString(undefined, { maximumFractionDigits: 2 })} ETB
           </strong>
         ))}
@@ -333,12 +353,14 @@ function Content({
   };
   const events = (id?: string) =>
     payments
-      .filter((p) => !id || p.order_id === id)
+      .filter(
+        (p) => (!id || p.order_id === id) && (!receiptOnly || p.receipt_path),
+      )
       .map((p) => (
         <div className="entry" key={p.id}>
           <span>
             {orders.find((o) => o.id === p.order_id)?.tracking_id} ·{" "}
-            {p.provider} · {p.event}
+            {p.provider} · {status(p.event, t)}
             <br />
             {p.created_at?.slice(0, 10)} · {p.amount_etb} ETB
           </span>
@@ -368,7 +390,7 @@ function Content({
     </aside>
   );
   if (page === "book" || page === "quote")
-    return <Booking {...{ t, profile, reload, book: page === "book" }} />;
+    return <Booking {...{ t, profile, reload, code, book: page === "book" }} />;
   if (page === "track")
     return code ? (
       selected ? (
@@ -377,19 +399,7 @@ function Content({
         <aside>{empty}</aside>
       )
     ) : (
-      <div className="card">
-        {active.length
-          ? active.map((o) => (
-              <a
-                className="entry"
-                key={o.id}
-                href={"#track/" + encodeURIComponent(o.id)}
-              >
-                {o.tracking_id || o.id} · {o.status}
-              </a>
-            ))
-          : empty}
-      </div>
+      <Monitor t={t} orders={active} />
     );
   if (page === "orders" && code)
     return selected ? (
@@ -397,13 +407,14 @@ function Content({
         {warning}
         <h2>{selected.tracking_id}</h2>
         {list([selected])}
+        <Timeline t={t} value={selected.status} />
         <p>
           {selected.vehicle_type} · {selected.service_date} ·{" "}
           {selected.distance_km} km
         </p>
         <p>{selected.cargo_description}</p>
         <p>
-          {selected.price_etb} ETB · {selected.payment_status}
+          {selected.price_etb} ETB · {status(selected.payment_status, t)}
         </p>
         <a
           className="primary"
@@ -416,13 +427,27 @@ function Content({
     ) : (
       <aside>{empty}</aside>
     );
-  if (page === "orders") return <div className="card">{list(orders)}</div>;
+  if (page === "orders") return <Orders orders={orders} t={t} />;
   if (page === "payments")
     return (
       <div className="card">
         {warning}
         {summary(payments)}
-        {payments.length ? events() : empty}
+        <div className="choices">
+          <button
+            aria-pressed={!receiptOnly}
+            onClick={() => filterReceipt(false)}
+          >
+            {t("All payments", "Kaffaltii hunda", "ሁሉም ክፍያዎች")}
+          </button>
+          <button
+            aria-pressed={receiptOnly}
+            onClick={() => filterReceipt(true)}
+          >
+            {t("Receipts", "Nagahee", "ደረሰኞች")}
+          </button>
+        </div>
+        {events().length ? events() : empty}
       </div>
     );
   if (page === "alerts") return <Inbox uid={profile.id} t={t} />;
@@ -452,7 +477,10 @@ function Content({
         }}
       >
         {warning}
-        {profile.email}
+        <div className="welcome">
+          <h2>{profile.full_name}</h2>
+          {profile.email}
+        </div>
         <label>
           {t("Name", "Maqaa", "ስም")}
           <input required name="name" defaultValue={profile.full_name} />
@@ -503,19 +531,21 @@ function Content({
           </a>
         ))}
       </div>
-      <div className="card">
-        <h3>{live}</h3>
-        {list(active)}
+      <div className="tower">
+        <Monitor t={t} orders={active} />
+        <Analytics t={t} orders={orders} />
       </div>
-      <div className="card">
-        <h3>{t("Recent orders", "Ajajawwan dhihoo", "የቅርብ ትዕዛዞች")}</h3>
-        {list(orders.slice(0, 4))}
-      </div>
-      <div className="card">
-        <h3>{nav[5][1]}</h3>
-        {warning}
-        {summary(payments)}
-        {payments.length ? events().slice(0, 3) : empty}
+      <div className="tower">
+        <div className="card">
+          <h3>{t("Recent orders", "Ajajawwan dhihoo", "የቅርብ ትዕዛዞች")}</h3>
+          {list(orders.slice(0, 4))}
+        </div>
+        <div className="card">
+          <h3>{nav[5][1]}</h3>
+          {warning}
+          {summary(payments)}
+          {payments.length ? events().slice(0, 3) : empty}
+        </div>
       </div>
     </div>
   );

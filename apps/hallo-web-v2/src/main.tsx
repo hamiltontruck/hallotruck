@@ -38,7 +38,7 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </React.StrictMode>,
 );
-import '@fontsource-variable/manrope/latin.css'
-import '@fontsource/noto-sans-ethiopic/400.css'
-import '@fontsource/noto-sans-ethiopic/700.css'
-import './enterprise.css'
+import "@fontsource-variable/manrope/index.css";
+import "@fontsource/noto-sans-ethiopic/400.css";
+import "@fontsource/noto-sans-ethiopic/700.css";
+import "./enterprise.css";

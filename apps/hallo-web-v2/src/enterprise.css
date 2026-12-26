@@ -1,51 +1,670 @@
-.site{font-family:"Manrope Variable","Noto Sans Ethiopic",sans-serif;--slate:#526378;--edge:#dce4ed;--sky:#e9eff6;--sea:#067757}
-.site header{background:#081525}
-.site .brand{font-weight:900!important;font-style:italic;letter-spacing:-1.6px;font-size:29px}
-.brand svg{color:var(--orange);background:none;stroke-width:4.5;padding:0;margin-right:-7px}
-.site .sign{padding:11px 16px;border-radius:9px;background:var(--orange);color:var(--ink)}
-.site .bar nav{gap:clamp(14px,2vw,32px)}
-.site .hero{background:linear-gradient(90deg,#051220fa,#061523c7 32%,transparent 68%),linear-gradient(0deg,#061522aa,transparent 38%),url('/highlands.webp') 65% center/cover!important;padding:clamp(70px,7vw,130px) 0 clamp(115px,10vw,180px)}
-.hero .split{grid-template-columns:46% 1fr}
-.site h1,.site h2{font-weight:800;letter-spacing:-.045em}
-.site .hero h1{font-size:clamp(56px,5.9vw,90px);line-height:1.04;margin-top:.32em}
-.site small{display:inline-flex;align-items:center;gap:10px;letter-spacing:.11em}
-.hero small:before,#services small:before,#fleet small:before{content:'';width:32px;height:3px;background:var(--orange)}
-.site .hero p{max-width:435px;color:#eef4ff}
-.hero .row a:last-child{border:1px solid #ffffff66;border-radius:12px;padding:12px 15px;background:#0815257d}
-.site .tracker{padding:28px 36px;border-radius:16px;border-left:5px solid var(--orange);margin-bottom:84px}
-.tracker strong svg{color:var(--sea);width:26px;height:26px}
-.site .service{color:var(--slate);line-height:1.65}
-.site .service>svg{background:#fff0e2;color:#b35000;width:48px;height:48px}
-.service h3{color:var(--ink);margin-bottom:6px}
-.site .network,.site #company{margin:80px 0;padding:5%;border-radius:24px;color:white;background:radial-gradient(ellipse at 90% 50%,#174463,#081525 70%)!important}
-.network small,.network a{color:var(--orange)}
-.diagram{position:relative;display:flex;align-items:flex-end;justify-content:space-around;height:220px;background:radial-gradient(#ffffff38 1px,transparent 1.5px) 0 0/12px 12px}
-.site .diagram svg:first-child:not(button svg){position:absolute;inset:0;width:100%;height:100%}
-.site .diagram button{width:31%;flex-direction:column;position:relative;background:transparent;color:white;gap:10px;font-size:14px;padding:0;min-height:94px;justify-content:flex-start}
-.diagram button:nth-child(3){align-self:flex-start;margin-top:26px}
-.site .diagram button svg{border-radius:50%;padding:13px;width:52px;height:52px;background:#122a43;border:2px solid #5a7694}
-.site .diagram button[aria-pressed=true] svg{border-color:var(--green);box-shadow:0 0 0 8px #10b98125;color:#4bffbc}
-.choices{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 24px}
-.site .choices button{background:white;border:1px solid var(--edge);padding:10px 16px;font-size:14px}
-.site .choices [aria-pressed=true]{background:var(--ink);color:white}
-.site .vehicle{display:block;overflow:hidden;padding:0}
-.site .vehicle img{border-radius:0;transition:transform .35s;aspect-ratio:1.6;object-fit:cover}
-.site .vehicle:hover img{transform:scale(1.04)}
-.vehicle div{padding:20px;color:var(--slate);font-size:14px}
-.vehicle strong{color:var(--ink);font-size:20px}
-.vehicle svg{float:right}
-.footnav{border-bottom:1px solid #ffffff27;padding-bottom:28px;margin-bottom:28px;justify-content:space-between}
-@media(max-width:1000px){.site .hero{background-position:58% center!important}.hero .row{gap:12px}.site .brand{font-size:22px}.site .sign{padding:9px}}
-@media(max-width:760px){
-.site .hero{background:linear-gradient(180deg,#081525 5%,#08152500 47%) bottom/100% 70vw no-repeat,url('/highlands.webp') 93% bottom/auto 70vw no-repeat,#081525!important;padding:38px 0 calc(70vw + 40px)}
-.hero .split{display:block}
-.site .hero h1{font-size:clamp(39px,10.5vw,62px)}
-.site .hero p{font-size:16px}
-.site .hero .row a{font-size:14px;padding:11px;gap:5px}
-.site .tracker{padding:18px;margin-bottom:50px}
-.site .network,.site #company{margin:45px 0;padding:22px}
-.site .diagram button{font-size:12px}
-.site .brand{font-size:20px}
-.site .sign{padding:7px 5px}
-.site header select{max-width:64px}
+.site {
+  font-family: "Manrope Variable", "Noto Sans Ethiopic", sans-serif;
+  --slate: #526378;
+  --edge: #dce4ed;
+  --sky: #e9eff6;
+  --sea: #067757;
+}
+.site header {
+  background: #081525;
+}
+.site .brand {
+  font-weight: 900 !important;
+  font-style: italic;
+  letter-spacing: -1.6px;
+  font-size: 29px;
+}
+.brand svg {
+  color: var(--orange);
+  background: none;
+  stroke-width: 4.5;
+  padding: 0;
+  margin-right: -7px;
+}
+.site .sign {
+  padding: 11px 16px;
+  border-radius: 9px;
+  background: var(--orange);
+  color: var(--ink);
+}
+.site .bar nav {
+  gap: clamp(14px, 2vw, 32px);
+}
+.site .hero {
+  background:
+    linear-gradient(90deg, #051220fa, #061523c7 32%, transparent 68%),
+    linear-gradient(0deg, #061522aa, transparent 38%),
+    url("/highlands.webp") 65% center/cover !important;
+  padding: clamp(70px, 7vw, 130px) 0 clamp(115px, 10vw, 180px);
+}
+.hero .split {
+  grid-template-columns: 46% 1fr;
+}
+.site h1,
+.site h2 {
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+.site .hero h1 {
+  font-size: clamp(56px, 5.9vw, 90px);
+  line-height: 1.04;
+  margin-top: 0.32em;
+}
+.site small {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  letter-spacing: 0.11em;
+}
+.hero small:before,
+#services small:before,
+#fleet small:before {
+  content: "";
+  width: 32px;
+  height: 3px;
+  background: var(--orange);
+}
+.site .hero p {
+  max-width: 435px;
+  color: #eef4ff;
+}
+.hero .row a:last-child {
+  border: 1px solid #ffffff66;
+  border-radius: 12px;
+  padding: 12px 15px;
+  background: #0815257d;
+}
+.site .tracker {
+  padding: 28px 36px;
+  border-radius: 16px;
+  border-left: 5px solid var(--orange);
+  margin-bottom: 84px;
+}
+.tracker strong svg {
+  color: var(--sea);
+  width: 26px;
+  height: 26px;
+}
+.site .service {
+  color: var(--slate);
+  line-height: 1.65;
+}
+.site .service > svg {
+  background: #fff0e2;
+  color: #b35000;
+  width: 48px;
+  height: 48px;
+}
+.service h3 {
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.site .network,
+.site #company {
+  margin: 80px 0;
+  padding: 5%;
+  border-radius: 24px;
+  color: white;
+  background: radial-gradient(
+    ellipse at 90% 50%,
+    #174463,
+    #081525 70%
+  ) !important;
+}
+.network small,
+.network a {
+  color: var(--orange);
+}
+.diagram {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  height: 220px;
+  background: radial-gradient(#ffffff38 1px, transparent 1.5px) 0 0/12px 12px;
+}
+.site .diagram svg:first-child:not(button svg) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.site .diagram button {
+  width: 31%;
+  flex-direction: column;
+  position: relative;
+  background: transparent;
+  color: white;
+  gap: 10px;
+  font-size: 14px;
+  padding: 0;
+  min-height: 94px;
+  justify-content: flex-start;
+}
+.diagram button:nth-child(3) {
+  align-self: flex-start;
+  margin-top: 26px;
+}
+.site .diagram button svg {
+  border-radius: 50%;
+  padding: 13px;
+  width: 52px;
+  height: 52px;
+  background: #122a43;
+  border: 2px solid #5a7694;
+}
+.site .diagram button[aria-pressed="true"] svg {
+  border-color: var(--green);
+  box-shadow: 0 0 0 8px #10b98125;
+  color: #4bffbc;
+}
+.choices {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0 24px;
+}
+.site .choices button {
+  background: white;
+  border: 1px solid var(--edge);
+  padding: 10px 16px;
+  font-size: 14px;
+}
+.site .choices [aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.site .vehicle {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+}
+.site .vehicle img {
+  border-radius: 0;
+  transition: transform 0.35s;
+  aspect-ratio: 1.6;
+  object-fit: cover;
+}
+.site .vehicle:hover img {
+  transform: scale(1.04);
+}
+.vehicle div {
+  padding: 20px;
+  color: var(--slate);
+  font-size: 14px;
+}
+.vehicle strong {
+  color: var(--ink);
+  font-size: 20px;
+}
+.vehicle svg {
+  float: right;
+}
+.footnav {
+  border-bottom: 1px solid #ffffff27;
+  padding-bottom: 28px;
+  margin-bottom: 28px;
+  justify-content: space-between;
+}
+@media (max-width: 1000px) {
+  .site .hero {
+    background-position: 58% center !important;
+  }
+  .hero .row {
+    gap: 12px;
+  }
+  .site .brand {
+    font-size: 22px;
+  }
+  .site .sign {
+    padding: 9px;
+  }
+}
+@media (max-width: 760px) {
+  .site .hero {
+    background:
+      linear-gradient(180deg, #081525 5%, #08152500 47%) bottom/100% 70vw
+        no-repeat,
+      url("/highlands.webp") 93% bottom/auto 70vw no-repeat,
+      #081525 !important;
+    padding: 38px 0 calc(70vw + 40px);
+  }
+  .hero .split {
+    display: block;
+  }
+  .site .hero h1 {
+    font-size: clamp(39px, 10.5vw, 62px);
+  }
+  .site .hero p {
+    font-size: 16px;
+  }
+  .site .hero .row a {
+    font-size: 14px;
+    padding: 11px;
+    gap: 5px;
+  }
+  .site .tracker {
+    padding: 18px;
+    margin-bottom: 50px;
+  }
+  .site .network,
+  .site #company {
+    margin: 45px 0;
+    padding: 22px;
+  }
+  .site .diagram button {
+    font-size: 12px;
+  }
+  .site .brand {
+    font-size: 20px;
+  }
+  .site .sign {
+    padding: 7px 5px;
+  }
+  .site header select {
+    max-width: 64px;
+  }
+}
+.workspace {
+  width: 94%;
+  max-width: 1530px;
+  gap: 24px;
+  grid-template-columns: 235px minmax(0, 1fr);
+}
+.sidebar {
+  position: sticky;
+  top: 16px;
+  padding: 16px 12px;
+}
+.sidebar small {
+  padding: 14px;
+  color: #9eb4ce;
+}
+.spread {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tools {
+  margin-bottom: 16px;
+}
+.site .tools h1 {
+  margin: 4px 0;
+}
+.site .tools button {
+  background: white;
+  border: 1px solid var(--edge);
+  padding: 10px;
+}
+.workspace .card {
+  padding: clamp(14px, 1.5vw, 26px);
+  border-radius: 16px;
+}
+.workspace h3 {
+  margin: 2px 0 18px;
+  font-size: 18px;
+}
+.workspace h3 svg {
+  color: var(--sea);
+  margin-right: 6px;
+}
+.workspace .welcome {
+  background:
+    linear-gradient(90deg, #071627 5%, #091f36c7 53%, #081525b0),
+    url("/highlands.webp") center 52% / cover;
+  padding: 24px;
+  border-radius: 16px;
+}
+.site .welcome a {
+  background: #081525;
+  padding: 9px 15px;
+  border-radius: 12px;
+  color: white;
+  font-size: 14px;
+}
+.metrics .card {
+  position: relative;
+  overflow: hidden;
+  color: var(--slate);
+}
+.metrics .card:before {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 4px;
+  width: 100%;
+  background: #365477;
+}
+.metrics .card:nth-child(2):before {
+  background: var(--orange);
+}
+.metrics .card:last-child:before {
+  background: var(--green);
+}
+.metrics h2 {
+  color: var(--ink);
+  font-size: 32px;
+}
+.site .actions a:not(:first-child) {
+  background: white;
+  border: 1px solid var(--edge);
+}
+.tower {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(275px, 1fr);
+  gap: 16px;
+}
+.stats meter {
+  width: 100%;
+  height: 18px;
+  margin-bottom: 16px;
+  accent-color: var(--green);
+}
+.stats meter::-webkit-meter-optimum-value {
+  background: var(--green);
+}
+.stats .choices button {
+  padding: 8px;
+  font-size: 13px;
+}
+.empty {
+  text-align: center;
+  padding: 28px 12px;
+  color: var(--slate);
+  background: var(--cloud);
+  border-radius: 12px;
+}
+.empty svg:first-child {
+  width: 36px;
+  height: 36px;
+  color: var(--sea);
+}
+.empty a {
+  color: var(--ink);
+}
+.pending {
+  padding: 50px;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+.site .timeline {
+  display: flex;
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 20px;
+}
+.timeline li {
+  flex: 1;
+  color: var(--slate);
+  font-size: 13px;
+  position: relative;
+  border-top: 3px solid var(--edge);
+  padding-top: 14px;
+  padding-right: 5px;
+}
+.timeline li:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -7px;
+  background: var(--edge);
+  width: 11px;
+  height: 11px;
+  border-radius: 100%;
+}
+.timeline li.reached {
+  border-color: var(--green);
+  color: var(--sea);
+}
+.timeline li.reached:before {
+  background: var(--green);
+}
+.timeline li[aria-current] {
+  font-weight: 800;
+}
+.monitor .card {
+  border: 0;
+  box-shadow: none;
+  padding: 16px 0;
+}
+.monitor select {
+  width: 100%;
+}
+.geo {
+  isolation: isolate;
+}
+.geo .map {
+  height: clamp(245px, 31vw, 400px);
+  border-radius: 14px;
+  background-color: #142a43;
+  background-image: radial-gradient(#46627d 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+.site .map img {
+  border-radius: 0;
+  max-width: none;
+}
+.site .map a {
+  display: block;
+  border-radius: 0;
+}
+.site .map .leaflet-control-attribution a {
+  display: inline;
+}
+.site .map .leaflet-control-attribution svg {
+  width: 12px;
+  height: auto;
+}
+.geo .row {
+  margin-top: 12px;
+  gap: 8px;
+  font-size: 12px;
+}
+.site .geo button {
+  font-size: 13px;
+  padding: 8px 12px;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.filters label {
+  position: relative;
+  flex: 1 1 200px;
+}
+.filters label svg {
+  position: absolute;
+  left: 12px;
+  top: 16px;
+}
+.site .filters input {
+  width: 100%;
+  padding-left: 40px;
+}
+.ledger table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  table-layout: fixed;
+  font-size: 14px;
+  margin-bottom: 22px;
+}
+.ledger :is(th, td) {
+  padding: 16px 9px;
+  border-bottom: 1px solid var(--edge);
+}
+.ledger th {
+  background: var(--cloud);
+}
+.ledger td {
+  color: var(--slate);
+}
+.ledger td a {
+  color: var(--ink);
+}
+.ledger td:nth-child(3) a {
+  color: var(--sea);
+  background: #def8ef;
+  padding: 6px;
+  border-radius: 10px;
+}
+.site article {
+  border-left: 3px solid var(--edge);
+  padding: 12px 20px;
+  margin: 14px 0;
+}
+.site article.fresh {
+  border-color: var(--green);
+  background: var(--cloud);
+}
+.vehiclePreview {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 12px;
+  background: var(--cloud);
+  border-radius: 16px;
+}
+.vehiclePreview img {
+  width: 35%;
+  max-width: 220px;
+  border-radius: 12px;
+}
+.identity {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  max-width: 1080px;
+  padding: 5vh 0;
+}
+.brandscape,
+.banner {
+  background:
+    linear-gradient(180deg, #071527dd, transparent 80%),
+    url("/highlands.webp") 84% center/cover;
+  color: white;
+  padding: 42px;
+  border-radius: 22px 0 0 22px;
+}
+.brandscape small {
+  color: #ffab65;
+}
+.identity .panel {
+  width: 100%;
+  margin: 0;
+  max-width: none;
+  border-radius: 0 22px 22px 0;
+  padding: clamp(18px, 3vw, 50px);
+}
+.help {
+  padding: 40px 0;
+}
+.banner {
+  border-radius: 20px;
+  margin-bottom: 24px;
+  background:
+    linear-gradient(90deg, #081525, #08152530),
+    url("/highlands.webp") center/cover;
+}
+.banner input {
+  width: min(450px, 100%);
+}
+.help details {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.help summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.help .stack {
+  align-content: start;
+}
+@media (max-width: 1100px) {
+  .tower {
+    grid-template-columns: 1fr;
+  }
+  .workspace {
+    gap: 16px;
+  }
+}
+@media (max-width: 900px) {
+  .sidebar {
+    position: static;
+  }
+  .sidebar small {
+    display: none;
+  }
+  .workspace {
+    padding-bottom: 155px;
+  }
+  .bottom {
+    z-index: 20;
+  }
+  .identity {
+    grid-template-columns: 1fr;
+    max-width: 550px;
+  }
+  .brandscape {
+    border-radius: 20px 20px 0 0;
+    padding: 22px;
+    background-position: 80% 50%;
+  }
+  .brandscape h2 {
+    font-size: 25px;
+    max-width: 55%;
+  }
+  .identity .panel {
+    border-radius: 0 0 20px 20px;
+  }
+}
+@media (max-width: 640px) {
+  .site .banner {
+    padding: 20px;
+  }
+  .timeline li {
+    font-size: 11px;
+  }
+  .workspace .welcome {
+    padding: 14px;
+  }
+  .site .welcome h2 {
+    font-size: 20px;
+  }
+  .ledger thead {
+    display: none;
+  }
+  .ledger tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-top: 1px solid var(--edge);
+    padding: 10px 0;
+  }
+  .ledger td {
+    border: none;
+    padding: 5px;
+  }
+  .site .filters select {
+    width: 100%;
+  }
+  .metrics h2 {
+    font-size: 24px;
+  }
+  .identity {
+    padding: 16px 0;
+  }
+  .site .bottom a {
+    font-size: 10px;
+  }
+  .site .tools h1 {
+    font-size: 24px;
+  }
+  .site .choices button {
+    font-size: 13px;
+    padding: 9px 11px;
+  }
 }

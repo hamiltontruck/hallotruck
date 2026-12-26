@@ -9,18 +9,12 @@ import {
   type Account,
 } from "./api";
 import { links, type T } from "./ui";
-// Match HALLO's ton limits while keeping the isolated Web V2 build self-contained.
-const vehicleCapacityTons: Record<string, number> = {
-  Pickup: 3,
-  Van: 5,
-  "Isuzu 5 Ton": 5,
-  "Dry Cargo": 10,
-  Refrigerated: 15,
-  "Truck 22 Ton": 22,
-  "Truck 25 Ton": 25,
-  "Truck 30 Ton": 30,
-  Trailer: 45,
-};
+import { fleet } from "./Fleet";
+import { JourneyMap } from "./Map";
+import { Timeline, status } from "./Operations";
+const vehicleCapacityTons = Object.fromEntries(
+  fleet.map(([name, capacity]) => [name, capacity]),
+);
 type Place = { label: string; point: Point };
 const problem = (t: T) =>
   t(
@@ -28,46 +22,6 @@ const problem = (t: T) =>
     "Odeeffannoon hin argamne. Irra deebiʼi.",
     "መረጃ አልተገኘም። ደግመው ይሞክሩ።",
   );
-function Line({ line, truck }: { line: Point[]; truck?: Point }) {
-  const pts = truck ? [...line, truck] : line;
-  const xs = pts.map((p) => p[0]),
-    ys = pts.map((p) => p[1]);
-  const x = Math.min(...xs),
-    y = Math.max(...ys);
-  const scale = Math.min(
-    540 / (Math.max(...xs) - x),
-    220 / (y - Math.min(...ys)),
-  );
-  if (!Number.isFinite(scale)) return null;
-  const project = ([a, b]: Point) => [
-    30 + (a - x) * scale,
-    30 + (y - b) * scale,
-  ];
-  return (
-    <svg className="route" viewBox="0 0 600 280">
-      <polyline
-        fill="none"
-        points={line.map(project).join(" ")}
-        stroke="var(--orange)"
-        strokeWidth="5"
-      />
-      {[line[0], line[line.length - 1], truck].map(
-        (p, i) =>
-          p && (
-            <circle
-              key={i}
-              cx={project(p)[0]}
-              cy={project(p)[1]}
-              r={i === 2 ? 11 : 7}
-              stroke="white"
-              strokeWidth="3"
-              fill={i === 2 ? "var(--green)" : "var(--orange)"}
-            />
-          ),
-      )}
-    </svg>
-  );
-}
 type Trip = {
   order_id: string;
   status: string;
@@ -82,6 +36,7 @@ type Trip = {
 export function Track({ order, t }: { order: Order; t: T }) {
   const [trip, set] = useState<Trip>(),
     [line, draw] = useState<Point[]>([]),
+    [loading, pending] = useState(true),
     [failed, fail] = useState(false);
   useEffect(() => {
     let current = true,
@@ -94,7 +49,18 @@ export function Track({ order, t }: { order: Order; t: T }) {
         });
         if (!current) return;
         const row: Trip = data?.[0];
-        if (error || !row || row.order_id !== order.id) throw Error();
+        if (error || (row && row.order_id !== order.id)) {
+          set(undefined);
+          draw([]);
+          last = "";
+          throw Error();
+        }
+        if (!row) {
+          set(undefined);
+          draw([]);
+          last = "";
+          return;
+        }
         set(row);
         fail(false);
         const a: Point = [row.pickup_lng, row.pickup_lat],
@@ -111,6 +77,7 @@ export function Track({ order, t }: { order: Order; t: T }) {
       } catch {
         if (current) fail(true);
       } finally {
+        if (current) pending(false);
         if (current) timer = window.setTimeout(poll, 30000);
       }
     }
@@ -127,14 +94,17 @@ export function Track({ order, t }: { order: Order; t: T }) {
   return (
     <div className="card stack">
       <strong>
-        {order.tracking_id} · {trip?.status || order.status}
+        {order.tracking_id} · {status(trip?.status || order.status, t)}
       </strong>
       {order.pickup_address} → {order.dropoff_address}
+      <Timeline value={trip?.status || order.status} t={t} />
+      {loading && <progress />}
       {failed && <aside>{problem(t)}</aside>}
-      {line.length > 0 && (
+      {(line.length > 0 || truck) && (
         <>
-          <Line line={line} truck={truck} />
-          {t("Planned truck route", "Karaa karoorfame", "የታቀደ መንገድ")}
+          <JourneyMap line={line} truck={truck} t={t} />
+          {!!line.length &&
+            t("Planned truck route", "Karaa karoorfame", "የታቀደ መንገድ")}
         </>
       )}
       {truck ? (
@@ -249,24 +219,46 @@ const today = () =>
 export function Booking({
   t,
   book,
+  code,
   profile,
   reload,
 }: {
   t: T;
   book: boolean;
+  code: string;
   profile: Account["profile"];
   reload: () => void;
 }) {
+  const [step, move] = useState(0);
+  const labels = [
+    t("Route", "Karaa", "መንገድ"),
+    t("Load", "Feʼumsa", "ጭነት"),
+    t("Review", "Ilaali", "ግምገማ"),
+  ];
   const request = useRef({ body: "", id: "" });
   const [a, start] = useState<Place>(),
     [b, end] = useState<Place>(),
-    [vehicle, select] = useState("Truck 30 Ton");
+    [vehicle, select] = useState<string>(
+      (code && fleet[Number(code)]?.[0]) || "Truck 30 Ton",
+    );
   const [busy, lock] = useState(false),
     [error, fail] = useState(""),
-    [quote, set] = useState<{ price: number; line: Point[]; km: number }>();
+    [quote, set] = useState<{
+      price: number;
+      line: Point[];
+      km: number;
+      tons: number;
+      cargo: string;
+      method: string;
+      date: string;
+    }>();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy || !a || !b) return;
+    if (step === 0) {
+      move(1);
+      return;
+    }
     const fields = new FormData(e.currentTarget),
       tons = Number(fields.get("tons")),
       date = String(fields.get("date"));
@@ -292,7 +284,16 @@ export function Booking({
         price = Number(row?.total_quote_etb);
       if (!Number.isFinite(price) || price <= 0) throw Error();
       if (!book || !quote || quote.price !== price || quote.km !== km) {
-        set({ price, km, line });
+        set({
+          price,
+          km,
+          line,
+          tons,
+          cargo: String(fields.get("cargo")),
+          method: String(fields.get("method")),
+          date,
+        });
+        move(2);
         return;
       }
       await verify(profile.id);
@@ -338,117 +339,198 @@ export function Booking({
           : problem(t),
       );
       set(undefined);
+      move(1);
     } finally {
       lock(false);
     }
   }
   return (
     <form className="card" onSubmit={submit} onChange={() => set(undefined)}>
+      <ol className="timeline">
+        {labels.map((name, i) => (
+          <li
+            key={name}
+            className={step >= i ? "reached" : ""}
+            aria-current={step === i ? "step" : undefined}
+          >
+            {name}
+          </li>
+        ))}
+      </ol>
       <fieldset className="stack" disabled={busy}>
-        <Search label={t("Pickup", "Kaʼumsa", "መነሻ")} t={t} onPick={start} />
-        <Search
-          label={t("Destination", "Gaʼumsa", "መድረሻ")}
-          t={t}
-          onPick={end}
-        />
-        <label>
-          {t("Vehicle", "Konkolaataa", "ተሽከርካሪ")}
-          <select value={vehicle} onChange={(e) => select(e.target.value)}>
-            {Object.keys(vehicleCapacityTons).map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("Weight (tons)", "Ulfaatina (toonii)", "ክብደት (ቶን)")}
-          <input
-            name="tons"
-            type="number"
-            step=".01"
-            min=".01"
-            max={vehicleCapacityTons[vehicle]}
-            required
-          />
-        </label>
-        {book && (
-          <>
+        <div hidden={step !== 0}>
+          <div className="stack">
+            <Search
+              label={t("Pickup", "Kaʼumsa", "መነሻ")}
+              t={t}
+              onPick={start}
+            />
+            <Search
+              label={t("Destination", "Gaʼumsa", "መድረሻ")}
+              t={t}
+              onPick={end}
+            />
+          </div>
+        </div>
+        <div hidden={step !== 1}>
+          <div className="stack">
+            <div className="vehiclePreview">
+              <img
+                src={"/" + fleet.find((f) => f[0] === vehicle)?.[2] + ".webp"}
+                alt={vehicle}
+              />
+              <strong>
+                {vehicle} · {vehicleCapacityTons[vehicle]} t
+              </strong>
+            </div>
             <label>
-              {t("Service date", "Guyyaa", "ቀን")}
-              <input name="date" value={today()} readOnly />
-              {t(
-                "Today · Addis Ababa time",
-                "Harʼa · saʼaatii Finfinnee",
-                "ዛሬ · በአዲስ አበባ ሰዓት",
-              )}
-            </label>
-            <label>
-              {t("Cargo", "Feʼumsa", "ጭነት")}
-              <input name="cargo" required maxLength={300} />
-            </label>
-            <label>
-              {t("Category", "Gosa", "ዓይነት")}
-              <select name="category">
-                {[
-                  "general_goods",
-                  "food",
-                  "grain_rice",
-                  "metal_steel",
-                  "construction_materials",
-                  "cooking_oil",
-                ].map((v, i) => (
-                  <option key={v} value={v}>
-                    {
-                      [
-                        t("General goods", "Meeshaalee", "አጠቃላይ"),
-                        t("Food", "Nyaata", "ምግብ"),
-                        t("Grain", "Midhaan", "እህል"),
-                        t("Metal", "Sibiila", "ብረት"),
-                        t("Construction", "Ijaarsaa", "ግንባታ"),
-                        t("Cooking oil", "Zayita", "ዘይት"),
-                      ][i]
-                    }
-                  </option>
+              {t("Vehicle", "Konkolaataa", "ተሽከርካሪ")}
+              <select value={vehicle} onChange={(e) => select(e.target.value)}>
+                {Object.keys(vehicleCapacityTons).map((v) => (
+                  <option key={v}>{v}</option>
                 ))}
               </select>
             </label>
             <label>
-              {t("Packaging", "Kuusaa", "ማሸጊያ")}
-              <select name="package">
-                <option value="bagged">{t("Bags", "Keeshaa", "ከረጢት")}</option>
-                <option value="pallet">
-                  {t("Pallet", "Paaleetii", "ፓሌት")}
-                </option>
-                <option value="loose_bulk">
-                  {t("Bulk", "Jumlaa", "ያልታሸገ")}
-                </option>
-                <option value="other">{t("Other", "Kan biraa", "ሌላ")}</option>
-              </select>
+              {t("Weight (tons)", "Ulfaatina (toonii)", "ክብደት (ቶን)")}
+              <input
+                disabled={step === 0}
+                name="tons"
+                type="number"
+                step=".01"
+                min=".01"
+                max={vehicleCapacityTons[vehicle]}
+                required
+              />
             </label>
-            <label>
-              {t("Pay driver on delivery", "Yeroo gaʼu kaffali", "ሲደርስ ይክፈሉ")}
-              <select name="method">
-                <option value="cash">{t("Cash", "Maallaqa", "ጥሬ ገንዘብ")}</option>
-                <option value="bank_telebirr">Bank / Telebirr</option>
-              </select>
-            </label>
-          </>
-        )}
-        {quote && (
+            {book && (
+              <>
+                <label>
+                  {t("Service date", "Guyyaa", "ቀን")}
+                  <input name="date" value={today()} readOnly />
+                  {t(
+                    "Today · Addis Ababa time",
+                    "Harʼa · saʼaatii Finfinnee",
+                    "ዛሬ · በአዲስ አበባ ሰዓት",
+                  )}
+                </label>
+                <label>
+                  {t("Cargo", "Feʼumsa", "ጭነት")}
+                  <input
+                    disabled={step === 0}
+                    name="cargo"
+                    required
+                    maxLength={300}
+                  />
+                </label>
+                <label>
+                  {t("Category", "Gosa", "ዓይነት")}
+                  <select name="category">
+                    {[
+                      "general_goods",
+                      "food",
+                      "grain_rice",
+                      "metal_steel",
+                      "construction_materials",
+                      "cooking_oil",
+                    ].map((v, i) => (
+                      <option key={v} value={v}>
+                        {
+                          [
+                            t("General goods", "Meeshaalee", "አጠቃላይ"),
+                            t("Food", "Nyaata", "ምግብ"),
+                            t("Grain", "Midhaan", "እህል"),
+                            t("Metal", "Sibiila", "ብረት"),
+                            t("Construction", "Ijaarsaa", "ግንባታ"),
+                            t("Cooking oil", "Zayita", "ዘይት"),
+                          ][i]
+                        }
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t("Packaging", "Kuusaa", "ማሸጊያ")}
+                  <select name="package">
+                    <option value="bagged">
+                      {t("Bags", "Keeshaa", "ከረጢት")}
+                    </option>
+                    <option value="pallet">
+                      {t("Pallet", "Paaleetii", "ፓሌት")}
+                    </option>
+                    <option value="loose_bulk">
+                      {t("Bulk", "Jumlaa", "ያልታሸገ")}
+                    </option>
+                    <option value="other">
+                      {t("Other", "Kan biraa", "ሌላ")}
+                    </option>
+                  </select>
+                </label>
+                <label>
+                  {t(
+                    "Pay driver on delivery",
+                    "Yeroo gaʼu kaffali",
+                    "ሲደርስ ይክፈሉ",
+                  )}
+                  <select name="method">
+                    <option value="cash">
+                      {t("Cash", "Maallaqa", "ጥሬ ገንዘብ")}
+                    </option>
+                    <option value="bank_telebirr">Bank / Telebirr</option>
+                  </select>
+                </label>
+              </>
+            )}
+          </div>
+        </div>
+        {step === 2 && quote && (
           <>
-            <Line line={quote.line} />
+            <strong>
+              {a?.label} → {b?.label}
+            </strong>
+            <JourneyMap t={t} line={quote.line} />
+            <p>
+              {vehicle} · {quote.tons} t{" "}
+              {book && (
+                <>
+                  {" "}
+                  · {quote.date} · {quote.cargo} ·{" "}
+                  {quote.method === "cash"
+                    ? t("Cash", "Maallaqa", "ጥሬ ገንዘብ")
+                    : "Bank / Telebirr"}
+                </>
+              )}
+            </p>
             <h2>
               {quote.price} ETB · {quote.km} km
             </h2>
           </>
         )}
         {error && <aside>{error}</aside>}
-        <button disabled={!a || !b || busy}>
-          {busy
-            ? "…"
-            : book && quote
-              ? t("Confirm booking", "Ajaja mirkaneessi", "ትዕዛዝ ያረጋግጡ")
-              : links(t)[3][1]}
-        </button>
+        {step > 0 && (
+          <button
+            className="muted"
+            type="button"
+            onClick={() => {
+              move(step - 1);
+              fail("");
+              set(undefined);
+            }}
+          >
+            ← {t("Back", "Deebiʼi", "ተመለስ")}
+          </button>
+        )}
+        {(book || step !== 2) && (
+          <button disabled={!a || !b || busy}>
+            {busy
+              ? "…"
+              : step === 0
+                ? t("Continue", "Itti fufi", "ቀጥል")
+                : book && quote
+                  ? t("Confirm booking", "Ajaja mirkaneessi", "ትዕዛዝ ያረጋግጡ")
+                  : links(t)[3][1]}
+          </button>
+        )}
       </fieldset>
     </form>
   );

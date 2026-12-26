@@ -8,10 +8,9 @@ import {
   ChevronsRight,
   Route,
   ShieldCheck,
-
 } from "lucide-react";
 import { links, type T } from "./ui";
-import {Fleet,NetworkView} from "./Fleet"
+import { Fleet, NetworkView } from "./Fleet";
 const Customer = lazy(() => import("./Customer"));
 const languages = ["EN", "OR", "AM"];
 export function Site() {
@@ -39,7 +38,7 @@ export function Site() {
   const services = t("Services", "Tajaajiloota", "አገልግሎቶች"),
     about = t("Company", "Waaʼee keenya", "ስለ እኛ"),
     login = t("Sign in", "Seeni", "ይግቡ");
-  const home = !page || ["services", "company","fleet"].includes(page);
+  const home = !page || ["services", "company", "fleet"].includes(page);
   useEffect(() => {
     if (home && page) document.getElementById(page)?.scrollIntoView();
   }, [page, home]);
@@ -56,7 +55,8 @@ export function Site() {
           {brand}
           <nav className={open ? "expanded" : ""} onClick={() => toggle(false)}>
             <a href="#services">{services}</a>
-            <a href="#fleet">{t("Fleet","Konkolaataa","መኪናዎች")}</a><a href="#company">{about}</a>
+            <a href="#fleet">{t("Fleet", "Konkolaataa", "መኪናዎች")}</a>
+            <a href="#company">{about}</a>
             <a href="#track">{nav[2][1]}</a>
             <a href="#support">{nav[7][1]}</a>
           </nav>
@@ -144,7 +144,9 @@ export function Site() {
               </button>
             </form>
             <section id="services">
-              <small>{t("Shipper tools","Meeshaalee ergitootaa","የላኪ መሣሪያዎች")}</small>
+              <small>
+                {t("Shipper tools", "Meeshaalee ergitootaa", "የላኪ መሣሪያዎች")}
+              </small>
               <h2>{services}</h2>
               <div className="grid">
                 {nav.slice(1, 4).map(([key, title, Icon], i) => (
@@ -176,7 +178,9 @@ export function Site() {
                 ))}
               </div>
             </section>
-            <NetworkView t={t}/><Fleet t={t}/><section id="company" className="card split">
+            <NetworkView t={t} />
+            <Fleet t={t} />
+            <section id="company" className="card split">
               <div>
                 <small>HALLO / {about}</small>
                 <h2>HALLO Logistics</h2>
@@ -191,7 +195,15 @@ export function Site() {
               </p>
             </section>
           </div>
-          <footer><div className="wrap row footnav">{nav.slice(1,5).map(([k,name,I])=><a key={k} href={"#"+k}><I/>{name}</a>)}</div>
+          <footer>
+            <div className="wrap row footnav">
+              {nav.slice(1, 5).map(([k, name, I]) => (
+                <a key={k} href={"#" + k}>
+                  <I />
+                  {name}
+                </a>
+              ))}
+            </div>
             <div className="wrap row hallo-portal-links">
               {brand}
               <a href="#dashboard">{nav[0][1]}</a>
