@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
+import { createAfroMessageSender, dispatchOrderStatusSms } from '../supabase/functions/order-status-sms/dispatch.mjs';
+
+const liveTest = process.argv.includes('--send-verified-test');
+const recipient = liveTest ? process.env.HALLO_SMS_TEST_TO?.trim() : '+251911000001';
+const token = liveTest ? process.env.AFROMESSAGE_API_TOKEN?.trim() : 'test-token';
+const identifier = liveTest ? process.env.AFROMESSAGE_IDENTIFIER_ID?.trim() : 'test-identifier';
+assert.match(recipient ?? '', /^\+251[79]\d{8}$/, 'Set HALLO_SMS_TEST_TO to the verified QA number');
+assert.ok(token && identifier, 'Set the AfroMessage token and identifier in the environment');
+
+const db = new PGlite();
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const tracking = liveTest ? `HT-QA-${crypto.randomUUID().slice(0, 8).toUpperCase()}` : 'HT-QA-SMS';
+
+try {
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create role service_role;
+    create schema auth;
+    create table auth.users (id uuid primary key, phone text, phone_confirmed_at timestamptz);
+    create type public.order_status as enum ('placed', 'assigned', 'in_transit', 'delivered', 'cancelled');
+    create table public.orders (
+      id uuid primary key,
+      customer_id uuid,
+      customer_phone text,
+      tracking_id text,
+      status public.order_status
+    );
+  `);
+  await db.exec(await readFile(new URL('../supabase/migrations/20261227010000_order_status_sms_outbox.sql', import.meta.url), 'utf8'));
+
+  const addOrder = (order, phone = recipient, status = 'placed', customer = id(10)) =>
+    db.query('insert into orders values ($1,$2,$3,$4,$5)', [id(order), customer, phone, tracking, status]);
+  const setStatus = (order, status) =>
+    db.query('update orders set status = $2 where id = $1', [id(order), status]);
+  const getOutbox = async () => (await db.query(
+    'select event, state, provider_message_id from app_private.order_status_sms_outbox order by created_at, id',
+  )).rows;
+  const claim = async (mode = 'test', testTo = recipient) =>
+    (await db.query('select * from claim_order_status_sms($1,$2)', [mode, testTo])).rows[0];
+  const finish = async (outboxId, result) => {
+    const { rows } = await db.query('select finish_order_status_sms($1,$2,$3) as finished', [
+      outboxId, result.state, result.messageId,
+    ]);
+    assert.equal(rows[0].finished, true);
+  };
+
+  await db.exec('begin');
+  await addOrder(90);
+  await db.exec('rollback');
+  const otherRecipient = recipient === '+251911000002' ? '+251911000003' : '+251911000002';
+  await addOrder(4, 'invalid');
+  await addOrder(5, recipient, 'placed', null);
+  await addOrder(6, recipient, 'delivered');
+  await addOrder(7, otherRecipient);
+  await addOrder(1, `0${recipient.slice(4, 6)} ${recipient.slice(6)}`);
+  await setStatus(1, 'assigned');
+  await setStatus(1, 'in_transit');
+  await setStatus(1, 'delivered');
+  await setStatus(1, 'delivered');
+  await setStatus(1, 'in_transit');
+  await setStatus(1, 'delivered');
+  assert.deepEqual((await getOutbox()).map((row) => row.event), ['placed', 'placed', 'delivered']);
+
+  await assert.rejects(claim('test', null), /Invalid SMS dispatch mode/);
+  assert.equal(await claim('live', null), undefined);
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    const { rows } = await db.query(`
+      select has_table_privilege($1, 'app_private.order_status_sms_outbox', 'select') as can_read,
+        has_function_privilege($1, 'public.claim_order_status_sms(text,text)', 'execute') as can_claim,
+        has_function_privilege($1, 'public.finish_order_status_sms(uuid,text,uuid)', 'execute') as can_finish
+    `, [role]);
+    assert.deepEqual(rows[0], { can_read: false, can_claim: role === 'service_role', can_finish: role === 'service_role' });
+  }
+
+  const providerRequests = [];
+  const send = createAfroMessageSender({
+    token, identifier,
+    sender: liveTest ? process.env.AFROMESSAGE_SENDER_NAME?.trim() ?? '' : '',
+    isTest: true,
+    fetcher: liveTest ? fetch : async (url, options) => {
+      assert.equal(url, 'https://api.afromessage.com/api/send');
+      assert.equal(options.method, 'POST');
+      assert.equal(options.headers.Authorization, 'Bearer test-token');
+      providerRequests.push(JSON.parse(options.body));
+      // A second worker must not claim either the in-flight event or its successor.
+      if (providerRequests.length === 1) assert.equal(await claim(), undefined);
+      return Response.json({ acknowledge: 'success', response: { message_id: id(providerRequests.length) } });
+    },
+  });
+  assert.deepEqual(await dispatchOrderStatusSms({ claim, finish, send }), {
+    accepted: 2, rejected: 0, needs_review: 0,
+  });
+  assert.equal(await claim(), undefined);
+
+  const accepted = (await getOutbox()).filter((row) => row.state === 'accepted');
+  assert.equal(accepted.length, 2);
+  assert.notEqual(accepted[0].provider_message_id, accepted[1].provider_message_id);
+  if (liveTest) {
+    for (const row of accepted) console.log(`${row.event}: provider accepted ${row.provider_message_id}`);
+    console.log(`Synthetic order ${tracking}`);
+  } else {
+    assert.deepEqual(providerRequests, [
+      { from: identifier, sender: '', to: recipient, callback: '',
+        message: `HALLO TEST: Ajajni kee galmaa'eera. Lakkoofsa hordoffii: ${tracking}.` },
+      { from: identifier, sender: '', to: recipient, callback: '',
+        message: `HALLO TEST: Fe'umsi ajaja ${tracking} bakka geessuutti ga'eera. Galatoomi.` },
+    ]);
+
+    await db.query('insert into auth.users values ($1,$2,now())', [id(10), otherRecipient.slice(1)]);
+    const verifiedJob = await claim('live', null);
+    assert.equal(verifiedJob.recipient, otherRecipient);
+    await db.query(`
+      update app_private.order_status_sms_outbox set claimed_at = now() - interval '11 minutes'
+      where id = $1
+    `, [verifiedJob.id]);
+    assert.equal(await claim('live', null), undefined);
+    assert.equal((await getOutbox())[0].state, 'needs_review');
+
+    const sample = { event: 'placed', recipient, tracking_id: tracking };
+    for (const [fetcher, expectedState] of [
+      [async () => Response.json({ acknowledge: 'error' }), 'rejected'],
+      [async () => Response.json({ acknowledge: 'success', response: {} }), 'needs_review'],
+      [async () => new Response(null, { status: 503 }), 'needs_review'],
+      [async () => { throw new Error('connection closed'); }, 'needs_review'],
+    ]) {
+      const provider = createAfroMessageSender({ token, identifier, sender: '', isTest: true, fetcher });
+      assert.deepEqual(await provider(sample), { state: expectedState, messageId: null });
+    }
+  }
+  console.log('Order SMS workflow regression passed');
+} finally {
+  await db.close();
+}
