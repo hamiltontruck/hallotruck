@@ -379,3 +379,184 @@
     animation-duration: 0s !important;
   }
 }
+
+/* Premium visual refinement — public and customer surfaces only.
+   Keep the original image assets, routing, layout and brand colors. */
+.site {
+  --premium-radius: 16px;
+  --premium-action-radius: 10px;
+  --premium-line: #d6dfe9;
+  --premium-accent-ink: #993f00;
+  --premium-icon-surface: #fff0e2;
+  --shadow-card: 0 1px 2px #08152508, 0 9px 26px #0815250a;
+  line-height: 1.6;
+}
+.site h1,
+.site h2 {
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+}
+.site h3 {
+  font-weight: 760;
+  line-height: 1.35;
+}
+.site .hero h1 {
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+}
+:lang(am) .site :is(h1, h2, h3, small) {
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+.site :is(.card, .order-record) {
+  border-radius: var(--premium-radius);
+}
+.site :is(.primary, button:not(.diagram button), input, select, textarea) {
+  border-radius: var(--premium-action-radius);
+}
+.site :is(input, select, textarea):not([type="hidden"]) {
+  border-color: var(--premium-line);
+}
+.site .stack label {
+  color: var(--ink);
+  font-weight: 660;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.site :is(input, select, textarea)::placeholder {
+  color: #627487;
+  opacity: 1;
+}
+.site :is(input, select, textarea):focus-visible {
+  border-color: #375574;
+}
+.site
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]
+  ):focus-visible {
+  outline-color: #294b70;
+  outline-offset: 3px;
+}
+.site
+  :is(header, footer, .hero, .network, #company, .sidebar, .bottom)
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]
+  ):focus-visible {
+  outline-color: #ffb875;
+}
+.site :is(.primary, .sign, button):not(:disabled) {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+@media (hover: hover) {
+  .site :is(.primary, .sign, .tracker button):hover {
+    background-color: #ff9638;
+  }
+  .site .muted:not(:disabled):hover {
+    background-color: #dae4ee;
+  }
+  .site :is(.service, .vehicle):hover {
+    box-shadow: 0 5px 18px #08152512;
+  }
+}
+.site .tracker {
+  border-radius: var(--premium-radius);
+  box-shadow: 0 10px 32px #08152518;
+  margin-bottom: clamp(42px, 5vw, 70px);
+}
+.site .tracker input {
+  background: #f7f9fb;
+}
+.site .tracker strong svg {
+  color: var(--premium-accent-ink);
+}
+.site .service > svg {
+  width: 46px;
+  height: 46px;
+  padding: 11px;
+  border-radius: 12px;
+  background: var(--premium-icon-surface);
+  color: var(--premium-accent-ink);
+  stroke-width: 2;
+}
+.site :is(.service h3, .vehicle) svg {
+  color: var(--premium-accent-ink);
+  stroke-width: 1.9;
+}
+.site .service h3 {
+  margin-top: 14px;
+}
+.site :is(.network, #company) {
+  margin-block: clamp(40px, 5vw, 72px);
+}
+.site .vehicle div {
+  padding: clamp(16px, 2vw, 22px);
+}
+.site .vehicle strong {
+  font-size: 18px;
+}
+.site .choices button {
+  border-radius: var(--premium-action-radius);
+}
+.site .choices button[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 -2px var(--orange);
+}
+.site .footnav a svg {
+  color: #ffb875;
+}
+.site .workspace .tools h1 {
+  font-size: clamp(24px, 3vw, 36px);
+}
+.site .workspace :is(.order-facts, .tracking-metrics) {
+  font-variant-numeric: tabular-nums;
+}
+.site .workspace :is(.tracking-metrics > div, .order-facts) {
+  border: 1px solid #e2e9f0;
+  background: #f7f9fb;
+}
+.site .timeline li[aria-current="step"]::before {
+  box-shadow: 0 0 0 3px #d0eddf;
+}
+.site .identity .panel h1 {
+  font-size: clamp(26px, 3.2vw, 40px);
+}
+.site .help .banner > svg {
+  color: #ffb875;
+  inline-size: 27px;
+  block-size: 27px;
+}
+.site .help summary > svg {
+  color: var(--premium-accent-ink);
+  margin-inline-end: 6px;
+}
+@media (max-width: 760px) {
+  .site .service h3 {
+    margin-top: 10px;
+  }
+  .site .grid:not(.metrics) {
+    gap: 12px;
+  }
+  .site .footnav {
+    gap: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site :is(.primary, .sign, button, .vehicle img) {
+    transition: none !important;
+  }
+}
