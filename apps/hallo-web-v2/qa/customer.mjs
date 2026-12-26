@@ -23,6 +23,7 @@ try {
   let denied = "";
   let populated = false;
   let bookingCalls = 0;
+  let profileName = "QA";
   const pickup = [38.74, 9.03],
     dropoff = [39.27, 8.54];
   const order = {
@@ -84,8 +85,8 @@ try {
       customer_get_profile: [
         {
           id: denied === "profile" ? "other" : user.id,
-          full_name: "QA",
-          phone: null,
+          full_name: profileName,
+          phone: "0911000000",
         },
       ],
       orders:
@@ -115,6 +116,7 @@ try {
               amount_etb: 50,
               provider: "cash",
               created_at: order.created_at,
+              receipt_path: "fixture-receipt.png",
             },
           ]
         : [],
@@ -143,6 +145,27 @@ try {
       },
       calculate_transport_quote_v2: populated ? [{ total_quote_etb: 500 }] : [],
     };
+    if (name === "fixture-receipt.png") {
+      assert.match(
+        u.pathname,
+        /\/object\/sign\/payment-receipts\/fixture-receipt.png$/,
+      );
+      if (r.request().method() === "POST") {
+        assert.equal(r.request().postDataJSON().expiresIn, 300);
+        return r.fulfill({
+          json: {
+            signedURL:
+              "/object/sign/payment-receipts/fixture-receipt.png?token=fixture-only",
+          },
+        });
+      }
+      assert.equal(u.searchParams.get("token"), "fixture-only");
+      return r.fulfill({ contentType: "text/plain", body: "Receipt fixture" });
+    }
+    if (name === "customer_update_profile") {
+      profileName = r.request().postDataJSON().p_full_name;
+      assert.equal(profileName, "QA Customer");
+    }
     if (name === "orders")
       assert.equal(u.searchParams.get("customer_id"), "eq.test-owner");
     if (name === "notifications")
@@ -277,7 +300,18 @@ try {
     .waitFor();
   await page.goto("https://web.invalid/#payments");
   await page.getByRole("button", { name: "Receipts", exact: true }).click();
-  assert.equal(await page.locator(".entry").count(), 0);
+  const receipt = page.getByRole("button", { name: "Receipt", exact: true });
+  await receipt.waitFor();
+  await receipt.click();
+  await page.getByText("Receipt fixture").waitFor();
+  await page.goto("https://web.invalid/#profile");
+  await page.locator("[name=name]").fill("QA Customer");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("heading", { name: "QA Customer", exact: true })
+    .waitFor();
+  console.log("PASS receipt signing, expiry parameter and profile save");
+
   denied = "payments";
   await page.reload();
   await page.locator(".workspace aside").waitFor();
