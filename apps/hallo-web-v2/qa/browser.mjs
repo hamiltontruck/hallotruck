@@ -65,17 +65,39 @@ try {
           .evaluateAll((links) => links.map((a) => a.hash)),
         ["#book", "#track", "#quote"],
       );
+      await page
+        .locator(".vehicle img")
+        .evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
       await page.screenshot({
         path: `qa-evidence/${width}-${lang}.png`,
         fullPage: true,
       });
 
+      await page.locator("#fleet button").last().click();
+      assert.equal(
+        await page.locator(".vehicle").getAttribute("href"),
+        "#book/4",
+      );
+      await page.locator(".diagram button").last().click();
+      assert.equal(
+        await page.locator(".network a").getAttribute("href"),
+        "#orders",
+      );
       await page.locator(".tracker input").fill("QA-ID");
       await page.locator(".tracker button").click();
       await page.locator("input[type=email]").waitFor();
       assert.equal(new URL(page.url()).hash, "#track/QA-ID");
+      const capture = async (name) => {
+        if (lang === "EN" && [390, 1440].includes(width))
+          await page.screenshot({
+            path: "qa-evidence/" + name + "-" + width + ".png",
+            fullPage: true,
+          });
+      };
+      await capture("login");
       await page.locator("button.muted").click();
       await page.locator("input[type=tel]").waitFor();
+      await capture("registration");
       for (const hash of [
         "book",
         "quote",
@@ -97,6 +119,10 @@ try {
           ),
         );
       }
+      await capture("support");
+      await page.locator("details summary").first().click();
+      await page.locator("input[type=search]").fill("ZZZZ");
+      assert.equal(await page.locator("details").count(), 0);
       assert.deepEqual(errors, []);
       console.log(`PASS ${width}px ${lang}`);
       await page.close();

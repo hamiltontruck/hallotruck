@@ -7,6 +7,7 @@ fs.mkdirSync("qa-evidence", { recursive: true });
 const dir = fs.mkdtempSync(path.resolve("qa-evidence/customer-"));
 process.env.VITE_SUPABASE_URL = "https://qa.invalid";
 process.env.VITE_SUPABASE_ANON_KEY = "local-test";
+process.env.VITE_MAPTILER_KEY = "browser-test-only";
 await build({ build: { outDir: dir } });
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
@@ -20,12 +21,49 @@ try {
     if (m.type() === "error") errors.push(m.text());
   });
   let denied = "";
+  let populated = false;
+  let bookingCalls = 0;
+  const pickup = [38.74, 9.03],
+    dropoff = [39.27, 8.54];
+  const order = {
+    id: "test-order",
+    customer_id: "test-owner",
+    tracking_id: "TEST-ONLY",
+    created_at: new Date().toISOString(),
+    pickup_address: "Fixture pickup",
+    dropoff_address: "Fixture destination",
+    vehicle_type: "Refrigerated",
+    status: "in_transit",
+    price_etb: 500,
+    payment_status: "unpaid",
+  };
+
   await page.route("**/*", async (r) => {
     const u = new URL(r.request().url());
     if (u.host === "web.invalid")
       return r.fulfill({
         path: path.join(dir, u.pathname === "/" ? "index.html" : u.pathname),
       });
+    if (u.host === "api.maptiler.com") {
+      if (u.pathname.startsWith("/maps/"))
+        return r.fulfill({
+          status: 200,
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#dbe6ef"/></svg>',
+        });
+      const isPickup = u.pathname.includes("Pickup");
+      return r.fulfill({
+        json: {
+          features: [
+            {
+              center: isPickup ? pickup : dropoff,
+              place_name: isPickup ? "Fixture Pickup" : "Fixture Destination",
+              place_type: ["place"],
+            },
+          ],
+        },
+      });
+    }
     assert.equal(u.host, "qa.invalid");
     const name = u.pathname.split("/").pop();
     const user = {
@@ -53,13 +91,70 @@ try {
       orders:
         denied === "orders"
           ? [{ customer_id: "other", tracking_id: "PRIVATE" }]
-          : [],
-      notifications: [],
+          : populated
+            ? [order]
+            : [],
+      notifications: populated
+        ? [
+            {
+              id: "note",
+              user_id: "test-owner",
+              title: "Fixture shipment update",
+              body: "Test record",
+              created_at: order.created_at,
+              read_at: null,
+            },
+          ]
+        : [],
+      payments: populated
+        ? [
+            {
+              id: "payment",
+              order_id: denied === "payments" ? "other" : order.id,
+              event: "initiated",
+              amount_etb: 50,
+              provider: "cash",
+              created_at: order.created_at,
+            },
+          ]
+        : [],
+      customer_update_profile: null,
+      customer_get_live_trip: [
+        {
+          order_id: order.id,
+          status: order.status,
+          pickup_lng: pickup[0],
+          pickup_lat: pickup[1],
+          dropoff_lng: dropoff[0],
+          dropoff_lat: dropoff[1],
+          truck_lng: 38.9,
+          truck_lat: 8.9,
+          recorded_at: order.created_at,
+        },
+      ],
+      "quote-route": {
+        provider: "openrouteservice",
+        profile: "driving-hgv",
+        coordinates: [pickup, [38.9, 8.9], dropoff],
+        distanceKm: 85,
+      },
+      "customer-booking": {
+        order: { id: order.id, trackingId: order.tracking_id },
+      },
+      calculate_transport_quote_v2: populated ? [{ total_quote_etb: 500 }] : [],
     };
     if (name === "orders")
       assert.equal(u.searchParams.get("customer_id"), "eq.test-owner");
     if (name === "notifications")
       assert.equal(u.searchParams.get("user_id"), "eq.test-owner");
+    if (name === "customer-booking") {
+      const body = r.request().postDataJSON();
+      assert.equal(body.expectedQuoteEtb, 500);
+      assert.equal(body.vehicleType, "Refrigerated");
+      assert.match(body.requestId, /^[a-f0-9-]{36}$/);
+      assert.ok(!("customer_id" in body) && !("price_etb" in body));
+      bookingCalls++;
+    }
     assert.ok(name in responses, name);
     return r.fulfill({ json: responses[name] });
   });
@@ -102,13 +197,9 @@ try {
           ),
           [route, width, lang].join(" "),
         );
-        if (
-          route === "dashboard" &&
-          lang === "EN" &&
-          [390, 1440].includes(width)
-        )
+        if (lang === "EN" && [390, 1440].includes(width))
           await page.screenshot({
-            path: "qa-evidence/dashboard-" + width + ".png",
+            path: "qa-evidence/" + route + "-" + width + ".png",
             fullPage: true,
           });
       }
@@ -116,6 +207,83 @@ try {
     console.log("PASS customer layouts", width);
   }
   await page.locator("header select").selectOption("EN");
+  await page.getByRole("button", { name: "By distance", exact: true }).click();
+  await page.locator("input[name=km]").fill("10");
+  await page.locator("input[name=tons]").fill("1");
+  await page.locator("fieldset button").click();
+  await page.getByText(/Price unavailable/).waitFor();
+  assert.ok(!(await page.locator("output").innerText()).includes("ETB"));
+  await page.goto("https://web.invalid/#book/4");
+  await page.locator(".timeline").waitFor();
+  assert.equal(
+    await page.locator("fieldset select").first().inputValue(),
+    "Refrigerated",
+  );
+  await page.goto("https://web.invalid/#track/unowned");
+  await page.locator(".workspace aside").waitFor();
+  await page.goto("https://web.invalid/#dashboard");
+  await page.locator(".stats button").last().click();
+  assert.equal(
+    await page.locator(".stats button").last().getAttribute("aria-pressed"),
+    "true",
+  );
+  populated = true;
+  await page.reload();
+  await page.locator(".map .leaflet-control-zoom-in").click();
+  await page.getByText(/Last GPS fix/).waitFor();
+  assert.equal(
+    await page.locator(".monitor .timeline [aria-current]").innerText(),
+    "In transit",
+  );
+  await page.screenshot({
+    path: "qa-evidence/fixture-control-tower.png",
+    fullPage: true,
+  });
+  await page.locator('.sidebar a[href="#orders"]').click();
+  await page.locator("input[type=search]").fill("no match");
+  await page.getByText("No matches").waitFor();
+  await page.locator("input[type=search]").fill("TEST-ONLY");
+  await page.locator(".ledger tbody tr").waitFor();
+  assert.equal(await page.locator(".ledger tbody tr").count(), 1);
+  await page.goto("https://web.invalid/#book/4");
+  await page.getByLabel("Pickup", { exact: true }).fill("Pickup");
+  await page
+    .getByRole("button", { name: "Fixture Pickup", exact: true })
+    .click();
+  await page.getByLabel("Destination", { exact: true }).fill("Destination");
+  await page
+    .getByRole("button", { name: "Fixture Destination", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.locator("[name=tons]").fill("1");
+  await page.locator("[name=cargo]").fill("Boxed freight");
+  await page
+    .getByRole("button", { name: "Price calculator", exact: true })
+    .click();
+  await page.getByRole("heading", { name: /500 ETB/ }).waitFor();
+  assert.equal(bookingCalls, 0);
+  await page.screenshot({
+    path: "qa-evidence/fixture-booking-review.png",
+    fullPage: true,
+  });
+  await page
+    .getByRole("button", { name: "Confirm booking", exact: true })
+    .click();
+  await page.getByRole("heading", { name: "TEST-ONLY" }).waitFor();
+  assert.equal(bookingCalls, 1);
+  await page.goto("https://web.invalid/#alerts");
+  await page
+    .getByRole("heading", { name: "Fixture shipment update" })
+    .waitFor();
+  await page.goto("https://web.invalid/#payments");
+  await page.getByRole("button", { name: "Receipts", exact: true }).click();
+  assert.equal(await page.locator(".entry").count(), 0);
+  denied = "payments";
+  await page.reload();
+  await page.locator(".workspace aside").waitFor();
+  console.log(
+    "PASS populated map, timeline, order filter, booking review and submission, inbox, payment filter and foreign payment rejection",
+  );
   for (denied of ["role", "profile", "orders"]) {
     await page.reload();
     await page.locator(".workspace aside").waitFor();
