@@ -1,3 +1,4 @@
+import { Estimate } from "./Estimate";
 import { Support } from "./Support";
 import { Timeline, Monitor, Analytics, Orders, status } from "./Operations";
 import { useState, useEffect, type FormEvent } from "react";
@@ -225,16 +226,15 @@ function Workspace({ uid, page, code, t }: Props & { uid: string }) {
 }
 function Inbox({ uid, t }: { uid: string; t: T }) {
   const [unread, filter] = useState(false);
-  const [rows, set] =
-      useState<
-        {
-          id: string;
-          title: string;
-          body: string;
-          created_at: string;
-          read_at: string | null;
-        }[]
-      >(),
+  const [rows, set] = useState<
+      {
+        id: string;
+        title: string;
+        body: string;
+        created_at: string;
+        read_at: string | null;
+      }[]
+    >(),
     [bad, fail] = useState(false);
   useEffect(() => {
     let active = true;
@@ -297,6 +297,7 @@ function Content({
   reload,
 }: Props & { data: Account; reload: () => void }) {
   const { orders, payments, profile } = data;
+  const [distance, manual] = useState(!import.meta.env.VITE_MAPTILER_KEY);
   const [failed, fail] = useState(false);
   const [receiptOnly, filterReceipt] = useState(false);
   const nav = links(t),
@@ -389,8 +390,26 @@ function Content({
       {t("Request failed", "Gaaffiin hin milkoofne", "ጥያቄው አልተሳካም")}
     </aside>
   );
-  if (page === "book" || page === "quote")
-    return <Booking {...{ t, profile, reload, code, book: page === "book" }} />;
+  if (page === "quote")
+    return (
+      <>
+        <div className="choices">
+          <button aria-pressed={!distance} onClick={() => manual(false)}>
+            {t("By route", "Karaan", "በመንገድ")}
+          </button>
+          <button aria-pressed={distance} onClick={() => manual(true)}>
+            {t("By distance", "Fageenyaan", "በርቀት")}
+          </button>
+        </div>
+        {distance ? (
+          <Estimate uid={profile.id} t={t} />
+        ) : (
+          <Booking {...{ t, profile, reload, code, book: false }} />
+        )}
+      </>
+    );
+  if (page === "book")
+    return <Booking {...{ t, profile, reload, code, book: true }} />;
   if (page === "track")
     return code ? (
       selected ? (

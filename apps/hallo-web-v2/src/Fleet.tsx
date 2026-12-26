@@ -41,7 +41,7 @@ export function Fleet({ t }: { t: T }) {
           ([name, capacity, file], i) =>
             (i < 3 ? 0 : i === 4 ? 2 : 1) === group && (
               <a className="vehicle card" key={name} href={"#book/" + i}>
-                <img loading="lazy" alt={name} src={"/" + file + ".webp"} />
+                <img alt={name} src={"/" + file + ".webp"} />
                 <div>
                   <strong>{name}</strong>
                   <ArrowRight />

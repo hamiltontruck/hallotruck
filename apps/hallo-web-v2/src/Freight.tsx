@@ -1,3 +1,4 @@
+import { quoteAmount } from "./Estimate";
 import { useRef, useEffect, useState, type FormEvent } from "react";
 import {
   db,
@@ -273,16 +274,7 @@ export function Booking({
       )
         throw Error();
       const { km, line } = await route(a.point, b.point, vehicle);
-      const { data } = await db
-        .rpc("calculate_transport_quote_v2", {
-          p_distance_km: km,
-          p_vehicle_type: vehicle,
-          p_cargo_tons: tons,
-        })
-        .throwOnError();
-      const row = Array.isArray(data) ? data[0] : data,
-        price = Number(row?.total_quote_etb);
-      if (!Number.isFinite(price) || price <= 0) throw Error();
+      const price = await quoteAmount(km, vehicle, tons);
       if (!book || !quote || quote.price !== price || quote.km !== km) {
         set({
           price,
@@ -346,6 +338,16 @@ export function Booking({
   }
   return (
     <form className="card" onSubmit={submit} onChange={() => set(undefined)}>
+      {!import.meta.env.VITE_MAPTILER_KEY && (
+        <aside>
+          {t(
+            "Place search requires MapTiler configuration. Contact support for routing assistance.",
+            "Barbaacha iddoo irratti deeggarsa qunnami.",
+            "ቦታ ለመፈለግ ድጋፍ ያነጋግሩ።",
+          )}{" "}
+          <a href="#support">{links(t)[7][1]} →</a>
+        </aside>
+      )}
       <ol className="timeline">
         {labels.map((name, i) => (
           <li

@@ -13,6 +13,25 @@ export async function verify(uid: string) {
   const { data, error } = await db.auth.getUser();
   if (error || data.user?.id !== uid) throw Error();
 }
+async function pages<R extends { id: string }>(
+  read: (start: number) => PromiseLike<{ data: R[]; count: number | null }>,
+) {
+  const rows: R[] = [];
+  let total: number | null = null;
+  do {
+    const { data, count } = await read(rows.length);
+    if (total !== null && total !== count) throw Error();
+    total = count;
+    rows.push(...data);
+    if (!data.length) break;
+  } while (total !== null && rows.length < total);
+  if (
+    (total != null && rows.length !== total) ||
+    new Set(rows.map((r) => r.id)).size !== rows.length
+  )
+    throw Error();
+  return rows;
+}
 export async function load(uid: string) {
   await verify(uid);
   const role = await db.from("profiles").select("role").eq("id", uid).single();
@@ -20,33 +39,38 @@ export async function load(uid: string) {
   const profile = (await db.rpc("customer_get_profile").throwOnError())
     .data?.[0];
   if (profile?.id !== uid) throw Error();
-  const { data: orders, count } = await db
-    .from("orders")
-    .select(
-      "customer_id,id,tracking_id,pickup_address,dropoff_address,vehicle_type,distance_km,price_etb,status,payment_status,cargo_description,service_date,created_at",
-      { count: "exact" },
-    )
-    .eq("customer_id", uid)
-    .order("created_at", { ascending: false })
-    .throwOnError();
-  if (
-    (count != null && count !== orders.length) ||
-    orders.some((o) => o.customer_id !== uid)
-  )
-    throw Error();
+  const fetchOrders = (start: number) =>
+    db
+      .from("orders")
+      .select(
+        "customer_id,id,tracking_id,pickup_address,dropoff_address,vehicle_type,distance_km,price_etb,status,payment_status,cargo_description,service_date,created_at",
+        { count: "exact" },
+      )
+      .eq("customer_id", uid)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(start, start + 199)
+      .throwOnError();
+  const orders = await pages(fetchOrders);
+  if (orders.some((o) => o.customer_id !== uid)) throw Error();
   const ids = new Set(orders.map((o) => o.id));
-  const payments = ids.size
-    ? (
-        await db
-          .from("payments")
-          .select(
-            "id,order_id,event,amount_etb,provider,created_at,receipt_path",
-          )
-          .in("order_id", [...ids])
-          .order("created_at", { ascending: false })
-          .throwOnError()
-      ).data
-    : [];
+  const fetchPayments = (batch: string[], start: number) =>
+    db
+      .from("payments")
+      .select("id,order_id,event,amount_etb,provider,created_at,receipt_path", {
+        count: "exact",
+      })
+      .in("order_id", batch)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(start, start + 199)
+      .throwOnError();
+  const payments: Awaited<ReturnType<typeof fetchPayments>>["data"] = [];
+  for (let i = 0; i < orders.length; i += 60) {
+    const batch = orders.slice(i, i + 60).map((o) => o.id);
+    payments.push(...(await pages((start) => fetchPayments(batch, start))));
+  }
+  payments.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   if (payments.some((p) => !ids.has(p.order_id))) throw Error();
   return { profile, orders, payments };
 }
