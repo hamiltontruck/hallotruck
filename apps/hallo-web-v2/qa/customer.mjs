@@ -24,6 +24,13 @@ try {
   let populated = false;
   let bookingCalls = 0;
   let profileName = "QA";
+  let latestFix = {
+    truck_lng: 38.9,
+    truck_lat: 8.9,
+    speed_kmh: 48.5,
+    recorded_at: new Date().toISOString(),
+  };
+
   const pickup = [38.74, 9.03],
     dropoff = [39.27, 8.54];
   const order = {
@@ -129,9 +136,7 @@ try {
           pickup_lat: pickup[1],
           dropoff_lng: dropoff[0],
           dropoff_lat: dropoff[1],
-          truck_lng: 38.9,
-          truck_lat: 8.9,
-          recorded_at: order.created_at,
+          ...latestFix,
         },
       ],
       "quote-route": {
@@ -261,9 +266,38 @@ try {
     "true",
   );
   populated = true;
+  latestFix.recorded_at = new Date().toISOString();
   await page.reload();
   await page.locator(".map .leaflet-control-zoom-in").click();
   await page.getByText(/Last GPS fix/).waitFor();
+  const speed = page.getByTestId("truck-speed");
+  assert.equal(await speed.innerText(), "48.5 km/h");
+  await page.getByRole("button", { name: "Follow truck", exact: true }).click();
+  latestFix = {
+    truck_lng: 39,
+    truck_lat: 8.8,
+    speed_kmh: 0,
+    recorded_at: new Date().toISOString(),
+  };
+  await page.getByRole("button", { name: "Refresh GPS", exact: true }).click();
+  await page.getByText("0 km/h", { exact: true }).waitFor();
+  latestFix = {
+    ...latestFix,
+    speed_kmh: 62,
+    recorded_at: new Date(Date.now() - 5 * 60000).toISOString(),
+  };
+  await page.getByRole("button", { name: "Refresh GPS", exact: true }).click();
+  await page.getByText("Stale · Last known", { exact: true }).waitFor();
+  assert.equal(await speed.innerText(), "—");
+  latestFix.recorded_at = new Date(Date.now() - 31 * 60000).toISOString();
+  await page.getByRole("button", { name: "Refresh GPS", exact: true }).click();
+  await page.getByText("Offline · Last known", { exact: true }).waitFor();
+  assert.equal(await speed.innerText(), "—");
+  assert.equal(await page.locator(".map").count(), 1);
+  console.log(
+    "PASS live speed, stopped truck, stale and offline last known GPS",
+  );
+
   assert.equal(
     await page.locator(".monitor .timeline [aria-current]").innerText(),
     "In transit",

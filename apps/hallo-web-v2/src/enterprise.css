@@ -690,3 +690,18 @@
   font-size: 16px;
   resize: vertical;
 }
+.tracking-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.tracking-metrics > div {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--cloud);
+}
+.tracking-metrics strong[data-freshness="LIVE"] {
+  color: var(--sea);
+}

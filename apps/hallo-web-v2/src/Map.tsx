@@ -7,15 +7,18 @@ const latLng = ([x, y]: Point) => L.latLng(y, x);
 export function JourneyMap({
   line,
   truck,
+  truckLive = false,
   t,
 }: {
   line: Point[];
   truck?: Point;
+  truckLive?: boolean;
   t: T;
 }) {
   const node = useRef<HTMLDivElement>(null),
     map = useRef<L.Map | null>(null);
   const [tiles, available] = useState(true);
+  const [following, setFollowing] = useState(false);
   const key = import.meta.env.VITE_MAPTILER_KEY;
   const x = truck?.[0],
     y = truck?.[1];
@@ -69,16 +72,18 @@ export function JourneyMap({
     if (x == null || y == null) return;
     const marker = L.circleMarker([y, x], {
       radius: 10,
-      fillColor: "#10b981",
+      fillColor: truckLive ? "#10b981" : "#8b99ab",
       fillOpacity: 1,
       color: "#081525",
     })
       .addTo(m)
-      .bindTooltip("GPS");
+      .bindTooltip(
+        truckLive ? "GPS" : t("Last known", "Bakka dhumaa", "የመጨረሻ ቦታ"),
+      );
     return () => {
       marker.remove();
     };
-  }, [line, x, y]);
+  }, [line, x, y, truckLive, t]);
   const bounds = () =>
     L.latLngBounds([...line, ...(truck ? [truck] : [])].map(latLng));
   const reset = useRef(() => {});
@@ -91,6 +96,10 @@ export function JourneyMap({
       });
   };
   useEffect(() => reset.current(), [line, !!truck]);
+  useEffect(() => {
+    if (following && truckLive && x != null && y != null)
+      map.current?.panTo([y, x], { animate: false });
+  }, [line, following, truckLive, x, y]);
   return (
     <div className="geo">
       <div
@@ -99,18 +108,35 @@ export function JourneyMap({
         aria-label={t("Shipment map", "Kaartaa feʼumsaa", "የጭነት ካርታ")}
       />
       <div className="row">
-        <button type="button" className="muted" onClick={() => reset.current()}>
+        <button
+          type="button"
+          className="muted"
+          onClick={() => {
+            setFollowing(false);
+            reset.current();
+          }}
+        >
           {t("Fit view", "Guutuu agarsiisi", "ሙሉ እይታ")}
         </button>
         {truck && (
           <button
             type="button"
             className="muted"
-            onClick={() =>
-              map.current?.setView(latLng(truck), 15, { animate: false })
-            }
+            aria-pressed={following && truckLive}
+            onClick={() => {
+              if (truckLive && following) {
+                setFollowing(false);
+              } else {
+                map.current?.setView(latLng(truck), 15, { animate: false });
+                setFollowing(truckLive);
+              }
+            }}
           >
-            GPS
+            {truckLive
+              ? following
+                ? t("Stop following", "Hordoffii dhaabi", "መከታተል አቁም")
+                : t("Follow truck", "Konkolaataa hordofi", "መኪናውን ተከታተል")
+              : t("Last known", "Bakka dhumaa", "የመጨረሻ ቦታ")}
           </button>
         )}
         {(!key || !tiles) && (

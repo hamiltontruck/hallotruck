@@ -1,3 +1,4 @@
+import { classifyTrackingFreshness } from "../../../src/domain/tracking-freshness";
 import { CargoDetails, readCargo } from "./CargoDetails";
 import { cargoToTons, formatCargoLoad } from "../../../src/domain/cargo-load";
 import { quoteAmount } from "./Estimate";
@@ -34,66 +35,118 @@ type Trip = {
   pickup_lat: number;
   dropoff_lng: number;
   dropoff_lat: number;
-  recorded_at: string;
+  recorded_at: string | null;
+  speed_kmh: number | null;
 };
 export function Track({ order, t }: { order: Order; t: T }) {
-  const [trip, set] = useState<Trip>(),
-    [line, draw] = useState<Point[]>([]),
-    [loading, pending] = useState(true),
-    [failed, fail] = useState(false);
+  const [trip, set] = useState<Trip>();
+  const [line, draw] = useState<Point[]>([]);
+  const [loading, pending] = useState(true);
+  const [gpsError, setGpsError] = useState(false);
+  const [routeError, setRouteError] = useState(false);
+  const [retry, retryRoute] = useState(0);
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    let current = true,
-      timer: number,
-      last = "";
+    const clock = window.setInterval(() => setNow(Date.now()), 15000);
+    return () => window.clearInterval(clock);
+  }, []);
+
+  const refresh = useRef<() => void>(() => {});
+  useEffect(() => {
+    let mounted = true;
+    let inFlight = false;
+    let timer: number;
     async function poll() {
+      if (!mounted || inFlight) return;
+      window.clearTimeout(timer);
+      inFlight = true;
       try {
         const { data, error } = await db.rpc("customer_get_live_trip", {
           p_order_id: order.id,
         });
-        if (!current) return;
-        const row: Trip = data?.[0];
-        if (error || (row && row.order_id !== order.id)) {
+        if (!mounted) return;
+        if (error) throw error;
+        const row: Trip | undefined = data?.[0];
+        if (row && row.order_id !== order.id) {
           set(undefined);
-          draw([]);
-          last = "";
-          throw Error();
-        }
-        if (!row) {
-          set(undefined);
-          draw([]);
-          last = "";
-          return;
+          throw Error("Tracking order mismatch");
         }
         set(row);
-        fail(false);
-        const a: Point = [row.pickup_lng, row.pickup_lat],
-          b: Point = [row.dropoff_lng, row.dropoff_lat];
-        const key = JSON.stringify([a, b]);
-        if (key !== last) {
-          draw([]);
-          const result = await route(a, b, order.vehicle_type);
-          if (current) {
-            draw(result.line);
-            last = key;
-          }
-        }
+        setNow(Date.now());
+        setGpsError(false);
       } catch {
-        if (current) fail(true);
+        if (mounted) setGpsError(true);
       } finally {
-        if (current) pending(false);
-        if (current) timer = window.setTimeout(poll, 30000);
+        inFlight = false;
+        if (mounted) {
+          pending(false);
+          timer = window.setTimeout(poll, 15000);
+        }
       }
     }
+    refresh.current = () => void poll();
+    window.addEventListener("online", refresh.current);
+    const onOnline = refresh.current;
     void poll();
     return () => {
-      current = false;
-      clearTimeout(timer);
+      mounted = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("online", onOnline);
     };
-  }, [order]);
+  }, [order.id]);
+
+  const pickupLng = trip?.pickup_lng;
+  const pickupLat = trip?.pickup_lat;
+  const dropoffLng = trip?.dropoff_lng;
+  const dropoffLat = trip?.dropoff_lat;
+  useEffect(() => {
+    const pickup = [pickupLng, pickupLat];
+    const dropoff = [dropoffLng, dropoffLat];
+    let mounted = true;
+    draw([]);
+    setRouteError(false);
+    if (valid(pickup) && valid(dropoff)) {
+      void route(pickup, dropoff, order.vehicle_type)
+        .then((result) => {
+          if (mounted) draw(result.line);
+        })
+        .catch(() => {
+          if (mounted) setRouteError(true);
+        });
+    }
+    return () => {
+      mounted = false;
+    };
+  }, [pickupLng, pickupLat, dropoffLng, dropoffLat, order.vehicle_type, retry]);
+
+  const time = trip?.recorded_at ? Date.parse(trip.recorded_at) : NaN;
   const truck: Point | undefined =
-    trip?.recorded_at && valid([trip.truck_lng, trip.truck_lat])
+    Number.isFinite(time) && trip && valid([trip.truck_lng, trip.truck_lat])
       ? [trip.truck_lng, trip.truck_lat]
       : undefined;
+  const freshness =
+    truck && !gpsError
+      ? classifyTrackingFreshness(trip?.recorded_at, now)
+      : "OFFLINE";
+  const rawSpeed = trip?.speed_kmh;
+  const speed =
+    freshness === "LIVE" &&
+    typeof rawSpeed === "number" &&
+    Number.isFinite(rawSpeed) &&
+    rawSpeed >= 0
+      ? rawSpeed
+      : null;
+  const gpsLabel = !truck
+    ? t("No GPS fix available", "GPS hin jiru", "GPS አልተገኘም")
+    : freshness === "LIVE"
+      ? t("Live GPS", "GPS yeroo ammaa", "ቀጥታ GPS")
+      : freshness === "STALE"
+        ? t("Stale · Last known", "Dulloome · Bakka dhumaa", "የቆየ · የመጨረሻ ቦታ")
+        : t(
+            "Offline · Last known",
+            "Offline · Bakka dhumaa",
+            "ከመስመር ውጭ · የመጨረሻ ቦታ",
+          );
   return (
     <div className="card stack">
       <strong>
@@ -102,22 +155,66 @@ export function Track({ order, t }: { order: Order; t: T }) {
       {order.pickup_address} → {order.dropoff_address}
       <Timeline value={trip?.status || order.status} t={t} />
       {loading && <progress />}
-      {failed && <aside>{problem(t)}</aside>}
-      {(line.length > 0 || truck) && (
-        <>
-          <JourneyMap line={line} truck={truck} t={t} />
-          {!!line.length &&
-            t("Planned truck route", "Karaa karoorfame", "የታቀደ መንገድ")}
-        </>
+      <div className="tracking-metrics">
+        <div>
+          <small>GPS</small>
+          <strong data-freshness={freshness}>{gpsLabel}</strong>
+        </div>
+        <div>
+          <small>{t("Speed", "Saffisa", "ፍጥነት")}</small>
+          <strong data-testid="truck-speed">
+            {speed != null ? `${Math.round(speed * 10) / 10} km/h` : "—"}
+          </strong>
+        </div>
+      </div>
+      <div className="row">
+        <button
+          type="button"
+          className="muted"
+          onClick={() => {
+            refresh.current();
+            if (routeError) retryRoute((value) => value + 1);
+          }}
+        >
+          {t("Refresh GPS", "GPS haaromsi", "GPS ያድሱ")}
+        </button>
+      </div>
+      {gpsError && (
+        <aside>
+          {t(
+            "GPS updates are unavailable.",
+            "Odeeffannoon GPS hin argamne.",
+            "የGPS መረጃ አልተገኘም።",
+          )}
+        </aside>
       )}
-      {truck ? (
-        <strong>
+      {routeError && (
+        <aside>
+          {t(
+            "Planned route unavailable.",
+            "Karaan karoorfame hin argamne.",
+            "የታቀደው መንገድ አልተገኘም።",
+          )}
+        </aside>
+      )}
+      {(line.length > 0 || truck) && (
+        <JourneyMap
+          line={line}
+          truck={truck}
+          truckLive={freshness === "LIVE"}
+          t={t}
+        />
+      )}
+      {!!line.length && (
+        <span>{t("Planned truck route", "Karaa karoorfame", "የታቀደ መንገድ")}</span>
+      )}
+      {truck && (
+        <span>
           {t("Last GPS fix", "GPS isa dhumaa", "የመጨረሻ GPS")} ·{" "}
-          {new Date(trip!.recorded_at).toLocaleString()} · {truck[1]},{" "}
-          {truck[0]}
-        </strong>
-      ) : (
-        t("No GPS fix available", "GPS hin jiru", "GPS አልተገኘም")
+          <time dateTime={new Date(time).toISOString()}>
+            {new Date(time).toLocaleString()}
+          </time>
+        </span>
       )}
     </div>
   );
