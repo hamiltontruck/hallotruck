@@ -170,10 +170,20 @@ try {
       assert.equal(u.searchParams.get("customer_id"), "eq.test-owner");
     if (name === "notifications")
       assert.equal(u.searchParams.get("user_id"), "eq.test-owner");
+    if (name === "calculate_transport_quote_v2" && populated)
+      assert.equal(r.request().postDataJSON().p_cargo_tons, 1);
     if (name === "customer-booking") {
       const body = r.request().postDataJSON();
       assert.equal(body.expectedQuoteEtb, 500);
       assert.equal(body.vehicleType, "Refrigerated");
+      assert.equal(body.cargoQuantity, 10);
+      assert.equal(body.cargoUnit, "quintal");
+      assert.equal(body.cargoCategory, "general_goods");
+      assert.equal(body.packagingType, "loose_bulk");
+      assert.equal(
+        body.cargoNotes,
+        "Cargo item: Furniture · Boxed freight · Special requirements: Keep dry",
+      );
       assert.match(body.requestId, /^[a-f0-9-]{36}$/);
       assert.ok(!("customer_id" in body) && !("price_etb" in body));
       bookingCalls++;
@@ -279,8 +289,29 @@ try {
     .getByRole("button", { name: "Fixture Destination", exact: true })
     .click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.locator("[name=tons]").fill("1");
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.locator("[name=cargoItem]").selectOption("furniture");
+  await page.locator("[name=category]").selectOption("food");
+  assert.equal(await page.locator("[name=cargoItem]").inputValue(), "");
+  await page.locator("[name=category]").selectOption("general_goods");
+  await page.locator("[name=cargoItem]").selectOption("furniture");
+  await page.locator("[name=cargoUnit]").selectOption("quintal");
+  await page.locator("[name=tons]").fill("10");
   await page.locator("[name=cargo]").fill("Boxed freight");
+  await page.locator("[name=requirements]").fill("Keep dry");
+  await page.locator("[name=package]").selectOption("container_20ft");
+  await page
+    .getByRole("button", { name: "Price calculator", exact: true })
+    .click();
+  await page
+    .getByText("A 20 ft or 40 ft container requires a Trailer.")
+    .waitFor();
+  await page.locator("[name=package]").selectOption("loose_bulk");
+  await page.screenshot({
+    path: "qa-evidence/cargo-details-390.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page
     .getByRole("button", { name: "Price calculator", exact: true })
     .click();

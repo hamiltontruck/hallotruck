@@ -668,3 +668,25 @@
     padding: 9px 11px;
   }
 }
+.cargo-weight {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.cargo-hint {
+  display: block;
+  color: var(--slate);
+  font-size: 13px;
+  margin-top: 5px;
+}
+.site .stack textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 13px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}

@@ -1,3 +1,5 @@
+import { CargoDetails, readCargo } from "./CargoDetails";
+import { cargoToTons, formatCargoLoad } from "../../../src/domain/cargo-load";
 import { quoteAmount } from "./Estimate";
 import { useRef, useEffect, useState, type FormEvent } from "react";
 import {
@@ -248,8 +250,8 @@ export function Booking({
       price: number;
       line: Point[];
       km: number;
-      tons: number;
-      cargo: string;
+      load: string;
+      cargo?: string | null;
       method: string;
       date: string;
     }>();
@@ -261,8 +263,15 @@ export function Booking({
       return;
     }
     const fields = new FormData(e.currentTarget),
-      tons = Number(fields.get("tons")),
+      quantity = Number(fields.get("tons")),
+      unit = fields.get("cargoUnit") === "quintal" ? "quintal" : "ton",
+      tons = cargoToTons(quantity, unit),
       date = String(fields.get("date"));
+    const details = book ? readCargo(fields, vehicle, t) : undefined;
+    if (details?.error) {
+      fail(details.error);
+      return;
+    }
     lock(true);
     fail("");
     try {
@@ -280,8 +289,8 @@ export function Booking({
           price,
           km,
           line,
-          tons,
-          cargo: String(fields.get("cargo")),
+          load: formatCargoLoad(quantity, unit),
+          cargo: details?.cargo?.cargoNotes,
           method: String(fields.get("method")),
           date,
         });
@@ -290,19 +299,16 @@ export function Booking({
       }
       await verify(profile.id);
       if (date !== today()) throw Error();
-      const cargo = String(fields.get("cargo")).trim();
-      if (!cargo) throw Error();
+      if (!details?.cargo) throw Error();
       const body = {
         pickupAddress: a.label,
         dropoffAddress: b.label,
         pickup: a.point,
         dropoff: b.point,
         vehicleType: vehicle,
-        cargoQuantity: tons,
-        cargoUnit: "ton",
-        cargoCategory: fields.get("category"),
-        packagingType: fields.get("package"),
-        cargoNotes: cargo,
+        cargoQuantity: quantity,
+        cargoUnit: unit,
+        ...details.cargo,
         paymentMethod: fields.get("method"),
         expectedQuoteEtb: price,
       };
@@ -393,81 +399,15 @@ export function Booking({
                 ))}
               </select>
             </label>
-            <label>
-              {t("Weight (tons)", "Ulfaatina (toonii)", "ክብደት (ቶን)")}
-              <input
-                disabled={step === 0}
-                name="tons"
-                type="number"
-                step=".01"
-                min=".01"
-                max={vehicleCapacityTons[vehicle]}
-                required
-              />
-            </label>
+            <CargoDetails
+              t={t}
+              capacity={vehicleCapacityTons[vehicle]}
+              date={today()}
+              book={book}
+              disabled={step === 0}
+            />
             {book && (
               <>
-                <label>
-                  {t("Service date", "Guyyaa", "ቀን")}
-                  <input name="date" value={today()} readOnly />
-                  {t(
-                    "Today · Addis Ababa time",
-                    "Harʼa · saʼaatii Finfinnee",
-                    "ዛሬ · በአዲስ አበባ ሰዓት",
-                  )}
-                </label>
-                <label>
-                  {t("Cargo", "Feʼumsa", "ጭነት")}
-                  <input
-                    disabled={step === 0}
-                    name="cargo"
-                    required
-                    maxLength={300}
-                  />
-                </label>
-                <label>
-                  {t("Category", "Gosa", "ዓይነት")}
-                  <select name="category">
-                    {[
-                      "general_goods",
-                      "food",
-                      "grain_rice",
-                      "metal_steel",
-                      "construction_materials",
-                      "cooking_oil",
-                    ].map((v, i) => (
-                      <option key={v} value={v}>
-                        {
-                          [
-                            t("General goods", "Meeshaalee", "አጠቃላይ"),
-                            t("Food", "Nyaata", "ምግብ"),
-                            t("Grain", "Midhaan", "እህል"),
-                            t("Metal", "Sibiila", "ብረት"),
-                            t("Construction", "Ijaarsaa", "ግንባታ"),
-                            t("Cooking oil", "Zayita", "ዘይት"),
-                          ][i]
-                        }
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {t("Packaging", "Kuusaa", "ማሸጊያ")}
-                  <select name="package">
-                    <option value="bagged">
-                      {t("Bags", "Keeshaa", "ከረጢት")}
-                    </option>
-                    <option value="pallet">
-                      {t("Pallet", "Paaleetii", "ፓሌት")}
-                    </option>
-                    <option value="loose_bulk">
-                      {t("Bulk", "Jumlaa", "ያልታሸገ")}
-                    </option>
-                    <option value="other">
-                      {t("Other", "Kan biraa", "ሌላ")}
-                    </option>
-                  </select>
-                </label>
                 <label>
                   {t(
                     "Pay driver on delivery",
@@ -492,11 +432,12 @@ export function Booking({
             </strong>
             <JourneyMap t={t} line={quote.line} />
             <p>
-              {vehicle} · {quote.tons} t{" "}
+              {vehicle} · {quote.load}{" "}
               {book && (
                 <>
                   {" "}
-                  · {quote.date} · {quote.cargo} ·{" "}
+                  · {quote.date}
+                  {quote.cargo && ` · ${quote.cargo}`} ·{" "}
                   {quote.method === "cash"
                     ? t("Cash", "Maallaqa", "ጥሬ ገንዘብ")
                     : "Bank / Telebirr"}
