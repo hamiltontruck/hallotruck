@@ -1,4 +1,6 @@
-import { classifyTrackingFreshness } from "../../../src/domain/tracking-freshness";
+import { gpsStatus, useTrip } from "./useTrip";
+import { remainingRouteKm } from "./route-progress";
+import { Assignment } from "./Assignment";
 import { CargoDetails, readCargo } from "./CargoDetails";
 import { cargoToTons, formatCargoLoad } from "../../../src/domain/cargo-load";
 import { quoteAmount } from "./Estimate";
@@ -26,75 +28,21 @@ const problem = (t: T) =>
     "Odeeffannoon hin argamne. Irra deebiʼi.",
     "መረጃ አልተገኘም። ደግመው ይሞክሩ።",
   );
-type Trip = {
-  order_id: string;
-  status: string;
-  truck_lng: number;
-  truck_lat: number;
-  pickup_lng: number;
-  pickup_lat: number;
-  dropoff_lng: number;
-  dropoff_lat: number;
-  recorded_at: string | null;
-  speed_kmh: number | null;
-};
-export function Track({ order, t }: { order: Order; t: T }) {
-  const [trip, set] = useState<Trip>();
+export function Track({
+  order,
+  t,
+  details = false,
+}: {
+  order: Order;
+  t: T;
+  details?: boolean;
+}) {
+  const tracking = useTrip(order.id);
+  const { trip, truck, time, freshness, speed, loading, gpsError, refresh } =
+    tracking;
   const [line, draw] = useState<Point[]>([]);
-  const [loading, pending] = useState(true);
-  const [gpsError, setGpsError] = useState(false);
   const [routeError, setRouteError] = useState(false);
   const [retry, retryRoute] = useState(0);
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const clock = window.setInterval(() => setNow(Date.now()), 15000);
-    return () => window.clearInterval(clock);
-  }, []);
-
-  const refresh = useRef<() => void>(() => {});
-  useEffect(() => {
-    let mounted = true;
-    let inFlight = false;
-    let timer: number;
-    async function poll() {
-      if (!mounted || inFlight) return;
-      window.clearTimeout(timer);
-      inFlight = true;
-      try {
-        const { data, error } = await db.rpc("customer_get_live_trip", {
-          p_order_id: order.id,
-        });
-        if (!mounted) return;
-        if (error) throw error;
-        const row: Trip | undefined = data?.[0];
-        if (row && row.order_id !== order.id) {
-          set(undefined);
-          throw Error("Tracking order mismatch");
-        }
-        set(row);
-        setNow(Date.now());
-        setGpsError(false);
-      } catch {
-        if (mounted) setGpsError(true);
-      } finally {
-        inFlight = false;
-        if (mounted) {
-          pending(false);
-          timer = window.setTimeout(poll, 15000);
-        }
-      }
-    }
-    refresh.current = () => void poll();
-    window.addEventListener("online", refresh.current);
-    const onOnline = refresh.current;
-    void poll();
-    return () => {
-      mounted = false;
-      window.clearTimeout(timer);
-      window.removeEventListener("online", onOnline);
-    };
-  }, [order.id]);
-
   const pickupLng = trip?.pickup_lng;
   const pickupLat = trip?.pickup_lat;
   const dropoffLng = trip?.dropoff_lng;
@@ -119,51 +67,65 @@ export function Track({ order, t }: { order: Order; t: T }) {
     };
   }, [pickupLng, pickupLat, dropoffLng, dropoffLat, order.vehicle_type, retry]);
 
-  const time = trip?.recorded_at ? Date.parse(trip.recorded_at) : NaN;
-  const truck: Point | undefined =
-    Number.isFinite(time) && trip && valid([trip.truck_lng, trip.truck_lat])
-      ? [trip.truck_lng, trip.truck_lat]
-      : undefined;
-  const freshness =
-    truck && !gpsError
-      ? classifyTrackingFreshness(trip?.recorded_at, now)
-      : "OFFLINE";
-  const rawSpeed = trip?.speed_kmh;
-  const speed =
-    freshness === "LIVE" &&
-    typeof rawSpeed === "number" &&
-    Number.isFinite(rawSpeed) &&
-    rawSpeed >= 0
-      ? rawSpeed
+  const tripStatus = trip?.status || order.status;
+  const remaining =
+    tripStatus === "in_transit" && freshness === "LIVE" && truck
+      ? remainingRouteKm(line, truck)
       : null;
-  const gpsLabel = !truck
-    ? t("No GPS fix available", "GPS hin jiru", "GPS አልተገኘም")
-    : freshness === "LIVE"
-      ? t("Live GPS", "GPS yeroo ammaa", "ቀጥታ GPS")
-      : freshness === "STALE"
-        ? t("Stale · Last known", "Dulloome · Bakka dhumaa", "የቆየ · የመጨረሻ ቦታ")
-        : t(
-            "Offline · Last known",
-            "Offline · Bakka dhumaa",
-            "ከመስመር ውጭ · የመጨረሻ ቦታ",
-          );
+  const eta =
+    remaining !== null && speed !== null && speed >= 5
+      ? Math.max(1, Math.ceil((remaining / speed) * 60))
+      : null;
   return (
     <div className="card stack">
-      <strong>
-        {order.tracking_id} · {status(trip?.status || order.status, t)}
-      </strong>
+      {details ? (
+        <div className="spread">
+          <h2>{order.tracking_id || order.id}</h2>
+          <span className="order-status">{status(tripStatus, t)}</span>
+        </div>
+      ) : (
+        <strong>
+          {order.tracking_id} · {status(tripStatus, t)}
+        </strong>
+      )}
       {order.pickup_address} → {order.dropoff_address}
-      <Timeline value={trip?.status || order.status} t={t} />
+      <Timeline value={tripStatus} t={t} />
       {loading && <progress />}
       <div className="tracking-metrics">
         <div>
           <small>GPS</small>
-          <strong data-freshness={freshness}>{gpsLabel}</strong>
+          <strong data-freshness={freshness}>{gpsStatus(tracking, t)}</strong>
         </div>
         <div>
           <small>{t("Speed", "Saffisa", "ፍጥነት")}</small>
           <strong data-testid="truck-speed">
             {speed != null ? `${Math.round(speed * 10) / 10} km/h` : "—"}
+          </strong>
+        </div>
+        <div>
+          <small>
+            {t(
+              "Estimated remaining distance",
+              "Tilmaama fageenya hafee",
+              "የቀረ ርቀት ግምት",
+            )}
+          </small>
+          <strong data-testid="remaining-distance">
+            {remaining !== null ? `${remaining.toFixed(1)} km` : "—"}
+          </strong>
+        </div>
+        <div>
+          <small>
+            {t(
+              "ETA at current speed",
+              "Yeroo tilmaamame saffisa ammaatiin",
+              "በአሁኑ ፍጥነት የጉዞ ጊዜ",
+            )}
+          </small>
+          <strong data-testid="trip-eta">
+            {eta !== null
+              ? `${eta >= 60 ? Math.floor(eta / 60) + " h " : ""}${eta % 60} min`
+              : "—"}
           </strong>
         </div>
       </div>
@@ -215,6 +177,13 @@ export function Track({ order, t }: { order: Order; t: T }) {
             {new Date(time).toLocaleString()}
           </time>
         </span>
+      )}{" "}
+      {details && (
+        <Assignment
+          t={t}
+          order={order}
+          active={["assigned", "accepted", "in_transit"].includes(tripStatus)}
+        />
       )}
     </div>
   );

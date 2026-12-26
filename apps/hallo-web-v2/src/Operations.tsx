@@ -1,3 +1,4 @@
+import { OrderCard } from "./OrderCard";
 import { useState } from "react";
 import {
   PackageOpen,
@@ -217,44 +218,11 @@ export function Orders({ orders, t }: Panel) {
         <p>{none}</p>
       ) : (
         <>
-          <table>
-            <thead>
-              <tr>
-                {[
-                  "ID",
-                  t("Route", "Karaa", "መንገድ"),
-                  t("Status", "Haala", "ሁኔታ"),
-                  "ETB",
-                ].map((h) => (
-                  <th key={h}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.slice(page * 10, page * 10 + 10).map((o) => (
-                <tr key={o.id}>
-                  <td>
-                    <a href={"#orders/" + o.id}>{o.tracking_id || o.id} ↗</a>
-                    <br />
-                    {o.created_at?.slice(0, 10)}
-                  </td>
-                  <td>
-                    {o.pickup_address} → {o.dropoff_address}
-                    <br />
-                    {o.vehicle_type}
-                  </td>
-                  <td>
-                    <a href={"#track/" + o.id}>{status(o.status, t)}</a>
-                  </td>
-                  <td>
-                    {o.price_etb ?? "—"}
-                    <br />
-                    {status(o.payment_status, t)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="order-grid">
+            {rows.slice(page * 10, page * 10 + 10).map((order) => (
+              <OrderCard key={order.id} order={order} t={t} />
+            ))}
+          </div>
           <div className="row">
             <button disabled={!page} onClick={() => go(page - 1)}>
               ←

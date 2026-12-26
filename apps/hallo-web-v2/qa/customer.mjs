@@ -23,6 +23,7 @@ try {
   let denied = "";
   let populated = false;
   let bookingCalls = 0;
+  const chatRows = [];
   let profileName = "QA";
   let latestFix = {
     truck_lng: 38.9,
@@ -44,6 +45,9 @@ try {
     status: "in_transit",
     price_etb: 500,
     payment_status: "unpaid",
+    cargo_quantity: 5,
+    cargo_unit: "ton",
+    selected_payment_method: "cash",
   };
 
   await page.route("**/*", async (r) => {
@@ -128,6 +132,20 @@ try {
           ]
         : [],
       customer_update_profile: null,
+      customer_driver_assignment_cards: [
+        { order_id: "foreign-order", driver_name: "Foreign private driver" },
+        {
+          order_id: order.id,
+          driver_name: "QA Driver",
+          driver_phone: "+251911222333",
+          driver_verified: true,
+          plate_number: "QA-001",
+        },
+      ],
+      open_customer_driver_order_chat: "fixture-thread",
+      customer_driver_chat_messages: [...chatRows].reverse(),
+      send_customer_driver_chat_message: "fixture-message",
+      mark_customer_driver_chat_read: null,
       customer_get_live_trip: [
         {
           order_id: order.id,
@@ -166,6 +184,23 @@ try {
       }
       assert.equal(u.searchParams.get("token"), "fixture-only");
       return r.fulfill({ contentType: "text/plain", body: "Receipt fixture" });
+    }
+    if (name === "open_customer_driver_order_chat")
+      assert.equal(r.request().postDataJSON().p_order_id, order.id);
+    if (name === "customer_driver_chat_messages")
+      assert.equal(u.searchParams.get("thread_id"), "eq.fixture-thread");
+    if (name === "send_customer_driver_chat_message") {
+      const body = r.request().postDataJSON();
+      assert.equal(body.p_thread_id, "fixture-thread");
+      assert.equal(body.p_body, "Fixture only");
+      assert.match(body.p_client_message_id, /^[a-f0-9-]{36}$/);
+      chatRows.push({
+        id: "fixture-message",
+        thread_id: "fixture-thread",
+        sender_id: "test-owner",
+        body: body.p_body,
+        created_at: new Date().toISOString(),
+      });
     }
     if (name === "customer_update_profile") {
       profileName = r.request().postDataJSON().p_full_name;
@@ -272,6 +307,11 @@ try {
   await page.getByText(/Last GPS fix/).waitFor();
   const speed = page.getByTestId("truck-speed");
   assert.equal(await speed.innerText(), "48.5 km/h");
+  await page
+    .getByTestId("remaining-distance")
+    .filter({ hasText: /km/ })
+    .waitFor();
+  await page.getByTestId("trip-eta").filter({ hasText: /min/ }).waitFor();
   await page.getByRole("button", { name: "Follow truck", exact: true }).click();
   latestFix = {
     truck_lng: 39,
@@ -281,6 +321,7 @@ try {
   };
   await page.getByRole("button", { name: "Refresh GPS", exact: true }).click();
   await page.getByText("0 km/h", { exact: true }).waitFor();
+  assert.equal(await page.getByTestId("trip-eta").innerText(), "—");
   latestFix = {
     ...latestFix,
     speed_kmh: 62,
@@ -311,8 +352,62 @@ try {
   await page.locator("input[type=search]").fill("no match");
   await page.getByText("No matches").waitFor();
   await page.locator("input[type=search]").fill("TEST-ONLY");
-  await page.locator(".ledger tbody tr").waitFor();
-  assert.equal(await page.locator(".ledger tbody tr").count(), 1);
+  await page.locator(".order-record").waitFor();
+  assert.equal(await page.locator(".order-record").count(), 1);
+  assert.equal(await page.getByTestId("order-card-speed").innerText(), "—");
+  latestFix = {
+    truck_lng: 38.9,
+    truck_lat: 8.9,
+    speed_kmh: 54,
+    recorded_at: new Date().toISOString(),
+  };
+  await page.reload();
+  await page
+    .getByTestId("order-card-speed")
+    .filter({ hasText: "54 km/h" })
+    .waitFor();
+  await page.setViewportSize({ width: 390, height: 900 });
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.screenshot({
+    path: "qa-evidence/smart-order-card-390.png",
+    fullPage: true,
+  });
+  await page.getByRole("link", { name: "Order details", exact: true }).click();
+  await page.getByText("QA Driver", { exact: true }).waitFor();
+  assert.equal(
+    await page.getByText("Foreign private driver", { exact: true }).count(),
+    0,
+  );
+  assert.equal(
+    await page
+      .getByRole("link", { name: "Call driver", exact: true })
+      .getAttribute("href"),
+    "tel:+251911222333",
+  );
+  await page.getByRole("button", { name: "Driver chat", exact: true }).click();
+  await page.getByLabel("Message", { exact: true }).fill("Fixture only");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page
+    .getByRole("log")
+    .getByText("Fixture only", { exact: true })
+    .waitFor();
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.screenshot({
+    path: "qa-evidence/smart-order-tracking-390.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  console.log(
+    "PASS order card speed, remaining distance, ETA, assignment ownership, phone link and driver chat",
+  );
   await page.goto("https://web.invalid/#book/4");
   await page.getByLabel("Pickup", { exact: true }).fill("Pickup");
   await page

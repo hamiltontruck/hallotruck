@@ -1,6 +1,7 @@
+import { OrderFacts } from "./OrderCard";
 import { Estimate } from "./Estimate";
 import { Support } from "./Support";
-import { Timeline, Monitor, Analytics, Orders, status } from "./Operations";
+import { Monitor, Analytics, Orders, status } from "./Operations";
 import { useState, useEffect, type FormEvent } from "react";
 import { LogOut, ArrowRight, RefreshCw } from "lucide-react";
 import { configured, db, load, verify, type Account, type Order } from "./api";
@@ -413,7 +414,7 @@ function Content({
   if (page === "track")
     return code ? (
       selected ? (
-        <Track t={t} order={selected} />
+        <Track t={t} order={selected} details />
       ) : (
         <aside>{empty}</aside>
       )
@@ -422,26 +423,15 @@ function Content({
     );
   if (page === "orders" && code)
     return selected ? (
-      <div className="card">
-        {warning}
-        <h2>{selected.tracking_id}</h2>
-        {list([selected])}
-        <Timeline t={t} value={selected.status} />
-        <p>
-          {selected.vehicle_type} · {selected.service_date} ·{" "}
-          {selected.distance_km} km
-        </p>
-        <p>{selected.cargo_description}</p>
-        <p>
-          {selected.price_etb} ETB · {status(selected.payment_status, t)}
-        </p>
-        <a
-          className="primary"
-          href={"#track/" + encodeURIComponent(selected.id)}
-        >
-          {nav[2][1]}
-        </a>
-        {events(selected.id)}
+      <div className="stack">
+        <Track t={t} order={selected} details />
+        <section className="card">
+          <h3>{nav[4][1]}</h3>
+          <OrderFacts order={selected} t={t} />
+          {selected.cargo_description && <p>{selected.cargo_description}</p>}
+          {warning}
+          {events(selected.id)}
+        </section>
       </div>
     ) : (
       <aside>{empty}</aside>

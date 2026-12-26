@@ -30,7 +30,7 @@ export function JourneyMap({
       fadeAnimation: false,
       markerZoomAnimation: false,
       trackResize: false,
-      preferCanvas: true,
+      preferCanvas: false,
       attributionControl: true,
       maxZoom: 18,
       minZoom: 2,

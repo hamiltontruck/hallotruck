@@ -43,7 +43,7 @@ export async function load(uid: string) {
     db
       .from("orders")
       .select(
-        "customer_id,id,tracking_id,pickup_address,dropoff_address,vehicle_type,distance_km,price_etb,status,payment_status,cargo_description,service_date,created_at",
+        "customer_id,id,tracking_id,pickup_address,dropoff_address,vehicle_type,distance_km,price_etb,status,payment_status,selected_payment_method,cargo_quantity,cargo_unit,cargo_description,service_date,created_at",
         { count: "exact" },
       )
       .eq("customer_id", uid)

@@ -705,3 +705,117 @@
 .tracking-metrics strong[data-freshness="LIVE"] {
   color: var(--sea);
 }
+.order-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 325px), 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.order-record {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: clamp(12px, 2vw, 22px);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+}
+.order-record .spread {
+  flex-wrap: wrap;
+}
+.order-number {
+  font-weight: 800;
+}
+.order-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 6px 12px;
+  border-radius: 24px;
+  background: #e4f7ed;
+  color: #076044;
+  font-size: 13px;
+}
+.order-route,
+.order-telemetry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.order-route {
+  margin: 0;
+  color: var(--slate);
+}
+.order-telemetry {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--cloud);
+  font-size: 14px;
+}
+.order-telemetry time {
+  margin-left: auto;
+  color: var(--slate);
+}
+.order-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  background: var(--cloud);
+  padding: 14px;
+  border-radius: 12px;
+  margin: 0;
+}
+.order-facts dt {
+  font-size: 12px;
+  color: var(--slate);
+}
+.order-facts dd {
+  margin: 3px 0 0;
+  font-weight: 750;
+}
+.order-actions {
+  gap: 12px;
+}
+.assignment-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.assignment-grid > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.site .assignment-grid img {
+  width: 74px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.driver-chat {
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+}
+.chat-messages {
+  max-height: 260px;
+  overflow-y: auto;
+}
+.site .chat-messages article {
+  border: 0;
+  border-radius: 10px;
+  background: var(--cloud);
+  padding: 6px 12px;
+}
+.site .chat-messages .sent {
+  background: #e4f7ed;
+}
+.chat-messages p {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.site .driver-chat input {
+  flex: 1 1 155px;
+  margin: 0;
+}
