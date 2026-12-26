@@ -42,7 +42,7 @@ body {
   text-decoration: none;
   font-weight: 650;
 }
-.site svg {
+.site svg:not(.leaflet-overlay-pane svg) {
   width: 20px;
   height: 20px;
   vertical-align: middle;

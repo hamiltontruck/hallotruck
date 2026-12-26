@@ -1,3 +1,4 @@
+import { useRemainingRoad } from "./remaining-road";
 import { gpsStatus, useTrip } from "./useTrip";
 import { remainingRouteKm } from "./route-progress";
 import { Assignment } from "./Assignment";
@@ -68,10 +69,16 @@ export function Track({
   }, [pickupLng, pickupLat, dropoffLng, dropoffLat, order.vehicle_type, retry]);
 
   const tripStatus = trip?.status || order.status;
-  const remaining =
-    tripStatus === "in_transit" && freshness === "LIVE" && truck
-      ? remainingRouteKm(line, truck)
-      : null;
+  const livePosition =
+    tripStatus === "in_transit" && freshness === "LIVE" ? truck : undefined;
+  const onRoute = livePosition ? remainingRouteKm(line, livePosition) : null;
+  const viaRoad = useRemainingRoad(
+    onRoute === null ? livePosition : undefined,
+    dropoffLng,
+    dropoffLat,
+    order.vehicle_type,
+  );
+  const remaining = onRoute ?? viaRoad;
   const eta =
     remaining !== null && speed !== null && speed >= 5
       ? Math.max(1, Math.ceil((remaining / speed) * 60))

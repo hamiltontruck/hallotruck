@@ -305,6 +305,13 @@ try {
   await page.reload();
   await page.locator(".map .leaflet-control-zoom-in").click();
   await page.getByText(/Last GPS fix/).waitFor();
+  const overlay = page.locator(".map .leaflet-overlay-pane svg").first();
+  await overlay.locator("path").first().waitFor({ state: "visible" });
+  const overlaySize = await overlay.boundingBox();
+  assert.ok(
+    overlaySize.width > 100 && overlaySize.height > 100,
+    "Leaflet overlay must not inherit 20px icon dimensions",
+  );
   const speed = page.getByTestId("truck-speed");
   assert.equal(await speed.innerText(), "48.5 km/h");
   await page
@@ -315,13 +322,20 @@ try {
   await page.getByRole("button", { name: "Follow truck", exact: true }).click();
   latestFix = {
     truck_lng: 39,
-    truck_lat: 8.8,
+    truck_lat: 8.84,
     speed_kmh: 0,
     recorded_at: new Date().toISOString(),
   };
   await page.getByRole("button", { name: "Refresh GPS", exact: true }).click();
   await page.getByText("0 km/h", { exact: true }).waitFor();
+  await page
+    .getByTestId("remaining-distance")
+    .filter({ hasText: "85.0 km" })
+    .waitFor();
   assert.equal(await page.getByTestId("trip-eta").innerText(), "—");
+  console.log(
+    "PASS map overlay renders and stopped off-route truck shows HGV distance without ETA",
+  );
   latestFix = {
     ...latestFix,
     speed_kmh: 62,
