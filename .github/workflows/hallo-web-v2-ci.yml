@@ -30,16 +30,15 @@ jobs:
         with:
           node-version: "22"
       - name: Install V2 dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: TypeScript typecheck
         run: npm run typecheck
+      - name: V2 lint
+        run: npm run lint
       - name: Production build (V2 only)
         run: npm run build
       - name: Confirm V2 output
         run: test -f dist/index.html
-      - name: Install Playwright
-        run: npm install --no-save --package-lock=false playwright@1.56.1
-
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
@@ -60,7 +59,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:4173/ >/dev/null
-          node qa/browser.mjs
+          npm test
 
       - name: Upload browser evidence
         if: always()

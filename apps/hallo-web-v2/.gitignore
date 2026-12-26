@@ -1,0 +1,3 @@
+qa-evidence/
+*.tsbuildinfo
+.env*.local

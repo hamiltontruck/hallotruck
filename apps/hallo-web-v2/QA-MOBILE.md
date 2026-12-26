@@ -1,38 +1,18 @@
-# V2 mobile visual parity checklist
+# Web V2 browser QA
 
-Source of truth: MagicPath HALLO Web V2 Premium Logistics Landing and Admin/CEO Executive Control Center V2.
+1. Run `npm ci`, `npm run typecheck`, `npm run lint` and `npm run build` without live configuration.
+2. Install Playwright Chromium or set CHROMIUM_PATH to a compatible local Chromium executable.
+3. Start `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`.
+4. In another terminal run `npm test`. Screenshots are written to qa-evidence.
 
-Test **both** `/` and `/admin-design` at 320, 360, 390, and 412 CSS pixels.
+The public suite covers the language selector, mobile menu, tracking handoff, registration form, protected navigation, support, console errors and production admin exclusion. The customer suite builds a temporary local bundle and intercepts network requests on reserved invalid domains. It uses a test session with empty records to exercise the responsive workspace, then denies wrong-role and mismatched ownership responses. Both suites cover 320, 360, 390, 412, 430, 768, 1024 and 1440 CSS pixels in EN, OR and AM.
 
-- [ ] No horizontal overflow or clipped controls
-- [ ] Logo, EN/OR/AM selector, navigation and mobile menu accessible
-- [ ] Landing hero typography, map illustration and role tabs match MagicPath
-- [ ] Admin sidebar opens and closes without covering critical actions
-- [ ] Dashboard tables and charts are readable or intentionally horizontally scrollable
-- [ ] Keyboard navigation, focus states and minimum touch targets
-- [ ] Clearly visible design-only / illustrative-data notice
-- [ ] No live-data, revenue, GPS or booking claims without backend verification
+Before approval use an authorized nonproduction HALLO project with two separate customer accounts. Verify registration and session expiry, cross-customer RLS and storage denial, receipt expiry, notification ownership, pricing changes, duplicate submission, real route geometry, GPS timestamps, profile persistence and platform-specific mobile zoom. The isolated tests do not establish those properties.
 
-Capture screenshots and attach evidence before marking parity PASS.
-Netlify V2 preview is independent; do not point the V1 Netlify site at this folder.
+## Enterprise upgrade
 
+The desktop and mobile browser suite also covers fleet selection, the interactive shipment guide, support search, order filters, dashboard period controls and mobile input sizes. The intercepted customer suite checks address selection, quote and booking confirmation, tracking map controls, shipment progress, inbox, payment filters and rejection of foreign records. Screenshots named `fixture-*` contain browser test data and are QA evidence.
 
-## 2026-12-13 — Home QA implementation, pending browser evidence
+The owner-only preview uses the existing HALLO GPS QA project with a public client key. Read-only checks confirmed anonymous denial for orders, payments and notifications. The project has zero customer profiles, zero active pricing rules and no deployed Edge Functions. End-to-end customer sign-in, checkout, route calculation, live location, profile persistence, receipt download and two-account privacy require an authorized QA setup with test accounts and service configuration.
 
-Branch: `qa/hallo-web-v2-home-magicpath-20261213` (branched ONLY from `feat/hallo-web-v2-foundation`; do not merge or rebase with `main`).
-
-Implementation scope: **Home landing only**. Synced latest MagicPath Home component and CSS; localized navigation, role panels, process, network and closing sections in EN/OR/AM; added four separate role choices (Customer, Driver, Partner, Admin/CEO), with Admin's route pointing only to existing design-only `/admin-design`; added keyboard left/right role selection, escape closing mobile menu, reduced motion respecting scroll, and responsive four-role layout. Existing Admin sample-data concept remains unchanged.
-
-**Validation status:** code changes were made in a QA branch; rendered/browser screenshots and real mobile interaction tests have **NOT** been completed. Do not mark visual parity PASS yet. Netlify Agent Runner could not be used because the connected team reported insufficient credits. GitHub Actions V2 typecheck and build must pass before any preview is approved.
-
-Mandatory checks before approval:
-- [ ] GitHub V2 typecheck and isolated build PASS.
-- [ ] Browser renders Home at 320, 360, 390, 412, 430, 768 and 1024px, no horizontal overflow.
-- [ ] EN/OR/AM all sections, slide titles, and role cards visually verified.
-- [ ] Mobile dropdown toggle, keyboard Escape, focus order and keyboard arrow navigation between role tabs.
-- [ ] Hero slider manual interaction and reduced-motion behavior.
-- [ ] Admin/CEO preview remains accessible at /admin-design, with only sample data shown.
-- [ ] Netlify deploy preview is nonproduction, private, and does not expose backend production data.
-- [ ] No changes to V1/V4, production database, main, Supabase or live deployment.
-
-Do not merge, publish, or claim full QA PASS without browser test evidence and user approval.
+The distance calculator calls HALLO pricing for a user-entered road distance and labels its result as an estimate. Confirming a booking still requires backend route and price validation.
