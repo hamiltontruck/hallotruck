@@ -4,7 +4,7 @@ create table app_private.order_status_sms_outbox (
   id uuid primary key default gen_random_uuid(),
   order_id uuid not null references public.orders(id) on delete cascade,
   customer_id uuid,
-  event text not null check (event in ('placed', 'delivered')),
+  event text not null check (event in ('in_transit', 'delivered')),
   recipient text not null check (recipient ~ '^[+]251[79][0-9]{8}$'),
   tracking_id text not null check (tracking_id ~ '^[A-Z0-9-]{1,48}$'),
   delivery_date date,
@@ -47,9 +47,14 @@ declare
   v_phone text;
   v_tracking text := upper(btrim(new.tracking_id));
 begin
-  if tg_op = 'INSERT' then
-    if new.status::text is distinct from 'placed' then return new; end if;
-  elsif new.status::text is distinct from 'delivered' or old.status is not distinct from new.status then
+  if old.status is not distinct from new.status then return new; end if;
+
+  if new.status::text = 'in_transit' then
+    if old.status is null or old.status::text not in ('assigned', 'accepted')
+      or new.driver_id is null or old.driver_id is distinct from new.driver_id then
+      return new;
+    end if;
+  elsif new.status::text is distinct from 'delivered' then
     return new;
   end if;
 
@@ -73,7 +78,7 @@ end;
 $$;
 
 create trigger enqueue_order_status_sms
-after insert or update of status on public.orders
+after update of status on public.orders
 for each row execute function app_private.enqueue_order_status_sms();
 
 create function public.claim_order_status_sms(p_mode text, p_test_to text)
@@ -124,7 +129,7 @@ begin
       and not exists (
         select 1 from app_private.order_status_sms_outbox earlier
         where earlier.order_id = sms.order_id and sms.event = 'delivered'
-          and earlier.event = 'placed' and earlier.state in ('pending', 'sending')
+          and earlier.event = 'in_transit' and earlier.state in ('pending', 'sending')
           and earlier.created_at >= now() - interval '24 hours'
           and earlier.recipient = sms.recipient
       )

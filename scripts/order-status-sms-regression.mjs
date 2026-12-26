@@ -27,13 +27,14 @@ try {
     create schema auth;
     create table auth.users (id uuid primary key, phone text, phone_confirmed_at timestamptz);
     create table public.profiles (id uuid primary key, phone text);
-    create type public.order_status as enum ('placed', 'assigned', 'in_transit', 'delivered', 'cancelled');
+    create type public.order_status as enum ('placed', 'assigned', 'accepted', 'in_transit', 'delivered', 'cancelled');
     create table public.orders (
       id uuid primary key,
       customer_id uuid,
       customer_phone text,
       tracking_id text,
       status public.order_status,
+      driver_id uuid,
       delivered_at timestamptz
     );
   `);
@@ -43,6 +44,13 @@ try {
     db.query('insert into orders (id, customer_id, customer_phone, tracking_id, status) values ($1,$2,$3,$4,$5)', [id(order), customer, phone, trackingId, status]);
   const setStatus = (order, status) =>
     db.query('update orders set status = $2 where id = $1', [id(order), status]);
+  const assignDriver = (order) =>
+    db.query("update orders set status = 'assigned', driver_id = $2 where id = $1", [id(order), id(88)]);
+  const startTrip = async (order) => {
+    await assignDriver(order);
+    await setStatus(order, 'accepted');
+    await setStatus(order, 'in_transit');
+  };
   const getOutbox = async () => (await db.query(
     'select event, state, provider_message_id from app_private.order_status_sms_outbox order by created_at, id',
   )).rows;
@@ -55,15 +63,29 @@ try {
     assert.equal(rows[0].finished, true);
   };
 
-  await db.exec('begin');
   await addOrder(90);
+  await db.exec('begin');
+  await startTrip(90);
   await db.exec('rollback');
   const otherRecipient = recipient === '+251911000002' ? '+251911000003' : '+251911000002';
   await addOrder(4, 'invalid');
+  await startTrip(4);
   await addOrder(6, recipient, 'delivered');
+  await addOrder(8, recipient, 'in_transit');
+  await addOrder(9);
+  await setStatus(9, 'accepted');
+  await setStatus(9, 'in_transit');
   await addOrder(7, otherRecipient);
   await addOrder(1, `0${recipient.slice(4, 6)} ${recipient.slice(6)}`);
-  await setStatus(1, 'assigned');
+  assert.deepEqual(await getOutbox(), [], 'Booking and unassigned trips do not queue SMS');
+  await assignDriver(1);
+  assert.deepEqual(await getOutbox(), [], 'Assignment alone does not queue SMS');
+  await setStatus(1, 'accepted');
+  assert.deepEqual(await getOutbox(), [], 'Acceptance alone does not queue SMS');
+  await startTrip(7);
+  await setStatus(1, 'in_transit');
+  await setStatus(1, 'in_transit');
+  await setStatus(1, 'accepted');
   await setStatus(1, 'in_transit');
   const deliveredAt = liveTest ? new Date().toISOString() : '2026-12-26T21:01:00Z';
   await db.query(
@@ -73,7 +95,7 @@ try {
   await setStatus(1, 'delivered');
   await setStatus(1, 'in_transit');
   await setStatus(1, 'delivered');
-  assert.deepEqual((await getOutbox()).map((row) => row.event), ['placed', 'placed', 'delivered']);
+  assert.deepEqual((await getOutbox()).map((row) => row.event), ['in_transit', 'in_transit', 'delivered']);
 
   await assert.rejects(claim('test', null), /Invalid SMS dispatch mode/);
   assert.equal(await claim('live', null), undefined);
@@ -115,7 +137,7 @@ try {
   } else {
     assert.deepEqual(providerRequests, [
       { from: identifier, sender: '', to: recipient, callback: '',
-        message: `HALLO TEST: ትዕዛዝዎ በተሳካ ሁኔታ ተመዝግቧል።
+        message: `HALLO TEST: ጭነትዎ ወደ መድረሻው ጉዞ ጀምሯል።
 
 የመከታተያ ቁጥር፡ ${tracking}
 
@@ -175,10 +197,13 @@ HALLOን ስለመረጡ እናመሰግናለን!` },
     for (const { number, trackingId, customer, phone } of channels) {
       if (customer) await db.query('insert into profiles values ($1,$2)', [customer, '0' + phone.slice(4)]);
       await addOrder(number, phone, 'placed', customer, trackingId);
+      await startTrip(number);
       await setStatus(number, 'delivered');
     }
     await addOrder(25, '+251911000025', 'placed', id(31), 'HT-MISMATCH-25');
+    await startTrip(25);
     await addOrder(26, '+251911000026', 'placed', null, 'HT-CHANGED-26');
+    await startTrip(26);
     await db.query('update orders set customer_phone = $2 where id = $1', [id(26), '+251911000027']);
     const received = [];
     for (let batch = 0; batch < 3; batch++) {
@@ -192,11 +217,11 @@ HALLOን ስለመረጡ እናመሰግናለን!` },
       });
     }
     assert.deepEqual(received, channels.flatMap(({ trackingId, phone }) => [
-      [trackingId, phone, 'placed'],
+      [trackingId, phone, 'in_transit'],
       [trackingId, phone, 'delivered'],
     ]));
 
-    const sample = { event: 'placed', recipient, tracking_id: tracking };
+    const sample = { event: 'in_transit', recipient, tracking_id: tracking };
     for (const [fetcher, expectedState] of [
       [async () => Response.json({ acknowledge: 'error' }), 'rejected'],
       [async () => Response.json({ acknowledge: 'success', response: {} }), 'needs_review'],

@@ -16,11 +16,11 @@ function messageFor({ event, tracking_id, delivery_date }, isTest, trackingBase)
   const prefix = isTest ? 'HALLO TEST' : 'HALLO Logistics';
   const trackingLine = `የመከታተያ ቁጥር፡ ${tracking_id}`;
   const thanks = 'HALLOን ስለመረጡ እናመሰግናለን!';
-  if (event === 'placed') {
+  if (event === 'in_transit') {
     const link = new URL(trackingBase);
     link.hash = `track/${encodeURIComponent(tracking_id)}`;
     return [
-      `${prefix}: ትዕዛዝዎ በተሳካ ሁኔታ ተመዝግቧል።`,
+      `${prefix}: ጭነትዎ ወደ መድረሻው ጉዞ ጀምሯል።`,
       trackingLine,
       `ጭነትዎን ለመከታተል፡ ${link.href}`,
       'ለደህንነትዎ ሲባል እባክዎ የመከታተያ ቁጥርዎን እና ሊንኩን ለሌላ ሰው አያጋሩ።',
