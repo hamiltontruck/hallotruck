@@ -3,7 +3,7 @@ create schema if not exists app_private;
 create table app_private.order_status_sms_outbox (
   id uuid primary key default gen_random_uuid(),
   order_id uuid not null references public.orders(id) on delete cascade,
-  customer_id uuid not null,
+  customer_id uuid,
   event text not null check (event in ('placed', 'delivered')),
   recipient text not null check (recipient ~ '^[+]251[79][0-9]{8}$'),
   tracking_id text not null check (tracking_id ~ '^[A-Z0-9-]{1,48}$'),
@@ -53,7 +53,7 @@ begin
     return new;
   end if;
 
-  if new.customer_id is null or v_tracking is null or v_tracking !~ '^[A-Z0-9-]{1,48}$' then
+  if v_tracking is null or v_tracking !~ '^[A-Z0-9-]{1,48}$' then
     return new;
   end if;
 
@@ -98,17 +98,27 @@ begin
   with candidate as (
     select sms.id
     from app_private.order_status_sms_outbox sms
-    join public.orders o on o.id = sms.order_id and o.customer_id = sms.customer_id
+    join public.orders o on o.id = sms.order_id and o.customer_id is not distinct from sms.customer_id
     where sms.state = 'pending'
       and sms.created_at >= now() - interval '24 hours'
       and sms.recipient = app_private.normalize_order_sms_phone(o.customer_phone)
       and (
         (p_mode = 'test' and sms.recipient = p_test_to)
-        or (p_mode = 'live' and exists (
-          select 1 from auth.users u
-          where u.id = sms.customer_id
-            and u.phone_confirmed_at is not null
-            and sms.recipient = app_private.normalize_order_sms_phone(u.phone)
+        or (p_mode = 'live' and (
+          -- Order RLS only permits leadership to insert without a customer account.
+          -- This includes staff-entered orders and canonical orders placed by partner approval.
+          sms.customer_id is null
+          or exists (
+            select 1 from public.profiles p
+            where p.id = sms.customer_id
+              and sms.recipient = app_private.normalize_order_sms_phone(p.phone)
+          )
+          or exists (
+            select 1 from auth.users u
+            where u.id = sms.customer_id
+              and u.phone_confirmed_at is not null
+              and sms.recipient = app_private.normalize_order_sms_phone(u.phone)
+          )
         ))
       )
       and not exists (

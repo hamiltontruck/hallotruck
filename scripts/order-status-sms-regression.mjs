@@ -26,6 +26,7 @@ try {
     create role service_role;
     create schema auth;
     create table auth.users (id uuid primary key, phone text, phone_confirmed_at timestamptz);
+    create table public.profiles (id uuid primary key, phone text);
     create type public.order_status as enum ('placed', 'assigned', 'in_transit', 'delivered', 'cancelled');
     create table public.orders (
       id uuid primary key,
@@ -38,8 +39,8 @@ try {
   `);
   await db.exec(await readFile(new URL('../supabase/migrations/20261227010000_order_status_sms_outbox.sql', import.meta.url), 'utf8'));
 
-  const addOrder = (order, phone = recipient, status = 'placed', customer = id(10)) =>
-    db.query('insert into orders (id, customer_id, customer_phone, tracking_id, status) values ($1,$2,$3,$4,$5)', [id(order), customer, phone, tracking, status]);
+  const addOrder = (order, phone = recipient, status = 'placed', customer = id(10), trackingId = tracking) =>
+    db.query('insert into orders (id, customer_id, customer_phone, tracking_id, status) values ($1,$2,$3,$4,$5)', [id(order), customer, phone, trackingId, status]);
   const setStatus = (order, status) =>
     db.query('update orders set status = $2 where id = $1', [id(order), status]);
   const getOutbox = async () => (await db.query(
@@ -59,7 +60,6 @@ try {
   await db.exec('rollback');
   const otherRecipient = recipient === '+251911000002' ? '+251911000003' : '+251911000002';
   await addOrder(4, 'invalid');
-  await addOrder(5, recipient, 'placed', null);
   await addOrder(6, recipient, 'delivered');
   await addOrder(7, otherRecipient);
   await addOrder(1, `0${recipient.slice(4, 6)} ${recipient.slice(6)}`);
@@ -144,6 +144,57 @@ HALLOን ስለመረጡ እናመሰግናለን!` },
     `, [verifiedJob.id]);
     assert.equal(await claim('live', null), undefined);
     assert.equal((await getOutbox())[0].state, 'needs_review');
+
+    // Verify the accountless booking assumption against the production insert policy.
+    const hardeningPath = '../supabase/migrations/20260913151910_security_rls_final_hardening.sql';
+    const policies = await readFile(new URL(hardeningPath, import.meta.url), 'utf8');
+    const insertPolicy = policies.match(/create policy "orders insert authorized"[\s\S]+?;/)?.[0];
+    assert.ok(insertPolicy);
+    await db.exec(`
+      create schema private;
+      create function private.is_admin_or_ceo() returns boolean
+        language sql stable as $$ select false $$;
+      create function auth.uid() returns uuid
+        language sql stable as $$ select '${id(31)}'::uuid $$;
+      grant usage on schema private, auth to authenticated;
+      grant insert on public.orders to authenticated;
+      alter table public.orders enable row level security;
+      ${insertPolicy}
+      set role authenticated;
+    `);
+    await assert.rejects(addOrder(29, '+251911000029', 'placed', null), /row-level security/);
+    await db.exec('reset role');
+
+    // Each order entry point stores the intended recipient on the same orders table.
+    const channels = [
+      { number: 21, trackingId: 'HT-SHIPPER-21', customer: id(31), phone: '+251911000021' },
+      { number: 22, trackingId: 'HT-ADMIN-22', customer: null, phone: '+251911000022' },
+      { number: 23, trackingId: 'HT-WEB-23', customer: id(33), phone: '+251911000023' },
+      { number: 24, trackingId: 'HT-PARTNER-24', customer: null, phone: '+251911000024' },
+    ];
+    for (const { number, trackingId, customer, phone } of channels) {
+      if (customer) await db.query('insert into profiles values ($1,$2)', [customer, '0' + phone.slice(4)]);
+      await addOrder(number, phone, 'placed', customer, trackingId);
+      await setStatus(number, 'delivered');
+    }
+    await addOrder(25, '+251911000025', 'placed', id(31), 'HT-MISMATCH-25');
+    await addOrder(26, '+251911000026', 'placed', null, 'HT-CHANGED-26');
+    await db.query('update orders set customer_phone = $2 where id = $1', [id(26), '+251911000027']);
+    const received = [];
+    for (let batch = 0; batch < 3; batch++) {
+      await dispatchOrderStatusSms({
+        claim: () => claim('live', null),
+        finish,
+        async send(job) {
+          received.push([job.tracking_id, job.recipient, job.event]);
+          return { state: 'accepted', messageId: id(100 + received.length) };
+        },
+      });
+    }
+    assert.deepEqual(received, channels.flatMap(({ trackingId, phone }) => [
+      [trackingId, phone, 'placed'],
+      [trackingId, phone, 'delivered'],
+    ]));
 
     const sample = { event: 'placed', recipient, tracking_id: tracking };
     for (const [fetcher, expectedState] of [
