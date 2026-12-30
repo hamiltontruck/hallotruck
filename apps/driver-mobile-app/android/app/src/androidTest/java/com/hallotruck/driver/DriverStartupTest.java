@@ -3,7 +3,11 @@ package com.hallotruck.driver;
 import static org.junit.Assert.*;
 import android.Manifest;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.Espresso;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -34,6 +38,23 @@ public class DriverStartupTest {
     @Test public void bundledLoginAndNativePluginValidation() throws Exception {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             untilTrue(scenario,"!!document.querySelector('.driver-auth-google')");
+            scenario.onActivity(activity -> {
+                var decor = activity.getWindow().getDecorView();
+                assertTrue("Dark status icons are visible over the light Driver background",
+                    WindowCompat.getInsetsController(activity.getWindow(), decor).isAppearanceLightStatusBars());
+                if (Build.VERSION.SDK_INT >= 35) {
+                    var insets = ViewCompat.getRootWindowInsets(decor);
+                    assertNotNull("Android reports the status bar insets", insets);
+                    var statusBar = insets.getInsets(WindowInsetsCompat.Type.statusBars());
+                    assertTrue("The system status bar is visible", statusBar.top > 0);
+                    int[] webLocation = new int[2];
+                    int[] decorLocation = new int[2];
+                    activity.getBridge().getWebView().getLocationOnScreen(webLocation);
+                    decor.getLocationOnScreen(decorLocation);
+                    assertTrue("Driver content starts below the phone status bar",
+                        webLocation[1] - decorLocation[1] >= statusBar.top);
+                }
+            });
             assertEquals("\"HALLO Driver\"", js(scenario,"document.title"));
             scenario.onActivity(activity -> assertEquals("com.hallotruck.driver.preview", activity.getPackageName()));
             assertEquals("\"android\"", js(scenario,"window.Capacitor.getPlatform()"));

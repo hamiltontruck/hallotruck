@@ -118,7 +118,8 @@ public class HalloDriverBiometricLockPlugin extends Plugin {
         if (activePrompt != null) activePrompt.cancelAuthentication();
         if (call != null) call.reject("Fingerprint was closed.", "BIOMETRIC_CANCELLED");
     }
-    @Override protected void handleOnPause() { foreground = false; lock(); }
-    @Override protected void handleOnResume() { foreground = true; }
+    // The biometric dialog can pause the Activity without moving it to the background.
+    @Override protected void handleOnStop() { foreground = false; lock(); }
+    @Override protected void handleOnStart() { foreground = true; }
     @Override protected void handleOnDestroy() { foreground = false; lock(); }
 }

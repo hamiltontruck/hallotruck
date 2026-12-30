@@ -37,10 +37,13 @@ export function DriverBiometricGate({ userId, language, children }: { userId: st
     void import('@capacitor/app').then(async ({ App }) => {
       const listener = await App.addListener('appStateChange', ({ isActive }) => {
         foreground.current = isActive;
-        ++epoch.current;
         if (!isActive) {
+          ++epoch.current;
           if (!current.current || current.current.enabled) setStatus(value => value ? { ...value, locked: true } : null);
-        } else void read();
+        } else if (!inFlight.current) {
+          // Android resumes the Activity as the biometric prompt dismisses. Its result owns this update.
+          void read();
+        }
       });
       if (!active) await listener.remove(); else remove = () => { void listener.remove(); };
     }).catch(() => { if (active) { setStatus(null); setError('unavailable'); } });

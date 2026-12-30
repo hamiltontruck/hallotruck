@@ -14,7 +14,7 @@ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH
 try{
  for(const language of ['en','om','am']){
   const page=await browser.newPage({viewport:{width:360,height:780}});
-  await page.addInitScript(({language})=>{window.f={native:true,language,status:{available:true,enabled:false,locked:false},events:[]};f.prompt=()=>new Promise((resolve,reject)=>{f.finish=success=>{if(!success)return reject(Error('cancel'));f.status.locked=false;resolve({...f.status})}});f.emit=active=>{if(!active)f.status.locked=f.status.enabled;f.listener({isActive:active})}}, {language});
+  await page.addInitScript(({language})=>{window.f={native:true,language,status:{available:true,enabled:false,locked:false},events:[],prompts:0};f.prompt=()=>new Promise((resolve,reject)=>{f.prompts++;f.finish=success=>{if(!success)return reject(Error('cancel'));f.status.locked=false;resolve({...f.status})}});f.emit=active=>{if(!active)f.status.locked=f.status.enabled;f.listener({isActive:active})}}, {language});
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   const toggle=page.getByRole('switch');await toggle.waitFor();
   // The proof portal deliberately outranks the lock; it must still be masked.
@@ -28,7 +28,15 @@ try{
   await page.evaluate(()=>f.emit(true));const unlock=page.locator('.driver-biometric-unlock');
   await unlock.click();await page.evaluate(()=>f.finish(false));await page.getByRole('alert').waitFor();
   await unlock.click();await page.evaluate(()=>{f.emit(false);f.finish(true)});assert(await page.getByRole('dialog').isVisible());
-  await page.evaluate(()=>{f.status.locked=true;f.emit(true)});await unlock.click();await page.evaluate(()=>f.finish(true));await page.getByRole('dialog').waitFor({state:'detached'});
+  await page.evaluate(()=>{f.status.locked=true;f.emit(true)});
+  const beforeUnlock=await page.evaluate(()=>f.prompts);
+  await unlock.click();
+  // Android can resume the Activity before it delivers the fingerprint result.
+  await page.evaluate(()=>{f.emit(true);f.finish(true)});
+  await page.getByRole('dialog').waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>f.prompts),beforeUnlock+1);
+  await page.evaluate(()=>f.emit(true));
+  await page.getByRole('textbox').waitFor();
   assert.equal(await page.getByRole('textbox').inputValue(),'retained trip draft');assert(await page.locator('#proof').evaluate(e=>!e.inert&&getComputedStyle(e).display!=='none'));
   await toggle.click();await page.evaluate(()=>f.finish(false));assert.equal(await toggle.getAttribute('aria-checked'),'true');
   await page.evaluate(()=>{f.status.locked=true;window.changeAccount('00000000-0000-4000-8000-000000000002')});await page.getByRole('dialog').waitFor();
@@ -36,5 +44,5 @@ try{
   await page.evaluate(()=>f.signOutError=false);await page.locator('.driver-biometric-signout').click();await page.waitForFunction(()=>f.events.length===3);assert.deepEqual(await page.evaluate(()=>f.events),['signOut','signOut','forgetAccount']);await page.close();
  }
  const web=await browser.newPage();await web.addInitScript(()=>window.f={native:false,language:'en'});await web.goto(`http://127.0.0.1:${server.address().port}`);await web.locator('#private').waitFor();assert.equal(await web.getByRole('switch').count(),0);await web.close();
- console.log('PASS: Driver lock, cancel, background race, portal privacy, draft retention, account isolation, signout ordering, EN/OM/AM and web fallback.');
+ console.log('PASS: Driver lock, single prompt after Android resume, cancel, background race, portal privacy, draft retention, account isolation, signout ordering, EN/OM/AM and web fallback.');
 }finally{await browser.close();await new Promise(r=>server.close(r))}
