@@ -1,4 +1,3 @@
-import { DriverBiometricGate } from "./DriverBiometricLock";
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { DriverActiveTripView } from "./driver/DriverActiveTripView";
 import { DriverHomeView, type DriverWorkspaceDestination } from "./driver/DriverHomeView";
@@ -131,7 +130,7 @@ export function DriverWorkspace({ userId }: { userId: string }) {
     content = <DriverProfileView userId={userId} fallbackName={driverName} language={language} onSignOut={() => void supabase.auth.signOut()} />;
   }
 
-  return <DriverBiometricGate userId={userId} language={language}><div
+  return <div
     className="driver-app mx-auto min-h-screen w-full max-w-[560px] bg-halo-canvas text-halo-navy shadow-[0_0_60px_rgba(16,33,61,.08)]"
     data-driver-v4-workspace
   >
@@ -196,5 +195,5 @@ export function DriverWorkspace({ userId }: { userId: string }) {
         <span className="max-w-full truncate">{t.shell.nav[item.id]}</span>
       </button>)}
     </nav>
-  </div></DriverBiometricGate>;
+  </div>;
 }

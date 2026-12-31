@@ -2,9 +2,10 @@ import { isDriverNative, openDriverNativeGoogleSignIn, driverHostedAuthUrl } fro
 import { nativeGoogleWasCancelled } from './native/google-native-sign-in';
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "./supabase";
-import { Mail, LockKeyhole, Eye, EyeOff } from "lucide-react";
+import { Mail, LockKeyhole, Eye, EyeOff, Fingerprint } from "lucide-react";
 import { AuthBrand, AuthFooter } from "./auth/brand";
 import googleMark from "./auth/assets/google.svg";
+import { biometricCopy } from './native/biometric-lock';
 import { beginGoogleSignIn, driverAuthRedirect } from "./auth/google-sign-in";
 
 type Mode = "login" | "signup" | "reset";
@@ -64,7 +65,15 @@ function isNetworkFailure(reason: unknown) {
   return reason instanceof TypeError || message.includes("failed to fetch") || message.includes("network request failed") || message.includes("load failed") || message.includes("fetch failed");
 }
 
-export function Login() {
+type FingerprintEntry = {
+  busy: boolean;
+  checking: boolean;
+  failed: boolean;
+  unlock: (language: Language) => void;
+  prepareCredentials: () => Promise<void>;
+};
+
+export function Login({ fingerprint }: { fingerprint?: FingerprintEntry } = {}) {
   const submitting = useRef(false);
   const [mode, setMode] = useState<Mode>("login");
   const [language, setLanguage] = useState<Language>(storedLanguage);
@@ -74,12 +83,14 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPin, setShowPin] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [authenticating, setBusy] = useState(false);
+  const busy = authenticating || Boolean(fingerprint?.busy);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const text = COPY[language];
   const ui = UI[language];
+  const fingerprintText = biometricCopy(language);
 
   useEffect(() => {
     if (callbackError) {
@@ -131,6 +142,7 @@ export function Login() {
       if (mode === "reset") {
         // The existing root portal owns the complete recovery callback and PIN policy.
         const redirectTo = new URL("../", isDriverNative() ? driverHostedAuthUrl : driverAuthRedirect(window.location.href, import.meta.env.BASE_URL)).href;
+        await fingerprint?.prepareCredentials();
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, { redirectTo });
         if (resetError) throw resetError;
         setConfirmation(ui.sent);
@@ -140,6 +152,7 @@ export function Login() {
         if (!/^\d{6}$/.test(password)) throw new Error(text.pinInvalid);
         if (password !== confirmPassword) throw new Error(text.pinMismatch);
         const normalizedPhone = normalizePhone(phone);
+        await fingerprint?.prepareCredentials();
         const { data, error: signupError } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
@@ -149,6 +162,7 @@ export function Login() {
         if (!data.session) { setMode("login"); setPassword(""); setConfirmPassword(""); setConfirmation(text.confirmation); }
       } else {
         if (!password) throw new Error(text.passwordRequired);
+        await fingerprint?.prepareCredentials();
         const { error: loginError } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
         if (loginError) throw loginError;
       }
@@ -165,6 +179,7 @@ export function Login() {
     submitting.current = true; setBusy(true); resetFeedback();
     try {
       if (!navigator.onLine) throw new Error(text.offline);
+      await fingerprint?.prepareCredentials();
       if (await openDriverNativeGoogleSignIn(supabase)) return;
       const url = await beginGoogleSignIn(supabase, driverAuthRedirect(window.location.href, import.meta.env.BASE_URL));
       window.location.assign(url);
@@ -192,6 +207,15 @@ export function Login() {
         <AuthBrand />
       </div>
       <header className={`driver-auth-title ${!signup && !reset ? "driver-auth-title--login" : ""}`}><h1>{signup ? ui.create : reset ? ui.reset : ui.welcome}</h1><p>{signup ? text.taglineSignup : reset ? text.email : ui.subtitle}</p></header>
+      {fingerprint && !signup && !reset && <div className="driver-auth-fingerprint">
+        <button type="button" className="driver-auth-google driver-biometric-unlock"
+          aria-busy={fingerprint.busy} disabled={busy || fingerprint.checking}
+          onClick={() => { resetFeedback(); fingerprint.unlock(language); }}>
+          <Fingerprint size={21} aria-hidden="true" />{fingerprintText.fingerprint}
+        </button>
+        {fingerprint.checking && <p className="driver-auth-notice" role="status">{fingerprintText.checking}</p>}
+        {fingerprint.failed && <p className="driver-auth-error" role="alert">{fingerprintText.error}</p>}
+      </div>}
       {!online && <p className="driver-auth-error" role="alert" aria-live="assertive">{text.offline}</p>}
       <form onSubmit={submit} className="driver-auth-form" noValidate>
         {signup && <>
