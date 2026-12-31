@@ -161,7 +161,7 @@ try {
   assertContains(mobileDriverLogin, ["Driver login", "Sign in", "New driver? Create an account", "autocomplete=\"email\"", "autocomplete=\"current-password\""], "Mobile driver login");
 
   const desktopDriverLogin = await withProfile((profile) => dumpDom(chrome, `${baseUrl}#/driver/login`, profile, { width: 1440, height: 1000 }));
-  assertContains(desktopDriverLogin, ["HALLO", "DRIVER", "Driver login", "max-w-md"], "Desktop driver login");
+  assertContains(desktopDriverLogin, ["HALLO", "Driver Portal", "Driver login", "driver-portal-login__card"], "Desktop driver login");
 
   const driverSignupUrl = await writeModeBootstrap({
     fileName: "e2e-driver-signup.html",
