@@ -1,0 +1,101 @@
+.driver-portal-login {
+  min-height: 100svh;
+  display: grid;
+  align-items: center;
+  padding: clamp(.75rem, 3vw, 2rem);
+  color: #102341;
+  background: linear-gradient(145deg, #051942, #075ba8 50%, #e7f6ff);
+}
+
+.driver-portal-login__page {
+  width: min(100%, 38rem);
+  margin-inline: auto;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: clamp(1rem, 4vw, 2rem);
+  background: linear-gradient(#053676, #0873bf 45%, #eaf7ff 90%);
+  box-shadow: 0 1.5rem 4rem #00133555;
+}
+
+.driver-portal-login__hero {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  isolation: isolate;
+  padding: .65rem .85rem 2.25rem;
+  background: radial-gradient(ellipse at 24% 92%, #83d5fa, transparent 53%),
+    linear-gradient(145deg, #1272bd, #07255a 57%, #1484ca);
+}
+
+.driver-portal-login__hero::after {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  left: -9%;
+  bottom: -1.4rem;
+  width: 120%;
+  height: 5rem;
+  border-top: .48rem solid #ffcd00;
+  border-radius: 53% 52% 0 0;
+  background: #064b97;
+  transform: rotate(-7deg);
+}
+
+.driver-portal-login__language { justify-self: end; }
+.driver-portal-login__brand {
+  display: grid;
+  color: white;
+  line-height: .95;
+  text-shadow: 0 .2rem .65rem #061d47;
+  transform: skew(-8deg);
+}
+.driver-portal-login__brand strong {
+  border-left: .55rem solid #ffcd00;
+  border-radius: 50%;
+  padding: .12em .25em .02em .3em;
+  font-size: clamp(2.9rem, 10vw, 4.6rem);
+  font-weight: 950;
+}
+.driver-portal-login__brand span {
+  justify-self: end;
+  font-size: clamp(1rem, 4vw, 1.5rem);
+  font-weight: 800;
+}
+.driver-portal-login__badge {
+  position: relative;
+  z-index: 1;
+  margin-top: .75rem;
+  border-radius: 100vw;
+  padding: .25rem .9rem;
+  background: #ffd326;
+  font-weight: 800;
+}
+.driver-portal-login__truck {
+  width: clamp(9rem, 53%, 17rem);
+  height: clamp(5rem, 18vw, 8.75rem);
+  object-fit: contain;
+  margin-top: -.2rem;
+  justify-self: start;
+  filter: drop-shadow(0 .5rem .5rem #041c4070);
+}
+.driver-portal-login__card {
+  position: relative;
+  width: calc(100% - clamp(1.25rem, 8vw, 3rem));
+  margin: -1rem auto clamp(1.1rem, 4vw, 2rem);
+  padding: clamp(1rem, 4vw, 2rem);
+  border-radius: clamp(1.2rem, 5vw, 2rem);
+  background: linear-gradient(155deg, #f0f8ff, #fff 55%, #eef7ff);
+  box-shadow: 0 .5rem 1.5rem #00357925;
+}
+.driver-portal-login__card h1 { text-align: center; font-weight: 900; font-size: clamp(1.45rem, 6vw, 2.2rem); line-height: 1.2; }
+.driver-portal-login__description { margin: .4rem 0 1rem; text-align: center; font-size: .95rem; color: #34465e; }
+.driver-portal-login__card input { min-height: 2.75rem; border-radius: .7rem; border-color: #8494a8; background: white; color: #102341; }
+.driver-portal-login__card :is(button,input):focus-visible { outline: 3px solid #0c63ce; outline-offset: 2px; }
+.driver-portal-login__password { position: relative; }
+.driver-portal-login__password input { padding-inline-end: 5rem; }
+.driver-portal-login__password button { position: absolute; inset-inline-end: .3rem; inset-block: .25rem 0; padding: 0 .55rem; font-size: .85rem; font-weight: 700; }
+.driver-portal-login__forgot { display: block; margin-inline-start: auto; color: #126539; font-size: .9rem; font-weight: 750; min-height: 2rem; }
+.driver-portal-login__submit, .driver-portal-login__secondary { display: block; width: 100%; border-radius: 100vw; min-height: 2.75rem; padding: .45rem 1rem; font-weight: 800; }
+.driver-portal-login__submit { color: white; background: linear-gradient(#075dbe, #052559); box-shadow: 0 .25rem .7rem #042e6f38; }
+.driver-portal-login__submit:disabled { opacity: .65; }
+.driver-portal-login__secondary { margin-top: .7rem; border: 1px solid #0c57ae; color: #073674; }

@@ -1,3 +1,4 @@
+import "./driver-portal-login.css";
 import { getMyDriverWorkspace } from "../services/partner-driver.service";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -30,6 +31,7 @@ export function Login({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -121,24 +123,23 @@ export function Login({
   }
 
   return (
-    <main className="min-h-screen bg-bone flex items-center justify-center px-4 py-10">
-      <section className="w-full max-w-md border border-line bg-white p-6 sm:p-8">
-        <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="font-display font-bold text-2xl text-asphalt">
-              HALLO<span className="text-amber">TRUCK</span>
-              <span className="font-mono text-xs text-steel ml-2">DRIVER</span>
-            </div>
-            <div className="route-line mt-4" />
+    <main className="driver-portal-login">
+      <div className="driver-portal-login__page">
+        <header className="driver-portal-login__hero">
+          <div className="driver-portal-login__language"><LanguageSwitcher /></div>
+          <div className="driver-portal-login__brand">
+            <strong>HALLO</strong>
+            <span>Logistics</span>
           </div>
-          <LanguageSwitcher />
-        </div>
-
-        <h1 className="font-display font-bold text-2xl text-asphalt">
+          <p className="driver-portal-login__badge">{language === "om" ? "Poortaalii Konkolaachisaa" : language === "am" ? "የአሽከርካሪ ፖርታል" : "Driver Portal"}</p>
+          <img className="driver-portal-login__truck" src={`${import.meta.env.BASE_URL}vehicles/cab-over-box-truck-5-ton.webp`} alt="" />
+        </header>
+        <section className="driver-portal-login__card" aria-labelledby="driver-portal-heading">
+        <h1 id="driver-portal-heading">
           {resetMode ? resetCopy.driverTitle : mode === "login" ? t("driver.login.title") : t("driver.signup.title")}
         </h1>
 
-        <p className="font-body text-sm leading-6 text-steel mt-2 mb-6">
+        <p className="driver-portal-login__description">
           {resetMode ? resetCopy.driverDescription : mode === "login" ? t("driver.login.desc") : "Create your driver account. Verification documents are required before Jobs, Trip and Earnings are unlocked."}
         </p>
 
@@ -166,10 +167,16 @@ export function Login({
 
           {!resetMode && <label className="block">
             <span className="font-body text-sm text-asphalt">{t("common.password")}</span>
-            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 w-full border border-line px-4 py-3 font-body outline-none focus:border-route" inputMode={mode === "signup" ? "numeric" : undefined} pattern={mode === "signup" ? "[0-9]{6}" : undefined} minLength={mode === "signup" ? 6 : undefined} maxLength={mode === "signup" ? 6 : undefined} autoComplete={mode === "login" ? "current-password" : "new-password"} required />
+            <div className="driver-portal-login__password">
+            <input type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 w-full border border-line px-4 py-3 font-body outline-none focus:border-route" inputMode={mode === "signup" ? "numeric" : undefined} pattern={mode === "signup" ? "[0-9]{6}" : undefined} minLength={mode === "signup" ? 6 : undefined} maxLength={mode === "signup" ? 6 : undefined} autoComplete={mode === "login" ? "current-password" : "new-password"} required />
+              <button type="button" aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>
+                {language === "om" ? (showPassword ? "Dhoksi" : "Agarsiisi") : language === "am" ? (showPassword ? "ደብቅ" : "አሳይ") : (showPassword ? "Hide" : "Show")}
+              </button>
+            </div>
           </label>}
 
-          <button type="submit" disabled={busy} className="w-full bg-route text-bone font-display font-semibold px-6 py-3 disabled:opacity-50">
+          {!resetMode && mode === "login" && <button type="button" onClick={() => { setResetMode(true); setShowPassword(false); setError(null); setMessage(null); }} className="driver-portal-login__forgot">{resetCopy.forgot}</button>}
+          <button type="submit" disabled={busy} className="driver-portal-login__submit">
             {busy ? t("common.wait") : resetMode ? resetCopy.send : mode === "login" ? t("driver.login.submit") : "Create account & continue to documents"}
           </button>
         </form>
@@ -178,13 +185,13 @@ export function Login({
           <button type="button" onClick={() => { setResetMode(false); setError(null); setMessage(null); }} className="w-full mt-5 font-body text-sm font-semibold text-route underline">{resetCopy.backDriver}</button>
         ) : (
           <>
-            {mode === "login" && <button type="button" onClick={() => { setResetMode(true); setError(null); setMessage(null); }} className="w-full mt-5 font-body text-sm font-semibold text-route underline">{resetCopy.forgot}</button>}
-            <button type="button" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setResetMode(false); setError(null); setMessage(null); }} className="w-full mt-5 font-body text-sm text-steel underline">
+            <button type="button" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setResetMode(false); setShowPassword(false); setError(null); setMessage(null); }} className="driver-portal-login__secondary">
               {mode === "login" ? t("driver.login.switchSignup") : t("driver.login.switchLogin")}
             </button>
           </>
         )}
-      </section>
+        </section>
+      </div>
     </main>
   );
 }
