@@ -158,10 +158,10 @@ try {
   assertContains(customerSignup, ["data-e2e-view=\"customer-signup\"", "autocomplete=\"name\"", "autocomplete=\"tel\"", "autocomplete=\"new-password\"", "inputmode=\"numeric\"", "pattern=\"[0-9]{6}\"", "minlength=\"6\"", "maxlength=\"6\""], "Customer signup");
 
   const mobileDriverLogin = await withProfile((profile) => dumpDom(chrome, `${baseUrl}#/driver/login`, profile));
-  assertContains(mobileDriverLogin, ["Driver login", "Sign in", "New driver? Create an account", "autocomplete=\"email\"", "autocomplete=\"current-password\""], "Mobile driver login");
+  assertContains(mobileDriverLogin, ["Welcome, Driver", "Sign in", "New driver? Create an account", "autocomplete=\"email\"", "autocomplete=\"current-password\""], "Mobile driver login");
 
   const desktopDriverLogin = await withProfile((profile) => dumpDom(chrome, `${baseUrl}#/driver/login`, profile, { width: 1440, height: 1000 }));
-  assertContains(desktopDriverLogin, ["HALLO", "Driver Portal", "Driver login", "driver-portal-login__card"], "Desktop driver login");
+  assertContains(desktopDriverLogin, ["HALLO", "Driver Portal", "Welcome, Driver", "driver-portal-login__card"], "Desktop driver login");
 
   const driverSignupUrl = await writeModeBootstrap({
     fileName: "e2e-driver-signup.html",
@@ -197,7 +197,7 @@ try {
   ];
   for (const route of protectedDriverRoutes) {
     const dom = await withProfile((profile) => dumpDom(chrome, `${baseUrl}#${route}`, profile));
-    assertContains(dom, ["Driver login", "Sign in"], `Protected driver redirect ${route}`);
+    assertContains(dom, ["Welcome, Driver", "Sign in"], `Protected driver redirect ${route}`);
   }
 
   const somaliUrl = await writeLanguageBootstrap("e2e-language-so.html", "so");

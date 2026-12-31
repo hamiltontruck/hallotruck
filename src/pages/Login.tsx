@@ -3,7 +3,7 @@ import { getMyDriverWorkspace } from "../services/partner-driver.service";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../services/supabase.client";
-import { LanguageSwitcher, useLanguage } from "../i18n/LanguageProvider";
+import { useLanguage } from "../i18n/LanguageProvider";
 import {
   requestPasswordResetEmail,
   type PasswordResetRequester,
@@ -23,10 +23,11 @@ export function Login({
   initialResetMode?: boolean;
 } = {}) {
   const navigate = useNavigate();
-  const { language, t } = useLanguage();
+  const { language, selectedLanguage, setLanguage, t } = useLanguage();
   const resetCopy = passwordRecoveryCopy[language];
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [resetMode, setResetMode] = useState(initialResetMode);
+  const signingIn = !resetMode && mode === "login";
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -126,27 +127,31 @@ export function Login({
     <main className="driver-portal-login">
       <div className="driver-portal-login__page">
         <header className="driver-portal-login__hero">
-          <div className="driver-portal-login__language"><LanguageSwitcher /></div>
+          <img className="driver-portal-login__scenery" src="./vehicles/driver-portal-highland-road.png" alt="" width={2172} height={724} />
+          <div className="driver-portal-login__language" role="group" aria-label="Language">
+            {([["en", "EN", "English"], ["om", "OR", "Afaan Oromoo"], ["am", "አማ", "አማርኛ"], ["so", "SO", "Soomaali"], ["ti", "ትግ", "ትግርኛ"]] as const).map(([value, label, name]) => (
+              <button key={value} type="button" lang={value} aria-label={name} aria-pressed={selectedLanguage === value} onClick={() => setLanguage(value)}>{label}</button>
+            ))}
+          </div>
           <div className="driver-portal-login__brand">
             <strong>HALLO</strong>
             <span>Logistics</span>
           </div>
           <p className="driver-portal-login__badge">{language === "om" ? "Poortaalii Konkolaachisaa" : language === "am" ? "የአሽከርካሪ ፖርታል" : "Driver Portal"}</p>
-          <img className="driver-portal-login__truck" src="./vehicles/cab-over-box-truck-5-ton.webp" alt="" />
         </header>
         <section className="driver-portal-login__card" aria-labelledby="driver-portal-heading">
         <h1 id="driver-portal-heading">
-          {resetMode ? resetCopy.driverTitle : mode === "login" ? t("driver.login.title") : t("driver.signup.title")}
+          {resetMode ? resetCopy.driverTitle : mode === "login" ? (selectedLanguage === "en" ? "Welcome, Driver" : t("driver.login.title")) : t("driver.signup.title")}
         </h1>
 
         <p className="driver-portal-login__description">
-          {resetMode ? resetCopy.driverDescription : mode === "login" ? t("driver.login.desc") : "Create your driver account. Verification documents are required before Jobs, Trip and Earnings are unlocked."}
+          {resetMode ? resetCopy.driverDescription : mode === "login" ? (selectedLanguage === "en" ? "Sign in to your HALLO Driver account" : t("driver.login.desc")) : "Create your driver account. Verification documents are required before Jobs, Trip and Earnings are unlocked."}
         </p>
 
         {error && <div className="border border-route/50 bg-route/5 text-route px-4 py-3 text-sm mb-5">{error}</div>}
         {message && <div className="border border-amber bg-amber/10 text-asphalt px-4 py-3 text-sm mb-5">{message}</div>}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className={signingIn ? "driver-portal-login__form" : "space-y-4"}>
           {!resetMode && mode === "signup" && (
             <>
               <label className="block">
@@ -161,14 +166,18 @@ export function Login({
           )}
 
           <label className="block">
-            <span className="font-body text-sm text-asphalt">{resetMode ? resetCopy.email : t("common.email")}</span>
-            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 w-full border border-line px-4 py-3 font-body outline-none focus:border-route" autoComplete="email" maxLength={254} required />
+            <span className={signingIn ? "sr-only" : "font-body text-sm text-asphalt"}>{resetMode ? resetCopy.email : t("common.email")}</span>
+            <span className={signingIn ? "driver-portal-login__field" : "block"}>
+              {signingIn && <span className="driver-portal-login__field-icon" aria-hidden="true">✉</span>}
+              <input type="email" placeholder={signingIn ? (selectedLanguage === "en" ? "Email address" : t("common.email")) : undefined} value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 w-full border border-line px-4 py-3 font-body outline-none focus:border-route" autoComplete="email" maxLength={254} required />
+            </span>
           </label>
 
           {!resetMode && <label className="block">
-            <span className="font-body text-sm text-asphalt">{t("common.password")}</span>
-            <div className="driver-portal-login__password">
-            <input type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 w-full border border-line px-4 py-3 font-body outline-none focus:border-route" inputMode={mode === "signup" ? "numeric" : undefined} pattern={mode === "signup" ? "[0-9]{6}" : undefined} minLength={mode === "signup" ? 6 : undefined} maxLength={mode === "signup" ? 6 : undefined} autoComplete={mode === "login" ? "current-password" : "new-password"} required />
+            <span className={signingIn ? "sr-only" : "font-body text-sm text-asphalt"}>{t("common.password")}</span>
+            <div className={signingIn ? "driver-portal-login__password driver-portal-login__field" : "driver-portal-login__password"}>
+            {signingIn && <span className="driver-portal-login__field-icon" aria-hidden="true">🔒</span>}
+            <input placeholder={signingIn ? (selectedLanguage === "en" ? "Password / PIN" : t("common.password")) : undefined} type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 w-full border border-line px-4 py-3 font-body outline-none focus:border-route" inputMode={mode === "signup" ? "numeric" : undefined} pattern={mode === "signup" ? "[0-9]{6}" : undefined} minLength={mode === "signup" ? 6 : undefined} maxLength={mode === "signup" ? 6 : undefined} autoComplete={mode === "login" ? "current-password" : "new-password"} required />
               <button type="button" aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>
                 {language === "om" ? (showPassword ? "Dhoksi" : "Agarsiisi") : language === "am" ? (showPassword ? "ደብቅ" : "አሳይ") : (showPassword ? "Hide" : "Show")}
               </button>
