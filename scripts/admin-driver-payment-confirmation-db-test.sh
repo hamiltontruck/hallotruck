@@ -26,6 +26,7 @@ SQLPY
 
 psql -X -q -v ON_ERROR_STOP=1 -v qa593_payment_sql="$fixture_dir/qa593-payment.sql" -v transition_sql="$fixture_dir/transition.sql" \
   -f "$repo_root/scripts/admin-driver-payment-confirmation-fixture.sql"
+psql -X -q -v ON_ERROR_STOP=1 -f "$repo_root/scripts/admin-driver-payment-legacy-reclass-seed.sql"
 full_migration="$repo_root/supabase/migrations/20261220224503_admin_full_payout_deposit_commission.sql"
 before=$(psql -XAtq -c "select md5(pg_get_functiondef('public.admin_confirm_driver_payment(uuid,uuid,uuid,text,numeric,text,text,text,text)'::regprocedure) || pg_get_functiondef('private.driver_commission_position(uuid)'::regprocedure))")
 sed '$s/^commit;$/rollback;/' "$full_migration" > "$fixture_dir/full-rollback.sql"
@@ -38,3 +39,7 @@ psql -X -q -v ON_ERROR_STOP=1 \
   -f "$full_migration" \
   -f "$repo_root/scripts/admin-driver-payment-full-payout-fixture.sql"
 printf '%s\n' 'Admin Driver Payment Confirmation database fixture passed'
+
+psql -X -q -v ON_ERROR_STOP=1 \
+  -f "$repo_root/supabase/migrations/20261221164500_legacy_full_payout_reclassification.sql" \
+  -f "$repo_root/scripts/admin-driver-payment-legacy-reclass-fixture.sql"
