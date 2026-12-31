@@ -2,7 +2,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Session } from "@supabase/supabase-js";
 import { driverIdleSessionKey, startDriverIdleSession } from "./driver-idle-session";
-import { Login } from "./auth";
+import { DriverBiometricGate } from "./DriverBiometricLock";
 import { Splash } from "./auth/Splash";
 import { DriverAccess } from "./onboarding";
 import { supabase } from "./supabase";
@@ -40,10 +40,10 @@ function Root() {
   useEffect(() => {
     let active = true;
     void supabase.auth.getSession().then(({ data }) => {
-      if (active) { setSession(data.session); setLoading(false); }
+      if (active) { setSession(data.session); if (data.session) setWelcome(false); setLoading(false); }
     }).catch(() => { if (active) setLoading(false); });
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
-      if (active) setSession(next);
+      if (active) { setSession(next); if (next) setWelcome(false); }
     });
     return () => { active = false; data.subscription.unsubscribe(); };
   }, []);
@@ -65,7 +65,8 @@ function Root() {
   }, [idleKey]);
   if (loading) return <Splash />;
   if (!session && welcome) return <Splash onContinue={() => setWelcome(false)} />;
-  if (!session) return <Login />;
-  return <DriverAccess session={session}><DriverWorkspace userId={session.user.id} /></DriverAccess>;
+  return <DriverBiometricGate userId={session?.user.id ?? null}>
+    {session && <DriverAccess session={session}><DriverWorkspace userId={session.user.id} key={session.user.id} /></DriverAccess>}
+  </DriverBiometricGate>;
 }
 createRoot(document.getElementById("root")!).render(<StrictMode><Root/></StrictMode>);
