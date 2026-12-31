@@ -132,7 +132,7 @@ export function Login({
             <span>Logistics</span>
           </div>
           <p className="driver-portal-login__badge">{language === "om" ? "Poortaalii Konkolaachisaa" : language === "am" ? "የአሽከርካሪ ፖርታል" : "Driver Portal"}</p>
-          <img className="driver-portal-login__truck" src={`${import.meta.env.BASE_URL}vehicles/cab-over-box-truck-5-ton.webp`} alt="" />
+          <img className="driver-portal-login__truck" src="./vehicles/cab-over-box-truck-5-ton.webp" alt="" />
         </header>
         <section className="driver-portal-login__card" aria-labelledby="driver-portal-heading">
         <h1 id="driver-portal-heading">
