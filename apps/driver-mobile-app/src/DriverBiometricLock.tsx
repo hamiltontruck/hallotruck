@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { supabase } from './supabase';
+import { AuthBrand } from './auth/brand';
 
 import { biometricCopy, biometricLock, hasNativeBiometricLock, type BiometricLockStatus } from './native/biometric-lock';
 import './driver-biometric-lock.css';
@@ -100,11 +101,12 @@ export function DriverBiometricGate({ userId, language, children }: { userId: st
   if (!native) return <>{children}</>;
   return <LockContext.Provider value={{ status, busy, error, change: enabled => { void act(enabled); } }}>
     <div className="driver-biometric-content" inert={locked} aria-hidden={locked} style={locked ? { visibility: 'hidden' } : undefined}>{children}</div>
-    {locked && <section className="driver-biometric-screen" role="dialog" aria-modal="true" aria-label={c.locked}>
-      <div><strong>HALLO Driver</strong><h1>{status ? c.locked : c.checking}</h1>
+    {locked && <section className="driver-biometric-screen" role="dialog" aria-modal="true" aria-label={c.unlock}>
+      <div className="driver-biometric-entry">
+        <AuthBrand />
+        {!status && !error && <p role="status">{c.checking}</p>}
         {error && <p role="alert">{c.error}</p>}
-        <button type="button" className="driver-biometric-signout" disabled={busy} onClick={() => { void signOut(); }}>{c.signOut}</button>
-        <button type="button" className="driver-biometric-unlock" aria-label={c.unlock} aria-busy={busy} disabled={busy} onClick={() => { void act(); }}>
+        <button type="button" className="driver-biometric-unlock" aria-busy={busy} disabled={busy || (!status && !error)} onClick={() => { void act(); }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
             <path d="M5 5a10 10 0 0 1 14 0"/>
             <path d="M3 13a9 9 0 0 1 18 0c0 2-.1 3.7-.4 5.5"/>
@@ -112,7 +114,9 @@ export function DriverBiometricGate({ userId, language, children }: { userId: st
             <path d="M8 21c.7-2.6 1-5.2 1-8a3 3 0 0 1 6 0c0 3.3-.4 6.2-1.2 9"/>
             <path d="M12 13c0 3-.3 5.7-1 8"/>
           </svg>
+          <span>{c.fingerprint}</span>
         </button>
+        <button type="button" className="driver-biometric-signout" disabled={busy} onClick={() => { void signOut(); }}>{c.signOut}</button>
       </div>
     </section>}
   </LockContext.Provider>;
