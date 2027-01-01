@@ -12,14 +12,14 @@ if [ "$keyboard_red_status" -eq 0 ]; then
   echo 'The old native keyboard fixture should expose the clipping regression'
   exit 1
 fi
+adb pull /sdcard/Android/data/com.hallotruck.customer/files/keyboard-smoke "$proof/red/" || true
+cp "$RUNNER_TEMP/keyboard-red.log" "$proof/red/expected-failure.log"
 python - <<'PY'
 import os,pathlib
 text=(pathlib.Path(os.environ['RUNNER_TEMP'])/'keyboard-red.log').read_text()
 assert 'Keyboard height was subtracted twice' in text,text[-6000:]
 print('PASS regression reproduction: old handler subtracts keyboard space twice')
 PY
-adb pull /sdcard/Android/data/com.hallotruck.customer/files/keyboard-smoke "$proof/red/" || true
-cp "$RUNNER_TEMP/keyboard-red.log" "$proof/red/expected-failure.log"
 adb uninstall com.hallotruck.customer
 adb install -r "$RUNNER_TEMP/hallo-customer-legacy/legacy.apk"
 if adb install -r "$RUNNER_TEMP/hallo-customer-legacy/canonical-ci.apk" > "$RUNNER_TEMP/signature-repro.log" 2>&1; then

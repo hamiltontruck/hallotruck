@@ -57,7 +57,7 @@ public class CustomerKeyboardTest {
         });
         return bottom.get();
     }
-    private void tap(ActivityScenario<MainActivity> scenario, String selector) throws Exception {
+    private void injectTap(ActivityScenario<MainActivity> scenario, String selector) throws Exception {
         js(scenario,"document.querySelector('"+selector+"').scrollIntoView({block:'center',behavior:'instant'})");
         Thread.sleep(300);
         JSONArray point = new JSONArray(js(scenario,"(()=>{const r=document.querySelector('"+selector+"').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,innerWidth]})()"));
@@ -77,10 +77,23 @@ public class CustomerKeyboardTest {
             up=MotionEvent.obtain(now,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,p[0],p[1],0);
             assertTrue("Tap up",automation.injectInputEvent(up,true));
         } finally { down.recycle();if(up!=null)up.recycle(); }
-        ready(scenario,"document.activeElement===document.querySelector('"+selector+"')");
-        for (int i=0;i<30&&ime(scenario)==0;i++) Thread.sleep(300);
-        assertTrue("A real software keyboard must be open",ime(scenario)>0);
-        Thread.sleep(700);
+    }
+    private void tap(ActivityScenario<MainActivity> scenario, String selector) throws Exception {
+        // Native layout/IME startup can move a field after the first coordinate sample.
+        // Recompute and physically tap again; never substitute JavaScript focus.
+        for (int attempt=0;attempt<3;attempt++) {
+            injectTap(scenario,selector);
+            for (int i=0;i<10;i++) {
+                if ("true".equals(js(scenario,"document.activeElement===document.querySelector('"+selector+"')")) && ime(scenario)>0) {
+                    Thread.sleep(700);
+                    return;
+                }
+                Thread.sleep(200);
+            }
+        }
+        screenshot("tap-focus-failed");
+        fail("Physical input tap did not open the keyboard: " + selector + "; IME=" + ime(scenario)
+            + "; DOM=" + js(scenario,"JSON.stringify({active:document.activeElement?.outerHTML,viewport:[innerWidth,innerHeight],visualHeight:visualViewport.height})"));
     }
     private void screenshot(String name) throws Exception {
         var instrumentation=InstrumentationRegistry.getInstrumentation();

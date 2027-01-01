@@ -3,3 +3,9 @@
 .customer-biometric-screen>div{width:min(100%,380px);display:grid;gap:16px;text-align:center;border:1px solid #dfe7f1;border-radius:24px;background:#fff;padding:28px 20px}
 .customer-biometric-screen h1{margin:0;font-size:24px}.customer-biometric-screen button{min-height:48px;border:1px solid #dfe7f1;border-radius:14px;background:#087a55;color:#fff;font:inherit;font-weight:800;padding:10px}.customer-biometric-screen button+button{background:#fff;color:#10213d}.customer-biometric-screen p{margin:0;overflow-wrap:anywhere}
 .customer-biometric-setting label{display:flex;align-items:center;justify-content:space-between;gap:16px}.customer-biometric-setting button{flex:0 0 auto;min-width:64px;min-height:44px;border:1px solid #dfe7f1;border-radius:22px;background:#edf1f5;color:#10213d;font:inherit;font-weight:800}.customer-biometric-setting button[aria-checked=true]{background:#087a55;color:#fff}.customer-biometric-setting p{font-size:12px;line-height:1.5;color:#68778d}.customer-biometric-setting button:disabled{opacity:.55}
+
+.customer-biometric-screen .customer-biometric-signout{background:#fff;color:#10213d}
+.customer-biometric-screen .customer-biometric-unlock{display:grid;place-items:center;justify-self:center;width:88px;height:88px;min-height:88px;margin-top:16px;padding:10px;border:0;border-radius:50%;background:transparent;color:#087a55}
+.customer-biometric-unlock svg{display:block;width:68px;height:68px}
+.customer-biometric-unlock:focus-visible{outline:3px solid #087a55;outline-offset:4px}
+.customer-biometric-screen button:disabled{opacity:.5}

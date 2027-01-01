@@ -11,7 +11,7 @@ const app = resolve(dirname(new URL(import.meta.url).pathname), '..');
 const root = resolve(app, '../..');
 const output = resolve(root, 'artifacts/shipper-tracking-biometric');
 mkdirSync(output, { recursive: true });
-const css = ['styles.css', 'customer-tracking-v4.css', 'customer-final-ui.css', 'customer-android-responsive.css', 'customer-biometric-lock.css']
+const css = ['styles.css', 'customer-tracking-v4.css', 'customer-final-ui.css', 'customer-android-responsive.css', 'customer-biometric-lock.css', 'customer-smart-places.css']
   .map(file => readFileSync(resolve(app, 'src', file), 'utf8')).join('\n');
 const mocks = {
   'customer-tracking.service': `export const loadCustomerTrackingData=async()=>({orders:[{id:'order',tracking_id:'HT-fixture',status:'in_transit',pickup_address:'Dire Dawa',dropoff_address:'Jimma'}],assignments:[{order_id:'order',driver_name:'Assigned Driver',driver_phone:'0911000000',plate_number:'3-44641'}],liveTrips:[]});export const subscribeCustomerTracking=async()=>()=>{};`,
@@ -24,7 +24,7 @@ const mocks = {
 const bundle = await build({
   stdin: { contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {CustomerTrackingPage} from './CustomerTrackingPage';import {CustomerBiometricGate,CustomerBiometricSetting} from './CustomerBiometricLock';
     const id='00000000-0000-4000-8000-000000000001';
-    const tracking=<div className="customer-app-shell customer-final-shell"><div className="phone-stage customer-final-stage"><CustomerTrackingPage userId={id} onHome={()=>{}} onOrders={()=>{}}/><nav className="customer-final-bottom-nav"><button>Home</button><button>Book</button><button>Orders</button><button>Profile</button></nav></div></div>;
+    const tracking=<div className="customer-app-shell customer-final-shell"><div className="phone-stage customer-final-stage"><CustomerTrackingPage userId={id} onHome={()=>{}} onOrders={()=>{}}/><nav className="customer-final-bottom-nav customer-four-nav"><button>Home</button><button>Book</button><button>Orders</button><button>Profile</button></nav></div></div>;
     const root=createRoot(document.getElementById('root'));window.__changeAccount=(userId)=>root.render(<CustomerBiometricGate userId={userId}><main id="private-account"><h1>Customer account</h1><input aria-label="Draft" defaultValue="retained draft"/><CustomerBiometricSetting/></main></CustomerBiometricGate>);if(location.search.includes('lock'))window.__changeAccount(id);else root.render(tracking);`, resolveDir: resolve(app, 'src'), loader: 'tsx' },
   bundle: true, write: false, format: 'iife', jsx: 'automatic', loader: {'.css':'empty'},
   alias: { react: dirname(require.resolve('react/package.json')), 'react-dom': dirname(require.resolve('react-dom/package.json')) },
@@ -55,7 +55,7 @@ async function fixture(page, options={}) {
 }
 try {
   for(const width of [320,360,390,430]){
-    const page=await browser.newPage({viewport:{width,height:780}});await fixture(page);
+    const page=await browser.newPage({viewport:{width,height:780},isMobile:true,hasTouch:true});await fixture(page);
     await page.goto(origin);
     const contact=page.locator('.customer-track-contact');await contact.waitFor();
     await page.locator('.customer-track-page').evaluate(el=>{el.scrollTop=el.scrollHeight});
@@ -64,11 +64,17 @@ try {
       const bounds=await button.boundingBox();assert(bounds.y+bounds.height<=nav.y,`Contact hidden below nav at ${width}`);
     }
     assert.equal(await contact.locator('a').getAttribute('href'),'tel:0911000000');
-    await contact.locator('button').click();await page.getByRole('dialog').waitFor();
+    await contact.locator('button').tap();await page.getByRole('dialog').waitFor();
+    const composer=page.getByRole('textbox',{name:'Message driver'});
+    const notCovered=locator=>locator.evaluate(el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit)});
+    await page.screenshot({path:resolve(output,`chat-open-${width}.png`)});
+    assert(await notCovered(composer),`Composer covered by navigation at ${width}px`);
     await page.setViewportSize({width,height:420});
     await page.getByRole('textbox',{name:'Message driver'}).fill('Trip update');
     const input=await page.getByRole('textbox',{name:'Message driver'}).boundingBox();assert(input.y>=0&&input.y+input.height<=420);
-    await page.getByRole('button',{name:'Send',exact:true}).click();await page.getByText('Trip update',{exact:true}).waitFor();
+    assert(await notCovered(composer),`Keyboard composer covered at ${width}px`);
+    assert(await notCovered(page.getByRole('button',{name:'Send',exact:true})),`Send covered at ${width}px`);
+    await page.getByRole('button',{name:'Send',exact:true}).tap();await page.getByText('Trip update',{exact:true}).waitFor();
     await page.screenshot({path:resolve(output,`chat-${width}.png`)});await page.close();
   }
   for(const language of ['en','om','am']){
@@ -80,7 +86,8 @@ try {
     await page.evaluate(()=>window.__fixture.emit(false));await page.getByRole('dialog').waitFor();
     assert(await page.locator('#private-account').evaluate(el=>el.closest('[inert]')!==null));
     await page.evaluate(()=>window.__fixture.emit(true));
-    const unlock=page.getByRole('dialog').locator('button').first();await unlock.click();await page.evaluate(()=>window.__fixture.finish(false));
+    await page.screenshot({path:resolve(output,`fingerprint-locked-${language}.png`)});
+    const unlock=page.locator('.customer-biometric-unlock');await unlock.click();await page.evaluate(()=>window.__fixture.finish(false));
     await page.getByRole('alert').waitFor();assert(await page.getByRole('dialog').isVisible());
     await unlock.click();await page.evaluate(()=>window.__fixture.emit(false));await page.evaluate(()=>window.__fixture.finish(true));
     assert(await page.getByRole('dialog').isVisible(),'Stale success must not unlock background app');
@@ -88,14 +95,14 @@ try {
     await unlock.click();await page.evaluate(()=>window.__fixture.finish(true));await page.getByRole('dialog').waitFor({state:'detached'});
     assert.equal(await page.getByRole('textbox',{name:'Draft'}).inputValue(),'booking draft');
     await page.screenshot({path:resolve(output,`fingerprint-${language}.png`)});
-    await page.evaluate(()=>window.__fixture.emit(false));await page.getByRole('dialog').locator('button').last().click();
+    await page.evaluate(()=>window.__fixture.emit(false));await page.locator('.customer-biometric-signout').click();
     await page.waitForFunction(()=>window.__fixture.events.length===2);
     assert.deepEqual(await page.evaluate(()=>window.__fixture.events),['signOut','forgetAccount']);await page.close();
   }
   const cold=await browser.newPage({viewport:{width:360,height:780}});await fixture(cold,{enabled:true});await cold.goto(origin+'?lock');
   await cold.getByRole('dialog').waitFor();assert(await cold.locator('#private-account').evaluate(el=>el.closest('[inert]')!==null));
   assert.equal(await cold.getByRole('textbox',{name:'Draft'}).count(),0,'Cold start must hide account from accessibility');
-  await cold.getByRole('dialog').locator('button').first().click();await cold.evaluate(()=>window.__fixture.finish(true));
+  await cold.locator('.customer-biometric-unlock').click();await cold.evaluate(()=>window.__fixture.finish(true));
   await cold.getByRole('dialog').waitFor({state:'detached'});
   await cold.getByRole('switch').click();await cold.evaluate(()=>window.__fixture.finish(false));await cold.getByRole('alert').waitFor();
   assert.equal(await cold.getByRole('switch').getAttribute('aria-checked'),'true','Cancelled OFF must stay enabled');
